@@ -29,6 +29,8 @@ jobs:
         run: npm run e2e
         env:
           CI: 'true'
+          # YouTube may challenge data-centre IPs; live official-embed tests run locally instead.
+          SK_E2E_OFFLINE: '1'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

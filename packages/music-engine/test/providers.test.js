@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import { isPlayable, validateTrack } from '@sk/api-contracts';
+import {
+  createMusicEngine,
+  licenseNameFromUrl,
+  normalizeJamendoTrack,
+  normalizeYouTubeOEmbed,
+  normalizeYouTubeVideo,
+  parseIsoDuration,
+  parseYouTubeUrl,
+  selectSource,
+  sourceQuery,
+  titleMatches,
+} from '../src/index.js';
+
+// API *shape* fixtures for unit tests. They are never fetched or played; real playback is
+// covered by the end-to-end suite against the real providers.
+const ytVideo = (over = {}) => ({
+  id: over.id ?? 'Aa1Bb2Cc3Dd',
+  snippet: { title: 'Tum Hi Ho', channelTitle: 'Arijit Singh - Topic', channelId: 'UC1', publishedAt: '2013-04-01T00:00:00Z', thumbnails: { high: { url: 'https://i.ytimg.com/vi/x/hqdefault.jpg' } }, liveBroadcastContent: 'none', ...over.snippet },
+  contentDetails: { duration: 'PT4M22S', licensedContent: true, ...over.contentDetails },
+  status: { embeddable: true, privacyStatus: 'public', uploadStatus: 'processed', ...over.status },
+});
+const jmItem = (over = {}) => ({
+  id: '1532771',
+  name: 'Ocean Drive',
+  duration: 245,
+  artist_id: '7',
+  artist_name: 'Indie Artist',
+  album_name: 'Waves',
+  album_image: 'https://usercontent.jamendo.com/?type=album&id=1&width=300',
+  audio: 'https://prod-1.storage.jamendo.com/?trackid=1532771&format=mp31',
+  license_ccurl: 'http://creativecommons.org/licenses/by-nc-sa/3.0/',
+  shareurl: 'https://www.jamendo.com/track/1532771',
+  releasedate: '2018-05-04',
+  ...over,
+});
+
+describe('YouTube normalisation', () => {
+  it('parses ISO 8601 durations', () => {
+    expect(parseIsoDuration('PT4M22S')).toBe(262);
+    expect(parseIsoDuration('PT1H2M3S')).toBe(3723);
+    expect(parseIsoDuration('P0D')).toBe(0);
+  });
+
+  it('maps a Data API video to a valid official-embed track with no stream URL', () => {
+    const t = normalizeYouTubeVideo(ytVideo());
+    expect(validateTrack(t)).toEqual([]);
+    expect(t.playbackType).toBe('youtube_embed');
+    expect(t.streamUrl).toBeNull();
+    expect(t.artist).toBe('Arijit Singh');
+    expect(t.rights).toMatchObject({ streaming: true, download: false, sourceUrl: 'https://www.youtube.com/watch?v=Aa1Bb2Cc3Dd' });
+    expect(isPlayable(t)).toBe(true);
+  });
+
+  it('marks non-embeddable, private and region-blocked videos as unplayable', () => {
+    expect(normalizeYouTubeVideo(ytVideo({ status: { embeddable: false } })).playbackAvailability).toBe('not_embeddable');
+    expect(normalizeYouTubeVideo(ytVideo({ status: { privacyStatus: 'private' } })).playbackAvailability).toBe('unavailable');
+    const blocked = normalizeYouTubeVideo(ytVideo({ contentDetails: { regionRestriction: { blocked: ['IN'] } } }), { regionCode: 'IN' });
+    expect(blocked.playbackAvailability).toBe('region_blocked');
+    expect(isPlayable(blocked)).toBe(false);
+    expect(validateTrack(blocked)).toEqual([]);
+  });
+
+  it('rejects malformed ids and parses links', () => {
+    expect(normalizeYouTubeVideo({ id: 'bad' })).toBeNull();
+    expect(parseYouTubeUrl('https://www.youtube.com/watch?v=Aa1Bb2Cc3Dd&t=4')).toBe('Aa1Bb2Cc3Dd');
+    expect(parseYouTubeUrl('https://youtu.be/Aa1Bb2Cc3Dd')).toBe('Aa1Bb2Cc3Dd');
+    expect(parseYouTubeUrl('https://music.youtube.com/watch?v=Aa1Bb2Cc3Dd')).toBe('Aa1Bb2Cc3Dd');
+    expect(parseYouTubeUrl('https://evil.example/watch?v=Aa1Bb2Cc3Dd')).toBeNull();
+    expect(parseYouTubeUrl('javascript:alert(1)')).toBeNull();
+  });
+
+  it('maps an oEmbed answer for a pasted link', () => {
+    const t = normalizeYouTubeOEmbed('Aa1Bb2Cc3Dd', { title: 'Song &amp; Dance', author_name: 'Label', thumbnail_url: 'https://i.ytimg.com/vi/Aa1Bb2Cc3Dd/hqdefault.jpg' });
+    expect(t.title).toBe('Song & Dance');
+    expect(validateTrack(t)).toEqual([]);
+  });
+});
+
+describe('Jamendo normalisation', () => {
+  it('reads Creative Commons licence names', () => {
+    expect(licenseNameFromUrl('http://creativecommons.org/licenses/by-nc-sa/3.0/')).toBe('CC BY-NC-SA 3.0');
+    expect(licenseNameFromUrl('https://creativecommons.org/licenses/by/4.0/')).toBe('CC BY 4.0');
+    expect(licenseNameFromUrl('https://example.com')).toBeNull();
+  });
+
+  it('maps a track to direct audio with licence and attribution', () => {
+    const t = normalizeJamendoTrack(jmItem());
+    expect(validateTrack(t)).toEqual([]);
+    expect(t.playbackType).toBe('direct_audio');
+    expect(t.rights.licenseUrl).toBe('https://creativecommons.org/licenses/by-nc-sa/3.0/');
+    expect(t.rights.attribution).toContain('Indie Artist');
+    expect(t.rights.attribution).toContain('CC BY-NC-SA 3.0');
+    expect(t.rights.commercialUse).toBe(false);
+  });
+
+  it('refuses to play without a licence or an https stream', () => {
+    expect(isPlayable(normalizeJamendoTrack(jmItem({ license_ccurl: '' })))).toBe(false);
+    expect(isPlayable(normalizeJamendoTrack(jmItem({ audio: 'http://insecure.example/a.mp3' })))).toBe(false);
+  });
+});
+
+describe('smart source selection', () => {
+  const song = { title: 'Tum Hi Ho', artistNames: ['Arijit Singh'], movieTitle: 'Aashiqui 2', durationSec: 262 };
+  const yt = (over) => normalizeYouTubeVideo(ytVideo(over));
+
+  it('tolerates spelling variants but not different songs', () => {
+    expect(titleMatches('Tujhe Dekha To', 'Tujhe Dekha Toh Yeh Jana Sanam')).toBe(true);
+    expect(titleMatches('Tum Hi Ho', 'Tum Se Hi')).toBe(false);
+  });
+
+  it('prefers the official Topic channel recording', () => {
+    const r = selectSource(song, [
+      yt({ id: 'Lbl00000001', snippet: { title: 'Tum Hi Ho | Aashiqui 2 | Arijit Singh', channelTitle: 'T-Series' } }),
+      yt({ id: 'Topic000001' }),
+    ]);
+    expect(r.status).toBe('resolved');
+    expect(r.source.providerTrackId).toBe('Topic000001');
+    expect(r.why).toMatch(/Topic/);
+  });
+
+  it('accepts a label channel only when the title names the artist or film', () => {
+    const label = yt({ id: 'Lbl00000001', snippet: { title: 'Full Video: Tum Hi Ho | Aashiqui 2', channelTitle: 'T-Series' } });
+    expect(selectSource(song, [label]).status).toBe('resolved');
+    const vague = yt({ id: 'Lbl00000002', snippet: { title: 'Tum Hi Ho', channelTitle: 'T-Series' } });
+    expect(selectSource(song, [vague]).status).toBe('unavailable');
+  });
+
+  it('never substitutes covers, karaoke, remixes, jukeboxes, other songs or unknown uploaders', () => {
+    const r = selectSource(song, [
+      yt({ id: 'Cover000001', snippet: { title: 'Tum Hi Ho (Cover) Arijit Singh', channelTitle: 'Arijit Singh' } }),
+      yt({ id: 'Karaoke0001', snippet: { title: 'Tum Hi Ho Karaoke', channelTitle: 'Arijit Singh - Topic' } }),
+      yt({ id: 'Remix000001', snippet: { title: 'Tum Hi Ho Remix', channelTitle: 'Arijit Singh - Topic' } }),
+      yt({ id: 'Jukebox0001', snippet: { title: 'Tum Hi Ho Jukebox', channelTitle: 'Arijit Singh - Topic' }, contentDetails: { duration: 'PT45M' } }),
+      yt({ id: 'Other000001', snippet: { title: 'Chahun Main Ya Naa', channelTitle: 'Arijit Singh - Topic' } }),
+      yt({ id: 'Random00001', snippet: { title: 'Tum Hi Ho Arijit Singh', channelTitle: 'Best Songs 4U' } }),
+    ]);
+    expect(r).toMatchObject({ status: 'unavailable', reason: 'no_authorized_match', considered: 6 });
+  });
+
+  it('skips sources that cannot be played here', () => {
+    const r = selectSource(song, [yt({ id: 'NoEmbed0001', status: { embeddable: false } })]);
+    expect(r.status).toBe('unavailable');
+  });
+
+  it('uses a Jamendo recording only from the same artist, and prefers it on a tie', () => {
+    const indie = { title: 'Ocean Drive', artistNames: ['Indie Artist'], movieTitle: null, durationSec: 245 };
+    const jam = normalizeJamendoTrack(jmItem());
+    expect(selectSource(indie, [jam]).source.playbackType).toBe('direct_audio');
+    const stranger = normalizeJamendoTrack(jmItem({ artist_name: 'Someone Else' }));
+    expect(selectSource(indie, [stranger]).status).toBe('unavailable');
+  });
+
+  it('builds a focused search query', () => {
+    expect(sourceQuery(song)).toBe('Tum Hi Ho Arijit Singh Aashiqui 2');
+  });
+});
+
+describe('external tracks in the catalogue', () => {
+  it('resolve by id but stay out of editorial lists and search', () => {
+    const engine = createMusicEngine();
+    const t = normalizeYouTubeVideo(ytVideo({ id: 'Ext00000001', snippet: { title: 'Totally New Song' } }));
+    const before = engine.catalogue.allTracks().length;
+    expect(engine.catalogue.registerExternalTracks([t, { id: 'broken' }])).toEqual(['youtube:Ext00000001']);
+    expect(engine.catalogue.getTrack('youtube:Ext00000001').title).toBe('Totally New Song');
+    expect(engine.catalogue.allTracks().length).toBe(before);
+    expect(engine.search('Totally New Song').trackIds).not.toContain('youtube:Ext00000001');
+  });
+});

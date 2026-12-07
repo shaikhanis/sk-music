@@ -1,156 +1,85 @@
-import { playerActions, selectCurrentTrackId } from '../../features/player/playerSlice.js';
-import { libraryActions } from '../../features/library/librarySlice.js';
+import { playerActions } from '../../features/player/playerSlice.js';
 import { catalogue } from '../engine.js';
-import { createToneEngine } from './toneEngine.js';
+import { streamsApi } from '../streams/streamsApi.js';
+import { createPlaybackController } from './controller.js';
+import { createSourceResolver } from './sourceResolver.js';
+import { createAudioAdapter } from './audioAdapter.js';
+import { createYouTubeAdapter } from './youtubeAdapter.js';
 import { bindMediaActions, setMediaMetadata, setMediaPlaybackState } from './mediaSession.js';
 
 /**
  * The one playback service for the whole app.
  *
- * Redux says *what* should play; this service owns *how*: the playback clock, the audio
- * adapter and the Media Session. It is created once, outside React, so route changes and
- * re-renders never create extra players.
- *
- * Phase 1 adapter: a simulated clock plus an optional in-browser generated tone.
- * Phase 3 adds adapters for licensed direct streams (HTML Audio) and official embeds,
- * chosen per track from `track.playback.type` — callers do not change.
+ * Redux says *what* should play; the controller created here decides *how*:
+ *   - catalogue songs are resolved to an authorised source (official YouTube upload or
+ *     licensed direct audio), or reported "Playback unavailable";
+ *   - youtube_embed sources play in the official, visible YouTube IFrame player;
+ *   - direct_audio sources play in a single HTMLAudioElement.
+ * It is created once, outside React, so route changes and re-renders never add players.
  */
-const TICK_MS = 250;
-
 let store = null;
-let position = 0;
-let duration = 0;
-let lastTickAt = 0;
-let timer = null;
-let lastToken = -1;
-let lastPlaying = false;
-let lastToneSetting = null;
-const listeners = new Set();
-const tone = createToneEngine();
+let controller = null;
+let youtubeHost = null;
 
-const emit = () => listeners.forEach((fn) => fn());
-
-function currentTrack() {
-  return catalogue.getTrack(selectCurrentTrackId(store.getState()));
+/** The YouTube stage registers the element the official player is mounted into. */
+export function registerYouTubeHost(el) {
+  youtubeHost = el;
 }
 
-function startClock() {
-  if (timer) return;
-  lastTickAt = performance.now();
-  timer = setInterval(tick, TICK_MS);
-}
-
-function stopClock() {
-  clearInterval(timer);
-  timer = null;
-}
-
-function tick() {
-  const now = performance.now();
-  position = Math.min(duration, position + (now - lastTickAt) / 1000);
-  lastTickAt = now;
-  emit();
-  if (duration > 0 && position >= duration) handleEnded();
-}
-
-function handleEnded() {
-  const { repeat } = store.getState().player;
-  if (repeat === 'one') {
-    seek(0);
-    const track = currentTrack();
-    if (store.getState().settings.demoTone) tone.start(track);
-    return;
-  }
-  store.dispatch(playerActions.next({ auto: true }));
-  if (!store.getState().player.isPlaying) {
-    position = 0;
-    emit();
-  }
-}
-
-function syncTone(state, track, restarted) {
-  const wantTone = state.settings.demoTone && state.player.isPlaying && track;
-  if (!wantTone) {
-    if (restarted || !state.settings.demoTone) tone.stop();
-    else tone.pause();
-    return;
-  }
-  if (restarted || lastToneSetting === false) tone.start(track);
-  else tone.resume();
-}
-
-function onStoreChange() {
-  const state = store.getState();
-  const { playToken, isPlaying, volume, muted } = state.player;
-  const track = currentTrack();
-  const restarted = playToken !== lastToken;
-  const toneChanged = state.settings.demoTone !== lastToneSetting;
-
-  if (restarted) {
-    lastToken = playToken;
-    position = 0;
-    duration = track?.durationSec ?? 0;
-    lastTickAt = performance.now();
-    if (track) {
-      setMediaMetadata({
-        title: track.title,
-        artist: catalogue.names(track.artistIds).join(', '),
-        album: catalogue.getAlbum(track.albumId)?.title ?? 'Single',
-      });
-      // History is recorded only with the listener's consent (Settings → Privacy).
-      // Deferred so the store is not re-entered while this subscriber runs.
-      if (isPlaying && state.settings.rememberHistory) {
-        const id = track.id;
-        queueMicrotask(() => store.dispatch(libraryActions.recordPlay(id)));
-      }
-    }
-    emit();
-  }
-
-  if (restarted || isPlaying !== lastPlaying || toneChanged) {
-    if (isPlaying && track) startClock();
-    else stopClock();
-    syncTone(state, track, restarted);
-    setMediaPlaybackState(isPlaying ? 'playing' : track ? 'paused' : 'none');
-    lastPlaying = isPlaying;
-    lastToneSetting = state.settings.demoTone;
-  }
-
-  tone.setVolume(muted ? 0 : volume);
-}
+const emptyClock = { subscribe: () => () => {}, getPosition: () => 0, getDuration: () => 0 };
+const clock = () => controller?.clock ?? emptyClock;
 
 export function seek(seconds) {
-  position = Math.min(Math.max(0, seconds), duration);
-  lastTickAt = performance.now();
-  emit();
+  controller?.seek(seconds);
 }
-
-export const getPosition = () => position;
-export const getDuration = () => duration;
-export const isToneSupported = () => tone.supported;
+export const getPosition = () => controller?.getPosition() ?? 0;
+export const getDuration = () => controller?.getDuration() ?? 0;
 
 export const playbackClock = {
-  subscribe(fn) {
-    listeners.add(fn);
-    return () => listeners.delete(fn);
-  },
-  getSnapshot: () => position,
+  subscribe: (fn) => clock().subscribe(fn),
+  getSnapshot: () => clock().getPosition(),
+  getDuration: () => clock().getDuration(),
 };
 
 /** "Previous" restarts the song after 3 seconds, like a physical player. */
 export function previousOrRestart() {
-  if (position > 3) seek(0);
-  else store.dispatch(playerActions.previous());
+  if (controller) controller.previousOrRestart();
+  else store?.dispatch(playerActions.previous());
 }
+
+/** Stops the current source completely (e.g. closing the YouTube player). */
+export const stopPlayback = () => controller?.stop();
+export const retryPlayback = () => controller?.retry();
+export const getActiveSource = () => controller?.activeSource() ?? null;
+
+const media = {
+  setMetadata(track, source = null) {
+    const artwork = source?.artwork ?? track.artwork;
+    setMediaMetadata({
+      title: track.title,
+      artist: track.artist || catalogue.names(track.artistIds).join(', '),
+      album: track.album ?? catalogue.getAlbum(track.albumId)?.title ?? 'Single',
+      artwork: artwork ? [{ src: artwork, sizes: '300x300' }] : [],
+    });
+  },
+  setState: setMediaPlaybackState,
+};
 
 export function initPlayback(appStore) {
   if (store) return;
   store = appStore;
-  const state = store.getState();
-  lastToken = state.player.playToken;
-  lastToneSetting = state.settings.demoTone;
-  duration = currentTrack()?.durationSec ?? 0;
-  store.subscribe(onStoreChange);
+  const resolver = createSourceResolver({ api: streamsApi, catalogue, getState: store.getState, dispatch: store.dispatch });
+  controller = createPlaybackController({
+    store,
+    catalogue,
+    resolve: resolver.resolve,
+    media,
+    adapters: {
+      direct_audio: createAudioAdapter(),
+      youtube_embed: createYouTubeAdapter({ getHost: () => youtubeHost }),
+    },
+  });
+  controller.init();
   bindMediaActions({
     play: () => store.dispatch(playerActions.play()),
     pause: () => store.dispatch(playerActions.pause()),
@@ -158,4 +87,12 @@ export function initPlayback(appStore) {
     previoustrack: previousOrRestart,
     seekto: (details) => seek(details.seekTime ?? 0),
   });
+}
+
+/** Registers provider tracks (search results, pasted links) so the player can queue them. */
+export function registerStreamTracks(tracks) {
+  if (!store) return [];
+  const resolver = createSourceResolver({ api: streamsApi, catalogue, getState: store.getState, dispatch: store.dispatch });
+  resolver.registerSources(tracks);
+  return tracks.map((t) => t.id).filter((id) => catalogue.getTrack(id));
 }

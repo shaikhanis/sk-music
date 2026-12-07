@@ -1,9 +1,9 @@
 /** Thin, feature-detected wrapper around the Media Session API. */
 const supported = () => typeof navigator !== 'undefined' && 'mediaSession' in navigator;
 
-export function setMediaMetadata({ title, artist, album }) {
+export function setMediaMetadata({ title, artist, album, artwork = [] }) {
   if (!supported() || typeof window.MediaMetadata !== 'function') return;
-  navigator.mediaSession.metadata = new window.MediaMetadata({ title, artist, album });
+  navigator.mediaSession.metadata = new window.MediaMetadata({ title, artist, album, artwork });
 }
 
 export function setMediaPlaybackState(state) {

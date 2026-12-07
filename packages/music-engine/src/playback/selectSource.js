@@ -1,0 +1,132 @@
+/**
+ * Smart playback selection.
+ *
+ * Given a catalogue song and candidate provider tracks, pick an AUTHORISED version of THAT
+ * song — preferably the original recording — or report that none exists. It never returns
+ * a different song, a cover, karaoke, a remix or a compilation as a substitute.
+ */
+import { isPlayable } from '@sk/api-contracts';
+import { editDistance, normalize } from '@sk/shared';
+
+/** Channels of record labels that publish original recordings. Editorial list; extend with care. */
+export const OFFICIAL_LABEL_CHANNELS = [
+  't-series', 'tseries', 'sony music india', 'sony music south', 'saregama music', 'saregama', 'saregama tamil', 'saregama telugu',
+  'zee music company', 'yrf', 'yash raj films', 'tips official', 'tips music', 'eros now music', 'shemaroo filmi gaane',
+  'speed records', 'times music', 'aditya music', 'lahari music', 'think music india', 'venus', 'universal music india',
+  'white hill music', 'desi melodies', 'dharma productions', 'excel entertainment', 'zee music marathi', 'everest marathi',
+  'sony music entertainment', 'warner music india', 'atlantic records', 'republic records', 'columbia records',
+  'interscope records', 'island records', 'capitol records', 'rca records', 'def jam recordings', 'hybe labels',
+];
+
+/** Words that mark a different rendition. Allowed only when the catalogue title has them too. */
+const OTHER_VERSION = ['cover', 'karaoke', 'instrumental', 'remix', 'lofi', 'lo fi', 'slowed', 'reverb', '8d', 'reprise', 'unplugged', 'mashup', 'ringtone', 'status', 'flute', 'piano version', 'guitar', 'live', 'jukebox', 'nonstop', 'non stop', 'medley', 'sped up', 'female version', 'male version', 'tutorial', 'reaction', 'shorts'];
+
+/** Decorations that labels add to video titles and that say nothing about the song. */
+const NOISE = /\b(official|music|lyric(al)?|lyrics|video|audio|song|full|hd|4k|hq|with|from|movie|film|feat|ft|the|a)\b/g;
+
+const flat = (s) => normalize(String(s ?? '')).replace(/[()[\]|:"'’`.,!?\-–—_/]+/g, ' ').replace(/\s+/g, ' ').trim();
+const clean = (s) => flat(String(s ?? '').replace(/\(.*?\)|\[.*?\]/g, ' '));
+const tokens = (s) => clean(s).replace(NOISE, ' ').split(' ').filter(Boolean);
+
+// Hinglish transliterations often differ by a trailing h or n ("to/toh", "hai/hain").
+const stem = (t) => t.replace(/[hn]$/, '');
+function tokenMatches(token, pool) {
+  return pool.some((p) => p === token || (token.length >= 2 && stem(p) === stem(token)) || (token.length >= 4 && p.length >= 4 && editDistance(p, token) <= 1));
+}
+
+/** Every word of the catalogue title must appear in the candidate title (1-letter tolerance for spelling variants like "to/toh"). */
+export function titleMatches(songTitle, candidateTitle) {
+  const want = tokens(songTitle);
+  if (!want.length) return false;
+  const pool = tokens(candidateTitle);
+  return want.every((t) => tokenMatches(t, pool));
+}
+
+const containsPhrase = (haystack, phrase, cleaner = clean) => {
+  const h = ` ${cleaner(haystack)} `;
+  const p = cleaner(phrase);
+  return p.length > 1 && h.includes(` ${p} `);
+};
+
+/** Checks the whole title, brackets included: "(Cover)" and "[Remix]" count. */
+export function isOtherVersion(songTitle, candidateTitle) {
+  return OTHER_VERSION.some((w) => containsPhrase(candidateTitle, w, flat) && !containsPhrase(songTitle, w, flat));
+}
+
+/**
+ * Scores one candidate. Returns { score, why } or null when the candidate must not be used.
+ * @param {{title: string, artistNames: string[], movieTitle?: string|null, durationSec?: number}} song
+ */
+export function scoreCandidate(song, candidate) {
+  if (!isPlayable(candidate)) return null;
+  if (!titleMatches(song.title, candidate.title)) return null;
+  if (isOtherVersion(song.title, candidate.title)) return null;
+
+  const channel = candidate.sourceMeta?.channelTitle ?? candidate.artist ?? '';
+  const channelClean = clean(channel);
+  const artists = song.artistNames.map(clean).filter(Boolean);
+  const artistInChannel = artists.some((a) => channelClean === a || channelClean === `${a} topic` || containsPhrase(channel, a));
+  const artistInTitle = artists.some((a) => containsPhrase(candidate.title, a));
+  const movieInTitle = song.movieTitle ? containsPhrase(candidate.title, song.movieTitle) : false;
+
+  // Duration sanity (catalogue durations are approximate): rejects shorts and compilations.
+  if (song.durationSec > 0 && candidate.duration > 0) {
+    const ratio = candidate.duration / song.durationSec;
+    if (ratio < 0.5 || ratio > 2.2) return null;
+  }
+
+  let score = 0;
+  const why = [];
+  if (candidate.provider === 'jamendo') {
+    // On Jamendo the uploader IS the artist, so an artist match means the original, CC-licensed recording.
+    if (!artistInChannel) return null;
+    score += 90;
+    why.push('artist’s own recording on Jamendo (Creative Commons)');
+  } else if (candidate.provider === 'youtube') {
+    const isTopic = /\s-\s*topic$/i.test(channel) && artistInChannel;
+    const isLabel = OFFICIAL_LABEL_CHANNELS.map(clean).some((l) => channelClean === l || channelClean.startsWith(`${l} `));
+    const isVevo = /vevo$/i.test(channel.replace(/\s/g, '')) && artistInChannel;
+    if (isTopic) {
+      score += 90;
+      why.push('official “Topic” channel (label-distributed original recording)');
+    } else if (isVevo) {
+      score += 85;
+      why.push('artist’s official VEVO channel');
+    } else if (artistInChannel) {
+      score += 80;
+      why.push('artist’s own channel');
+    } else if (isLabel && (artistInTitle || movieInTitle)) {
+      score += 75;
+      why.push(`official label channel (${channel})`);
+    } else {
+      return null; // unknown uploader: not treated as authorised
+    }
+    if (candidate.sourceMeta?.licensedContent) score += 3;
+  } else {
+    return null;
+  }
+
+  if (movieInTitle) score += 3;
+  if (song.durationSec > 0 && candidate.duration > 0) score += Math.max(0, 5 - Math.abs(candidate.duration - song.durationSec) / 30);
+  return { score, why: why.join('; ') };
+}
+
+/**
+ * Picks the best authorised source. On equal confidence a licensed direct-audio file wins
+ * (no video required on screen); otherwise the higher-confidence original wins.
+ * @returns {{status: 'resolved', source: object, why: string, score: number} | {status: 'unavailable', reason: string, considered: number}}
+ */
+export function selectSource(song, candidates = []) {
+  const ranked = candidates
+    .map((candidate) => ({ candidate, result: scoreCandidate(song, candidate) }))
+    .filter((r) => r.result)
+    .sort((a, b) => b.result.score - a.result.score || (a.candidate.playbackType === 'direct_audio' ? -1 : 1));
+  if (!ranked.length) return { status: 'unavailable', reason: 'no_authorized_match', considered: candidates.length };
+  const best = ranked[0];
+  return { status: 'resolved', source: best.candidate, why: best.result.why, score: Math.round(best.result.score) };
+}
+
+/** Builds the search query used to look for official versions of a catalogue song. */
+export function sourceQuery(song) {
+  return [song.title.replace(/\(.*?\)/g, '').trim(), song.artistNames[0], song.movieTitle].filter(Boolean).join(' ').slice(0, 120);
+}

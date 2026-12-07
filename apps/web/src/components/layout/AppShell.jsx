@@ -7,6 +7,7 @@ import { MobileTabBar } from './MobileTabBar.jsx';
 import { PlayerDock } from '../player/PlayerDock.jsx';
 import { QueueDrawer } from '../player/QueueDrawer.jsx';
 import { FullscreenPlayer } from '../player/FullscreenPlayer.jsx';
+import { YouTubeStage } from '../player/YouTubeStage.jsx';
 import { AddToPlaylistModal } from '../library/AddToPlaylistModal.jsx';
 import { AssistantSheet } from '../assistant/AssistantSheet.jsx';
 import { Toasts } from '../ui/Toasts.jsx';
@@ -55,6 +56,7 @@ export function AppShell() {
         </main>
       </div>
       <PlayerDock />
+      <YouTubeStage />
       <MobileTabBar />
       <QueueDrawer />
       <FullscreenPlayer />

@@ -1,0 +1,106 @@
+# Hybrid music streaming
+
+SK plays a song only from an **authorised source**:
+
+| Playback type | Provider | How it plays | Needs |
+| --- | --- | --- | --- |
+| `youtube_embed` | YouTube | YouTube's official IFrame Player API, in a visible player with YouTube's branding, controls and ads | Nothing to play a known video. `YOUTUBE_API_KEY` (server) to *find* videos for catalogue songs |
+| `direct_audio` | Jamendo | One `HTMLAudioElement` streaming the provider's own Creative Commons file | `JAMENDO_CLIENT_ID` (server) |
+| `none` | SK catalogue | Not playable by itself. Resolved to one of the above, or shown as **Playback unavailable** | — |
+
+SK never extracts or downloads YouTube audio, never creates media URLs for YouTube, never hides the YouTube player while it plays, never bypasses DRM, and **never plays a different recording in place of the one chosen**.
+
+## How a song is played
+
+```
+Redux (queue, play/pause, volume)
+   │ playToken / isPlaying changes
+   ▼
+playback controller ── resolve(trackId) ──► source resolver ──► /api/providers
+   │                                         │                  /api/youtube/search
+   │                                         │                  /api/jamendo/search
+   │                                         ▼
+   │                                   selectSource(song, candidates)
+   │                                   strict authorised-match rules
+   ▼
+exactly one active adapter
+   ├─ youtubeAdapter  → official IFrame player in <YouTubeStage>
+   └─ audioAdapter    → single HTMLAudioElement
+   │ events: loading · buffering · playing · paused · ended · error · blocked
+   ▼
+Redux `playback` slice (status, provider, reason, message) → dock, full-screen player, badges
+```
+
+- **One controller, one active adapter.** Starting any track first stops the previous adapter. Every lookup carries a generation number, so a slow lookup can never start audio over a newer choice. Events from a stopped adapter are ignored.
+- **Status** lives in `state.playback`: `idle`, `resolving`, `loading`, `buffering`, `playing`, `paused`, `stopped`, `ended` or `unavailable`, plus `reason` and `message`.
+- **Position and duration** come from the active adapter. They reach React through `useSyncExternalStore`, not Redux.
+- **Queue rules:** next, previous, shuffle and repeat are unchanged. On auto-advance, unplayable songs are skipped, at most once round the queue. A song you pick yourself is never skipped; it shows *Playback unavailable*.
+- **Controls inside the YouTube player** (play and pause) are mirrored back into SK's state.
+- **History** is written only when real playback starts, and only if *Remember listening history* is on.
+- **Autoplay blocked** (for example on iOS): the player shows *Press play to start the recording*.
+
+## Choosing a recording: `selectSource`
+
+`packages/music-engine/src/playback/selectSource.js` accepts a candidate only if all of the following hold:
+
+1. **Same song.** Every significant title word matches. Hinglish spelling variants (`to`/`toh`, `hai`/`hain`) are tolerated.
+2. **Not another version.** Covers, karaoke, remixes, lo-fi, slowed, sped-up, reverb and 8D edits, instrumentals, unplugged, live and reprise versions, jukeboxes, mashups, medleys, reactions and shorts are rejected. They are accepted only if the catalogue title itself says so. Official lyric videos are accepted.
+3. **Official evidence.** One of:
+   - a YouTube auto-generated "*Artist* - Topic" channel;
+   - VEVO;
+   - the artist's own channel;
+   - a known label channel (T-Series, Sony Music India, Zee Music, Saregama and others) *and* the artist or film named in the title;
+   - a Jamendo upload by the same artist.
+4. **Plausible length.** The duration is within 0.5×–2.2× of the catalogue duration, which rejects shorts and compilations. Closer durations score higher.
+
+Ties go to licensed direct audio. If nothing passes, the answer is `unavailable / no_authorized_match`. Results are cached in the browser: resolved for 7 days, unavailable for 1 day.
+
+## Server functions (`api/`)
+
+Vercel deploys them as serverless functions. The Vite dev and preview servers mount the same handlers (`apps/web/vite/apiPlugin.js`).
+
+| Route | Purpose | Key |
+| --- | --- | --- |
+| `GET /api/providers` | Which providers are configured (booleans only) | — |
+| `GET /api/youtube/search?q=&limit=` | Data API `search.list` (embeddable, music category, region IN) plus `videos.list` | `YOUTUBE_API_KEY` |
+| `GET /api/youtube/oembed?id=` | Details for a pasted YouTube link (public oEmbed) | none |
+| `GET /api/jamendo/search?q=&limit=` | CC tracks with licence information; only tracks with a licence and an https stream | `JAMENDO_CLIENT_ID` |
+
+Security controls in the functions:
+- GET only.
+- Inputs are validated: query 1–120 characters with control characters removed, and an 11-character YouTube ID.
+- Best-effort rate limit of 60 requests per minute per IP.
+- 8-second upstream timeout.
+- Keys are never echoed. URLs that contain keys are never logged or returned in errors.
+- In-memory and CDN caching protects provider quota.
+
+## Environment variables
+
+Both are **server-side only**. Never prefix them with `VITE_`.
+
+| Name | Where to get it | Used by |
+| --- | --- | --- |
+| `YOUTUBE_API_KEY` | Google Cloud Console → enable **YouTube Data API v3** → Credentials → API key. Restrict it to that API. | `/api/youtube/search` |
+| `JAMENDO_CLIENT_ID` | https://devportal.jamendo.com → create an app | `/api/jamendo/search` |
+
+- **Locally:** create `.env.local` in the repository root (git-ignored). Use the names from `.env.example`.
+- **On Vercel:** Project → Settings → Environment Variables. Add both for Production and Preview, then redeploy.
+
+## Licensing limits
+
+- **YouTube.**
+  - Playback is allowed only through the embedded player, under the YouTube Terms of Service and the YouTube API Services Terms and Developer Policies. Ads, branding and controls must stay.
+  - The player must be visible and at least 200×200 px. SK's floating player is 360×203 on desktop and full-width × 200 on mobile. Closing it stops playback.
+  - Video owners can block embedding. These videos show *Playback unavailable* (errors 101, 150 and 153).
+  - Data API quota: 10,000 units a day by default. Each song lookup costs about 101 units, so roughly 95 new lookups a day before caching. Request a quota extension for production.
+  - Data API data must be refreshed or deleted within 30 days. SK's resolution cache keeps decisions for 7 days at most.
+  - A Google API compliance audit applies before large-scale use.
+- **Jamendo.**
+  - The free API is for **non-commercial use only**. Commercial use needs a Jamendo Licensing agreement.
+  - Every track carries its Creative Commons licence. SK shows the attribution, the licence and a link back.
+  - Jamendo hosts independent artists, so Bollywood and major-label songs will not match there. Those resolve only to official YouTube uploads.
+- **SK catalogue.** The catalogue remains metadata only. SK holds no recording rights, and `rights.download` is always false.
+
+## Content Security Policy (`vercel.json`)
+
+`script-src` allows `https://www.youtube.com` and `https://s.ytimg.com`, which serve the IFrame API. `frame-src` allows `https://www.youtube-nocookie.com` and `https://www.youtube.com`. `img-src` allows `https://i.ytimg.com` and `https://*.jamendo.com`. `media-src` allows `https://*.jamendo.com`. `connect-src` stays `'self'`. An end-to-end test plays a live YouTube video under this exact policy.

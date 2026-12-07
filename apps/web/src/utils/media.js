@@ -3,8 +3,14 @@ import { catalogue } from '../services/engine.js';
 /** Artwork seed so every track on the same album or soundtrack shares one cover. */
 export const artSeed = (track) => (track ? track.albumId ?? track.movieId ?? track.id : 'sk');
 
+const PROVIDER_KIND = { youtube: 'YouTube', jamendo: 'Jamendo' };
+
 export function sourceOf(track) {
   if (!track) return null;
+  if (PROVIDER_KIND[track.provider]) {
+    const label = track.album ?? track.sourceMeta?.channelTitle ?? PROVIDER_KIND[track.provider];
+    return { label, to: null, kind: PROVIDER_KIND[track.provider] };
+  }
   if (track.movieId) {
     const movie = catalogue.getMovie(track.movieId);
     return { label: movie.title, to: `/movie/${movie.id}`, kind: 'Film' };

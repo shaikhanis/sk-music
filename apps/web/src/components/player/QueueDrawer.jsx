@@ -17,10 +17,10 @@ function QueueItem({ track, position, current, isPlaying, canUp, canDown }) {
   return (
     <li className={`sk-queue-item ${current ? 'is-current' : ''}`}>
       <button type="button" className="sk-queue-item__main" onClick={() => dispatch(playerActions.jumpTo(position))} aria-label={`Play ${track.title}`}>
-        <Artwork seed={artSeed(track)} size="xs" rounded="sm" />
+        <Artwork seed={artSeed(track)} src={track.artwork} size="xs" rounded="sm" />
         <span className="sk-queue-item__titles">
           <span className="sk-queue-item__title sk-truncate">{track.title}</span>
-          <span className="sk-queue-item__sub sk-truncate">{catalogue.names(track.artistIds).join(', ')}</span>
+          <span className="sk-queue-item__sub sk-truncate">{catalogue.names(track.artistIds).join(', ') || track.artist}</span>
         </span>
         {current ? <Equalizer playing={isPlaying} /> : <span className="sk-queue-item__dur">{formatDuration(track.durationSec)}</span>}
       </button>

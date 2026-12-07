@@ -12,11 +12,13 @@ describe('demo catalogue', () => {
     }
   });
 
-  it('never claims streaming or download rights', () => {
+  it('is metadata only: never claims streaming or download rights and never plays by itself', () => {
     for (const track of catalogue.allTracks()) {
-      expect(track.license.streaming).toBe(false);
-      expect(track.license.download).toBe(false);
-      expect(track.playback.streamable).toBe(false);
+      expect(track.rights.streaming).toBe(false);
+      expect(track.rights.download).toBe(false);
+      expect(track.playbackType).toBe('none');
+      expect(track.playbackAvailability).toBe('requires_resolution');
+      expect(track.streamUrl).toBeNull();
     }
   });
 

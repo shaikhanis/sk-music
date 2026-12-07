@@ -3,7 +3,15 @@
 These are deliberate boundaries of a static prototype. The app labels each of them where it matters.
 
 ## Music and rights
-- **No real audio.** Playback is a simulated clock plus an optional generated chord tone (Web Audio). No song recording is played, bundled or streamed.
+- **Playback depends on provider keys and availability.** See [STREAMING.md](STREAMING.md).
+  - Without `YOUTUBE_API_KEY`, catalogue songs cannot be looked up and show *Playback unavailable*. Pasted YouTube links still play.
+  - Most catalogue songs are Bollywood or major-label recordings, so they can only resolve to official YouTube uploads. Jamendo carries independent CC music only.
+  - The strict matcher prefers no result over a wrong one, so some songs that do have an official upload may still show as unavailable (for example unusual title spellings or missing label channels).
+  - YouTube Data API quota (10,000 units a day by default) limits new lookups to about 95 a day before caching.
+  - Jamendo's free API is for non-commercial use only.
+  - Video owners can block embedding, and region restrictions apply.
+- **YouTube player must stay visible.** It floats above the player (360×203 on desktop, full width × 200px on mobile) and cannot play in the background or with the screen locked. That is a YouTube policy, not a bug.
+- **Jamendo was not tested live** in this environment, because this network blocks api.jamendo.com. Its code path is covered by unit tests only.
 - **Small catalogue.** It holds 182 tracks, 93 films and 98 performing artists across 10 languages (1955–2024).
   - Most are Hindi (131) and English (29). Regional languages have only 1–4 songs each.
   - Film pages list only the songs that are in the demo catalogue.

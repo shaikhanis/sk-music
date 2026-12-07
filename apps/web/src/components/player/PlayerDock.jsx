@@ -3,11 +3,11 @@ import { Heart, ListMusic, Maximize2, Pause, Play, SkipForward, Sparkles } from 
 import { Artwork } from '../artwork/Artwork.jsx';
 import { ArtistLinks } from '../media/ArtistLinks.jsx';
 import { IconButton } from '../ui/Button.jsx';
-import { DemoBadge } from '../ui/Primitives.jsx';
 import { ProgressBar, TransportControls, VolumeControl } from './Controls.jsx';
+import { PlaybackStatusLine, SourceBadge } from './SourceInfo.jsx';
 import { playerActions } from '../../features/player/playerSlice.js';
 import { uiActions } from '../../features/ui/uiSlice.js';
-import { useCurrentTrack } from '../../hooks/usePlayback.js';
+import { useCurrentTrack, usePlaybackStatus } from '../../hooks/usePlayback.js';
 import { useTrackActions } from '../../hooks/useTrackActions.js';
 import { artSeed } from '../../utils/media.js';
 
@@ -21,6 +21,8 @@ export function PlayerDock() {
   const { isPlaying, queueOpen } = useSelector((s) => s.player);
   const liked = useSelector((s) => (track ? s.library.likedTrackIds.includes(track.id) : false));
   const { toggleLike } = useTrackActions();
+  const playback = usePlaybackStatus();
+  const sourceType = playback.trackId === track?.id && playback.status !== 'unavailable' ? playback.playbackType : null;
 
   if (!track) {
     return (
@@ -37,17 +39,21 @@ export function PlayerDock() {
 
   return (
     <div className="sk-dock" role="region" aria-label="Player">
-      <ProgressBar duration={track.durationSec} compact />
+      <ProgressBar compact />
       <div className="sk-dock__now">
         <button type="button" className="sk-dock__art" onClick={openFullscreen} aria-label={`Open full-screen player for ${track.title}`}>
-          <Artwork seed={artSeed(track)} size="sm" rounded="sm" />
+          <Artwork seed={artSeed(track)} src={track.artwork} size="sm" rounded="sm" />
         </button>
         <div className="sk-dock__titles">
           <button type="button" className="sk-dock__title sk-truncate" onClick={openFullscreen}>
             {track.title}
           </button>
           <span className="sk-dock__artists sk-truncate">
-            <ArtistLinks ids={track.artistIds} max={2} />
+            <ArtistLinks ids={track.artistIds} max={2} fallback={track.artist} />
+          </span>
+          <span className="sk-dock__status">
+            <SourceBadge playbackType={sourceType} className="sk-dock__badge-inline" />
+            <PlaybackStatusLine compact />
           </span>
         </div>
         <IconButton icon={Heart} label={liked ? 'Remove from Liked Songs' : 'Save to Liked Songs'} size="sm" active={liked} aria-pressed={liked} onClick={() => toggleLike(track.id)} className="sk-dock__like" />
@@ -55,11 +61,11 @@ export function PlayerDock() {
 
       <div className="sk-dock__center">
         <TransportControls />
-        <ProgressBar duration={track.durationSec} />
+        <ProgressBar />
       </div>
 
       <div className="sk-dock__right">
-        <DemoBadge>Demo audio</DemoBadge>
+        <SourceBadge playbackType={sourceType} />
         <IconButton icon={ListMusic} label={queueOpen ? 'Close queue' : 'Open queue'} size="sm" active={queueOpen} aria-pressed={queueOpen} onClick={() => dispatch(playerActions.setQueueOpen())} />
         <VolumeControl />
         <IconButton icon={Maximize2} label="Open full-screen player" size="sm" onClick={openFullscreen} />

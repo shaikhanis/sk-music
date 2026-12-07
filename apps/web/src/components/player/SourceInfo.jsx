@@ -1,0 +1,109 @@
+import { AlertCircle, BadgeCheck, Loader2, MonitorPlay, RotateCcw } from 'lucide-react';
+import { usePlaybackStatus } from '../../hooks/usePlayback.js';
+import { retryPlayback } from '../../services/playback/playbackService.js';
+import { catalogue } from '../../services/engine.js';
+
+const LABELS = {
+  youtube_embed: { text: 'YouTube', title: 'Playing in the official YouTube player', icon: MonitorPlay },
+  direct_audio: { text: 'Licensed audio', title: 'Licensed audio file streamed with permission', icon: BadgeCheck },
+};
+
+/** Subtle indicator of where the sound comes from. */
+export function SourceBadge({ playbackType, className = '' }) {
+  const label = LABELS[playbackType];
+  if (!label) return null;
+  const Icon = label.icon;
+  return (
+    <span className={`sk-source-badge sk-source-badge--${playbackType} ${className}`} title={label.title}>
+      <Icon size={12} aria-hidden="true" />
+      {label.text}
+    </span>
+  );
+}
+
+const STATUS_TEXT = {
+  resolving: 'Finding an authorised recording…',
+  loading: 'Loading…',
+  buffering: 'Buffering…',
+};
+
+/** One line describing what the player is doing when it is not simply playing. */
+export function PlaybackStatusLine({ compact = false, className = '' }) {
+  const { status, message, needsGesture } = usePlaybackStatus();
+  let content = null;
+  if (status === 'unavailable') {
+    content = (
+      <>
+        <AlertCircle size={compact ? 12 : 14} aria-hidden="true" />
+        <span className="sk-truncate">
+          <strong>Playback unavailable</strong>
+          {!compact && message ? ` — ${message}` : ''}
+        </span>
+      </>
+    );
+  } else if (needsGesture) {
+    content = <span className="sk-truncate">Press play to start the recording.</span>;
+  } else if (STATUS_TEXT[status]) {
+    content = (
+      <>
+        <Loader2 size={compact ? 12 : 14} className="sk-spin" aria-hidden="true" />
+        <span className="sk-truncate">{STATUS_TEXT[status]}</span>
+      </>
+    );
+  }
+  return (
+    <span className={`sk-playback-status ${status === 'unavailable' ? 'is-unavailable' : ''} ${compact ? 'is-compact' : ''} ${className}`} role="status" aria-live="polite" title={status === 'unavailable' ? message ?? undefined : undefined}>
+      {content}
+    </span>
+  );
+}
+
+/** Source, licence and attribution for the playing recording (full-screen player). */
+export function SourcePanel() {
+  const playback = usePlaybackStatus();
+  const source = playback.sourceId ? catalogue.getTrack(playback.sourceId) : null;
+
+  if (playback.status === 'unavailable') {
+    return (
+      <aside className="sk-source-panel is-unavailable" aria-label="Playback source">
+        <p className="sk-source-panel__title">
+          <AlertCircle size={16} aria-hidden="true" /> Playback unavailable
+        </p>
+        <p className="sk-source-panel__text">{playback.message}</p>
+        <p className="sk-source-panel__text sk-subtle">SK never plays a different recording in place of the one you chose.</p>
+        <button type="button" className="sk-source-panel__retry" onClick={retryPlayback}>
+          <RotateCcw size={14} aria-hidden="true" /> Try again
+        </button>
+      </aside>
+    );
+  }
+  if (!source) return null;
+  const { rights } = source;
+  return (
+    <aside className="sk-source-panel" aria-label="Playback source">
+      <p className="sk-source-panel__title">
+        <SourceBadge playbackType={source.playbackType} />
+        {source.playbackType === 'youtube_embed' ? 'Official YouTube player' : 'Licensed direct audio'}
+      </p>
+      <p className="sk-source-panel__text">{rights.attribution}</p>
+      <p className="sk-source-panel__text sk-subtle">
+        {rights.licenseUrl ? (
+          <a className="sk-link" href={rights.licenseUrl} target="_blank" rel="noopener noreferrer">
+            {rights.license}
+          </a>
+        ) : (
+          rights.license
+        )}
+        {rights.sourceUrl && (
+          <>
+            {' · '}
+            <a className="sk-link" href={rights.sourceUrl} target="_blank" rel="noopener noreferrer">
+              {source.provider === 'youtube' ? 'Open on YouTube' : 'Open on Jamendo'}
+            </a>
+          </>
+        )}
+      </p>
+      {playback.why && <p className="sk-source-panel__text sk-subtle">Why this recording: {playback.why}</p>}
+    </aside>
+  );
+}

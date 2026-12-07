@@ -1,8 +1,12 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { skApiPlugin } from './vite/apiPlugin.js';
+
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), skApiPlugin({ repoRoot })],
   server: { port: 5173 },
   preview: { port: 4173 },
   build: {

@@ -41,7 +41,8 @@
 src/
   app/            store, persistence (localStorage, type-checked merge), router (lazy routes)
   features/       Redux slices: player, library, settings, ui, family, assistant, admin
-  services/       engine singleton; playback/ (playbackService, toneEngine, mediaSession)
+  services/       engine singleton; streams/ (client for /api); playback/ (playbackService, controller,
+                  sourceResolver, youtubeAdapter, audioAdapter, mediaSession)
   hooks/          useTrackActions, usePlayback, useGlobalShortcuts, useDocumentTitle
   components/     ui/ (primitives), layout/, player/, media/, artwork/, search/, assistant/, library/
   pages/          one folder per route; pages.css holds page layouts
@@ -58,12 +59,12 @@ src/
 
 ### Playback service
 
-- `initPlayback(store)` subscribes to the store.
-- A `playToken` increment means "start the current track from zero".
-- A 250ms clock advances the position, ends the track, and auto-advances according to repeat and shuffle.
-- `toneEngine` (Web Audio) plays a deterministic chord progression per track, so the demo is audible without any licensed audio. It can be turned off in Settings.
-- `mediaSession` publishes metadata and binds play, pause, previous, next and seek handlers.
-- History is recorded only when `settings.rememberHistory` is on. The write is deferred with `queueMicrotask` so the store's own subscriber is never re-entered.
+- `initPlayback(store)` creates one **playback controller** over two adapters: `youtube_embed` (the official IFrame player) and `direct_audio` (one `HTMLAudioElement`). See [STREAMING.md](STREAMING.md).
+- A `playToken` increment means "start the current track from zero". The controller resolves an authorised source, stops the previous adapter and loads the new one. Generation numbers discard stale lookups.
+- The actual status (`resolving`, `buffering`, `playing`, `unavailable`, …) is stored in the `playback` slice. Position and duration come from the active adapter every 250ms.
+- `<YouTubeStage>` renders the official player once, in the app shell. It floats above the dock and moves over the artwork slot in the full-screen player without re-creating the iframe.
+- `mediaSession` publishes metadata (with provider artwork) and binds play, pause, previous, next and seek handlers.
+- History is recorded only when real playback starts and `settings.rememberHistory` is on. Store writes from the controller are deferred with `queueMicrotask`, so the store's own subscriber is never re-entered.
 
 ### Routing and code splitting
 
@@ -72,10 +73,10 @@ src/
 - Vendor code is split into `react`, `state-router` and `catalogue` chunks through Rolldown `advancedChunks`. In the current build, the entry chunk is 85 kB (28 kB gzip).
 - `RouteError` is the error boundary. Unknown routes and unknown IDs render purposeful not-found states.
 
-### Security posture (Phase 1)
+### Security posture
 
-- The app makes no network calls and stores no credentials. The auth forms clear the password from component state after validation, and an end-to-end test checks that no request leaves the origin and that the password never reaches localStorage.
-- `vercel.json` ships a strict CSP (`script-src 'self'`, no inline scripts), HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (microphone off until voice ships) and COOP. An end-to-end test runs pages under that exact CSP.
+- The browser talks only to SK's own `/api` functions, which hold the provider keys (`YOUTUBE_API_KEY` and `JAMENDO_CLIENT_ID`) in server environment variables. Only the song title and artist are sent, with no personal data. The app stores no credentials. The auth forms clear the password from component state after validation, and an end-to-end test checks that no request leaves the origin and that the password never reaches localStorage.
+- `vercel.json` ships a strict CSP: no inline scripts, and only YouTube's IFrame API, YouTube frames and Jamendo media are allowed beyond `'self'`, HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (microphone off until voice ships) and COOP. An end-to-end test runs pages under that exact CSP.
 - React escapes all rendered text, and the app uses no `dangerouslySetInnerHTML`. User input is length-bounded in reducers and forms.
 - Invite codes use `crypto.getRandomValues`. Admin emails are masked (DPDP data minimisation) and are fictional `example.com` samples.
 - The admin console is not protected in Phase 1, and the UI says so in a banner. Real role-based access control, MFA and audit logging are server-side Phase 2 work.

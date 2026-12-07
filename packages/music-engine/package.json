@@ -5,7 +5,10 @@
   "type": "module",
   "main": "src/index.js",
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./providers/youtube": "./src/providers/youtube.js",
+    "./providers/jamendo": "./src/providers/jamendo.js",
+    "./playback/selectSource": "./src/playback/selectSource.js"
   },
   "scripts": {
     "test": "vitest run"

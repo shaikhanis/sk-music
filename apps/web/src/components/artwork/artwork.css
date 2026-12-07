@@ -162,3 +162,12 @@
 .sk-poster--xl .sk-poster__title {
   font-size: clamp(1.1rem, 0.8rem + 1.2vw, 1.7rem);
 }
+
+/* Licensed provider artwork sits over the generated cover (which stays as a placeholder). */
+.sk-art__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

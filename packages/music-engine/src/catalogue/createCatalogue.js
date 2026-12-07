@@ -1,3 +1,4 @@
+import { validateTrack } from '@sk/api-contracts';
 import { decadeOf, LANGUAGES_BY_ID, normalize } from '@sk/shared';
 
 const MOVIE_ALIASES = {
@@ -35,6 +36,7 @@ export function createCatalogue({ provider, people, tracks, movies, albums, feat
   const movieMap = new Map();
   const albumMap = new Map();
   const artistMap = new Map();
+  const externalMap = new Map();
   const trackMap = new Map();
   const playlistMap = new Map();
 
@@ -96,14 +98,22 @@ export function createCatalogue({ provider, people, tracks, movies, albums, feat
       providerTrackId: raw.id,
       albumId,
       decade: decadeOf(raw.year),
-      playback: { type: provider.capabilities.playback, streamable: false },
-      availability: 'demo-preview',
-      license: {
+      artist: raw.artistIds.map((id) => artistMap.get(id)?.name).filter(Boolean).join(', ') || 'Unknown artist',
+      album: null, // filled in below once the album or soundtrack is known
+      artwork: null, // SK generates original artwork; no licensed images are held
+      duration: raw.durationSec,
+      playbackType: 'none',
+      playbackAvailability: 'requires_resolution',
+      streamUrl: null,
+      rights: {
         streaming: false,
         download: false,
-        note: 'Metadata only. No audio rights are held for this track; playback is simulated.',
+        commercialUse: false,
+        license: 'Metadata only — no audio rights are held by SK',
+        licenseUrl: null,
+        attribution: `${provider.name} · editorial metadata`,
+        sourceUrl: null,
       },
-      attribution: `${provider.name} · metadata for demonstration`,
     };
     trackMap.set(track.id, track);
 
@@ -111,6 +121,7 @@ export function createCatalogue({ provider, people, tracks, movies, albums, feat
     if (albumId && !album) throw new Error(`Track ${track.id} references unknown album ${albumId}`);
     if (album) {
       album.trackIds.push(track.id);
+      track.album = album.title;
       if (!album.language) album.language = track.language;
       if (album.type === 'soundtrack') track.composerIds.forEach((id) => pushUnique(album.artistIds, id));
     }
@@ -192,8 +203,36 @@ export function createCatalogue({ provider, people, tracks, movies, albums, feat
 
   const catalogue = {
     provider,
-    getTrack: (id) => trackMap.get(id) ?? null,
-    getTracks: (ids = []) => ids.map((id) => trackMap.get(id)).filter(Boolean),
+    // Provider tracks (YouTube, Jamendo) resolve by id everywhere, but never join editorial
+    // lists, search, collections or stats, which describe the curated catalogue only.
+    getTrack: (id) => trackMap.get(id) ?? externalMap.get(id) ?? null,
+    getTracks: (ids = []) => ids.map((id) => trackMap.get(id) ?? externalMap.get(id)).filter(Boolean),
+    isExternal: (id) => externalMap.has(id),
+    /** Registers validated provider tracks so queues, likes and playlists can hold them. */
+    registerExternalTracks(list = []) {
+      const added = [];
+      for (const t of list) {
+        if (!t?.id || trackMap.has(t.id)) continue;
+        const track = {
+          composerIds: [],
+          lyricistIds: [],
+          albumId: null,
+          movieId: null,
+          language: null,
+          genres: [],
+          moods: [],
+          year: null,
+          popularity: 0,
+          ...t,
+          decade: decadeOf(t.year ?? null),
+          external: true,
+        };
+        if (validateTrack(track).length) continue;
+        externalMap.set(track.id, Object.freeze(track));
+        added.push(track.id);
+      }
+      return added;
+    },
     getArtist: (id) => artistMap.get(id) ?? null,
     getArtists: (ids = []) => ids.map((id) => artistMap.get(id)).filter(Boolean),
     getMovie: (id) => movieMap.get(id) ?? null,

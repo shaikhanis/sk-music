@@ -28,31 +28,36 @@ export const DEMO_PROVIDER = {
   name: 'SK Demo Catalogue',
   status: 'active',
   phase: 1,
-  capabilities: { search: true, metadata: true, artwork: 'generated', playback: 'simulated', download: false, lyrics: false },
+  capabilities: { search: true, metadata: true, artwork: 'generated', playback: 'none', download: false, lyrics: false },
   requirements: [],
-  compliance: 'Static metadata only. No audio is licensed or bundled; the player simulates playback with an in-browser generated tone.',
+  compliance: 'Editorial metadata only. No audio is held. Songs play only when an authorised version is found at a streaming provider; otherwise SK shows “Playback unavailable”.',
 };
+
+/** Live in the hybrid player. Each needs a server-side credential to search; see .env.example. */
+export const STREAMING_PROVIDERS = [
+  {
+    id: 'youtube',
+    name: 'YouTube (official embedded player)',
+    status: 'active',
+    phase: 3,
+    capabilities: { search: true, metadata: true, artwork: 'licensed', playback: 'youtube_embed', download: false, lyrics: false },
+    requirements: ['YOUTUBE_API_KEY (server-side) for search and metadata', 'Google API Services Terms acceptance', 'Quota planning: a search costs 100 of 10,000 daily units'],
+    compliance:
+      'Discovery through the YouTube Data API; playback only in the official IFrame player, visible at 200×200px or larger, with YouTube’s controls, branding and ads. Never extracts audio, never plays hidden or in the background.',
+  },
+  {
+    id: 'jamendo',
+    name: 'Jamendo (Creative Commons licensed audio)',
+    status: 'active',
+    phase: 3,
+    capabilities: { search: true, metadata: true, artwork: 'licensed', playback: 'direct_audio', download: false, lyrics: false },
+    requirements: ['JAMENDO_CLIENT_ID (server-side)', 'Jamendo API Terms: non-commercial use; commercial use needs a Jamendo licence', 'Per-track licence and attribution display'],
+    compliance: 'Streams the artist’s own Creative Commons recordings through HTML audio, always showing artist, licence and a link to Jamendo. No downloads.',
+  },
+];
 
 /** Integrations planned for later phases. Each needs credentials, licences or approvals. */
 export const PLANNED_PROVIDERS = [
-  {
-    id: 'jamendo',
-    name: 'Jamendo (Creative Commons)',
-    status: 'planned',
-    phase: 3,
-    capabilities: { search: true, metadata: true, artwork: 'licensed', playback: 'direct-stream', download: false, lyrics: false },
-    requirements: ['Jamendo API client ID', 'Per-track licence and attribution display', 'Commercial-use review'],
-    compliance: 'Stream only tracks whose licence permits it; always show artist attribution and licence.',
-  },
-  {
-    id: 'youtube-embed',
-    name: 'YouTube (Data API + official embed)',
-    status: 'planned',
-    phase: 3,
-    capabilities: { search: true, metadata: true, artwork: 'licensed', playback: 'official-embed', download: false, lyrics: false },
-    requirements: ['YouTube Data API key (server-side)', 'Google API Services Terms acceptance', 'Quota planning'],
-    compliance: 'Discovery via the Data API and playback only through the official IFrame player. Never extract audio, hide ads or play in the background against the terms.',
-  },
   {
     id: 'personal-uploads',
     name: 'Personal uploads',

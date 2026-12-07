@@ -6,7 +6,7 @@
  * @property {boolean} search
  * @property {boolean} metadata
  * @property {'licensed' | 'generated' | 'none'} artwork
- * @property {'simulated' | 'direct-stream' | 'official-embed' | 'user-upload' | 'none'} playback
+ * @property {'youtube_embed' | 'direct_audio' | 'user-upload' | 'none'} playback
  * @property {boolean} download
  * @property {boolean} lyrics
  *

@@ -111,7 +111,7 @@ export function CommandBar({ autoFocus = false }) {
         placeholder="Search songs, singers, films, moods…"
         value={value}
         autoFocus={autoFocus}
-        maxLength={120}
+        maxLength={200}
         onChange={(e) => {
           setValue(e.target.value);
           setOpen(true);

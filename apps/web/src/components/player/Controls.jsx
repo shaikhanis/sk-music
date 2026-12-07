@@ -3,7 +3,7 @@ import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume1, 
 import { formatDuration } from '@sk/shared';
 import { IconButton } from '../ui/Button.jsx';
 import { playerActions } from '../../features/player/playerSlice.js';
-import { usePlaybackPosition } from '../../hooks/usePlayback.js';
+import { usePlaybackDuration, usePlaybackPosition } from '../../hooks/usePlayback.js';
 import { previousOrRestart, seek } from '../../services/playback/playbackService.js';
 
 const REPEAT_LABEL = { off: 'Repeat is off — turn on repeat all', all: 'Repeating all — repeat this song', one: 'Repeating this song — turn repeat off' };
@@ -44,8 +44,10 @@ export function TransportControls({ size = 'md', showModes = true }) {
   );
 }
 
-export function ProgressBar({ duration, compact = false }) {
+/** Seek bar driven by the active source's real position and duration. */
+export function ProgressBar({ compact = false }) {
   const position = usePlaybackPosition();
+  const duration = usePlaybackDuration();
   const pct = duration ? Math.min(100, (position / duration) * 100) : 0;
   if (compact) {
     return (

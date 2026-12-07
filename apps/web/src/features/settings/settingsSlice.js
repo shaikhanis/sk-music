@@ -5,7 +5,7 @@ export const DEFAULT_SETTINGS = {
   avatarHue: 265,
   theme: 'dark',
   motion: 'system',
-  demoTone: true,
+  allowYouTube: true, // official YouTube embedded player (privacy-enhanced youtube-nocookie.com)
   rememberHistory: true,
   personalised: true,
   preferredLanguages: ['hindi', 'english'],

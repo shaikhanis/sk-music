@@ -2,6 +2,8 @@
  * Local persistence for the Phase 1 demo. Everything stays in this browser's localStorage;
  * nothing is sent anywhere. Phase 2 moves personal data to authenticated server storage.
  */
+import { freshResolutions } from '../features/streams/streamsSlice.js';
+
 const KEY = 'sk-music-universe/v1';
 
 const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -29,6 +31,7 @@ export function loadState(defaults) {
       family: mergeKnown(defaults.family, saved.family),
       admin: { ...defaults.admin, flags: mergeKnown(defaults.admin.flags, saved.admin?.flags) },
       player: { ...mergeKnown(defaults.player, saved.player), isPlaying: false, queueOpen: false, fullscreen: false },
+      streams: { tracks: isObject(saved.streams?.tracks) ? saved.streams.tracks : {}, resolutions: freshResolutions(isObject(saved.streams?.resolutions) ? saved.streams.resolutions : {}) },
     };
   } catch {
     return undefined;
@@ -46,6 +49,7 @@ export function saveState(state) {
         family: state.family,
         admin: { flags: state.admin.flags },
         player: { queue, baseQueue, index, shuffle, repeat, volume, muted, context },
+        streams: state.streams,
       }),
     );
   } catch {

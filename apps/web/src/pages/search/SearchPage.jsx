@@ -16,6 +16,8 @@ import { useTrackActions } from '../../hooks/useTrackActions.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { catalogue, engine } from '../../services/engine.js';
 import { artSeed } from '../../utils/media.js';
+import { parseYouTubeUrl } from '@sk/music-engine/providers/youtube';
+import { StreamingResults } from './StreamingResults.jsx';
 
 const CATEGORIES = [
   { id: 'all', label: 'All' },
@@ -154,6 +156,7 @@ function Results({ query }) {
 
   if (result.total === 0) {
     return (
+      <>
       <EmptyState icon={SearchX} title={`No results for “${query}” in the SK catalogue`} action={<Button to="/explore">Explore instead</Button>}>
         The Phase 1 catalogue is a curated demo set, so many songs are not here yet. Check the spelling, or try a singer, film, decade or mood.
         {result.didYouMean.length > 0 && (
@@ -171,6 +174,8 @@ function Results({ query }) {
           </span>
         )}
       </EmptyState>
+      <StreamingResults query={query} />
+      </>
     );
   }
 
@@ -306,14 +311,16 @@ function Results({ query }) {
         </Section>
       )}
       {category !== 'all' && counts[category] === 0 && <EmptyState title={`No ${CATEGORIES.find((c) => c.id === category).label.toLowerCase()} for this search`}>Try “All” to see every match.</EmptyState>}
+      {(category === 'all' || category === 'songs') && <StreamingResults query={query} />}
     </>
   );
 }
 
 export default function SearchPage() {
   const [params] = useSearchParams();
-  const query = (params.get('q') ?? '').trim().slice(0, 120);
-  useDocumentTitle(query ? `“${query}”` : 'Search');
+  const query = (params.get('q') ?? '').trim().slice(0, 200);
+  const isLink = Boolean(parseYouTubeUrl(query));
+  useDocumentTitle(query ? `“${query.slice(0, 60)}”` : 'Search');
   return (
     <div className="sk-page">
       <header className="sk-page-head">
@@ -321,9 +328,9 @@ export default function SearchPage() {
         <div className="sk-search-mobile">
           <CommandBar />
         </div>
-        <DemoNotice compact>Results come from the SK demo catalogue ({catalogue.stats().tracks} songs). Finding a song does not mean SK holds rights to stream it.</DemoNotice>
+        <DemoNotice compact>Catalogue results come from the SK demo catalogue ({catalogue.stats().tracks} songs). Each song plays only if an authorised recording is found; paste a YouTube link to play it in the official player.</DemoNotice>
       </header>
-      {query ? <Results key={query} query={query} /> : <SearchHome />}
+      {isLink ? <StreamingResults key={query} query={query} /> : query ? <Results key={query} query={query} /> : <SearchHome />}
     </div>
   );
 }

@@ -74,7 +74,7 @@ function Motif({ type, tilt }) {
 }
 
 /** Square cover for tracks, albums, playlists and mixes. */
-export const Artwork = memo(function Artwork({ seed, title, label, size = 'md', rounded = 'md', showTitle = false, className = '' }) {
+export const Artwork = memo(function Artwork({ seed, title, label, src = null, size = 'md', rounded = 'md', showTitle = false, className = '' }) {
   const p = paletteFor(seed ?? title ?? 'sk');
   return (
     <div
@@ -87,7 +87,9 @@ export const Artwork = memo(function Artwork({ seed, title, label, size = 'md', 
       <svg className="sk-art__motif" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <Motif type={p.motif} tilt={p.tilt} />
       </svg>
-      {showTitle && title && <span className="sk-art__title">{title}</span>}
+      {/* Provider artwork (licensed thumbnail) is shown only when the source supplies it. */}
+      {src && <img className="sk-art__img" src={src} alt="" loading="lazy" decoding="async" />}
+      {showTitle && title && !src && <span className="sk-art__title">{title}</span>}
     </div>
   );
 });

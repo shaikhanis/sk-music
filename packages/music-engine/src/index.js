@@ -1,13 +1,16 @@
 import { createCatalogue } from './catalogue/createCatalogue.js';
 import { loadDemoCatalogueSource } from './providers/demo/index.js';
-import { createProviderRegistry, DEMO_PROVIDER, PLANNED_PROVIDERS } from './providers/registry.js';
+import { createProviderRegistry, DEMO_PROVIDER, PLANNED_PROVIDERS, STREAMING_PROVIDERS } from './providers/registry.js';
 import { createRecommender } from './recommend/recommend.js';
 import { createSearchEngine } from './search/searchEngine.js';
 import { parseCommand } from './assistant/intentParser.js';
 import { resolvePlayRequest } from './assistant/resolvePlay.js';
 
 export { createCatalogue, createProviderRegistry, createRecommender, createSearchEngine, parseCommand, resolvePlayRequest };
-export { DEMO_PROVIDER, PLANNED_PROVIDERS };
+export { DEMO_PROVIDER, PLANNED_PROVIDERS, STREAMING_PROVIDERS };
+export * from './providers/youtube.js';
+export * from './providers/jamendo.js';
+export * from './playback/selectSource.js';
 export { trackSimilarity } from './recommend/recommend.js';
 
 /**
@@ -17,6 +20,7 @@ export { trackSimilarity } from './recommend/recommend.js';
 export function createMusicEngine() {
   const registry = createProviderRegistry();
   registry.register(DEMO_PROVIDER);
+  for (const streaming of STREAMING_PROVIDERS) registry.register(streaming);
   for (const planned of PLANNED_PROVIDERS) registry.register(planned);
 
   const catalogue = createCatalogue({ provider: DEMO_PROVIDER, ...loadDemoCatalogueSource() });

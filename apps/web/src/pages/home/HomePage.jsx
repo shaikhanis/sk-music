@@ -341,7 +341,7 @@ export default function HomePage() {
       {flags.hiddenGems && <HiddenGems />}
       <Recommendations />
       <p className="sk-home__footnote">
-        SK Music Universe · Phase 1 preview. Catalogue metadata is a demo set; no audio rights are held, and playback is simulated. <Link className="sk-link" to="/settings">Learn more in Settings</Link>.
+        SK Music Universe · preview. Catalogue metadata is a demo set and SK holds no audio rights: songs play only from authorised sources (official YouTube uploads or licensed audio), otherwise they show as unavailable. <Link className="sk-link" to="/settings">Learn more in Settings</Link>.
       </p>
     </div>
   );

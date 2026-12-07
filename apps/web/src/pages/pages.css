@@ -1889,3 +1889,26 @@ kbd {
   border-color: var(--sk-danger);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--sk-danger) 25%, transparent);
 }
+
+/* Settings → streaming provider status */
+.sk-provider-list {
+  display: grid;
+  gap: var(--sk-space-2);
+  margin: var(--sk-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--sk-text-sm);
+}
+.sk-provider-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sk-space-2);
+  color: var(--sk-text-muted);
+}
+.sk-provider-row svg {
+  flex: none;
+  margin-top: 2px;
+}
+.sk-provider-row.is-ready svg {
+  color: var(--sk-success);
+}

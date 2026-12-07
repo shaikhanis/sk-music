@@ -21,11 +21,11 @@ describe('local persistence', () => {
   });
 
   it('drops values whose type does not match the defaults', () => {
-    window.localStorage.setItem(KEY, JSON.stringify({ settings: { displayName: { evil: true }, theme: 42, demoTone: false }, library: { likedTrackIds: 'nope' } }));
+    window.localStorage.setItem(KEY, JSON.stringify({ settings: { displayName: { evil: true }, theme: 42, allowYouTube: false }, library: { likedTrackIds: 'nope' } }));
     const s = createAppStore().getState();
     expect(s.settings.displayName).toBe('Guest Listener');
     expect(s.settings.theme).toBe('dark');
-    expect(s.settings.demoTone).toBe(false);
+    expect(s.settings.allowYouTube).toBe(false);
     expect(Array.isArray(s.library.likedTrackIds)).toBe(true);
   });
 
