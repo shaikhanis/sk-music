@@ -14,7 +14,7 @@
 | 6. Family and social | **Done; not yet deployed** | Family groups, invitations by code or email, notifications, accept and decline, roles (owner, admin, member), shared and collaborative playlists, activity feed, read-only public share links. |
 | 7. Admin and catalogue automation | **Mostly done** | Server-enforced admin role: analytics, users (masked), providers and sync runs, catalogue review, audit log. Feature flags are browser-local and labelled. **Moderation and complaints are blocked** on uploads (see below). |
 | 8. Hardening | **Done for this scope** | See the security table in [ARCHITECTURE.md](ARCHITECTURE.md). Two real defects were found and fixed this round (reset-link poisoning; microphone blocked by the production header). `npm audit`: 0 vulnerabilities. |
-| 9. Deployment | **Waiting on the owner** | Configuration, docs and smoke tests are ready ([DEPLOYMENT.md](DEPLOYMENT.md)). Needs the Vercel dashboard settings, MongoDB Atlas and the environment variables. Not verified live. |
+| 9. Deployment | **Live in guest mode** | <https://sk-music-plum.vercel.app> (Vercel project `sk-music`, repository root, deploys on every push to `main`). Pages, security headers and the API function are verified live. Accounts wait on MongoDB Atlas and the environment variables ([DEPLOYMENT.md](DEPLOYMENT.md)). |
 | 10. Mobile foundation | **Documented only** | [apps/mobile/README.md](../apps/mobile/README.md). No mobile code yet. |
 
 ## Working now (tested)
@@ -34,7 +34,7 @@
 
 | Item | Waiting for |
 | --- | --- |
-| Production deployment and live checks | Vercel dashboard settings; MongoDB Atlas cluster; environment variables in Vercel |
+| Accounts, family and admin on the live site | MongoDB Atlas cluster; `MONGODB_URI`, `JWT_ACCESS_SECRET`, `PUBLIC_APP_URL`, `ADMIN_EMAILS`, `CRON_SECRET` in Vercel |
 | Catalogue songs playing through YouTube search | `YOUTUBE_API_KEY` (Google Cloud) |
 | Jamendo licensed audio | `JAMENDO_CLIENT_ID`, and a network that can reach api.jamendo.com |
 | Password-reset email delivery | `RESEND_API_KEY` and `EMAIL_FROM` on a verified domain |

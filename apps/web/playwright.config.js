@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
  * Locally they use the installed Google Chrome (set PW_CHANNEL=msedge or leave empty for bundled
  * Chromium); in CI they use Playwright's bundled Chromium (`npx playwright install chromium`).
  */
+// PW_BASE_URL=https://<site> runs the suite against a deployment instead of a local preview.
+const remote = process.env.PW_BASE_URL;
 const channel = process.env.PW_CHANNEL ?? (process.env.CI ? undefined : 'chrome');
 
 export default defineConfig({
@@ -16,12 +18,12 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 3,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: remote ?? 'http://localhost:4173',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...(channel ? { channel } : {}) } }],
-  webServer: {
+  webServer: remote ? undefined : {
     // Production build + preview, with the real API on an in-memory database (e2e/serve.mjs).
     command: 'npm run build && node e2e/serve.mjs',
     url: 'http://localhost:4173',

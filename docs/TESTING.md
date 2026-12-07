@@ -57,6 +57,21 @@ They run against the **production build** (`vite preview`) with the **real API**
 
 `SK_E2E_OFFLINE=1` skips the 5 tests that need youtube.com. CI sets it because YouTube may challenge data-centre IPs.
 
+## Live deployment (2026-12-08)
+
+Against <https://sk-music-plum.vercel.app>, guest mode (no database or keys configured yet):
+
+| Check | Result |
+| --- | --- |
+| Pages and deep links (`/`, `/movie/ddlj`, `/login`) | 200 |
+| `/api/v1/health` | 503 `degraded`, `db: not_configured`: correct until `MONGODB_URI` and `JWT_ACCESS_SECRET` are set |
+| `/api/v1/accounts` | `{"available": false}` |
+| `/api/providers` | YouTube embed and links on; search off (no `YOUTUBE_API_KEY`) |
+| Security headers | CSP, HSTS, `nosniff`, `Permissions-Policy: microphone=(self)` present |
+| `PW_BASE_URL=https://sk-music-plum.vercel.app npx playwright test` (smoke, security, playback, player, accessibility, voice, responsive) | **65 of 66 pass**, live YouTube playback included. The 1 failure is expected: the sign-in test needs accounts, and the button is disabled while accounts are off |
+
+The accounts spec was not run live, for the same reason.
+
 ## Defects found by these tests and fixed (this round)
 
 1. **Password-reset poisoning.** The reset link used the request's `Host` header when `PUBLIC_APP_URL` was missing, so an attacker could make SK email a link to their own site. It now uses configuration only, and a test sends a forged `Host` header.
@@ -67,7 +82,7 @@ They run against the **production build** (`vite preview`) with the **real API**
 
 ## Not tested, or tested only partly
 
-- **Not deployed yet.** Nothing in this round ran on Vercel, the Vercel function runtime, Vercel Cron or MongoDB Atlas. The API ran inside the Vite preview server against an in-memory MongoDB.
+- **Accounts were not tested live.** The live site has no database yet, so register, sign-in, family and admin ran only locally against an in-memory MongoDB. Vercel Cron and MongoDB Atlas have not run.
 - **Real speech recognition** was not tested. Automated browsers have no microphone or speech service, so voice tests use a stand-in that fires the same events. Hindi recognition quality depends on the browser's speech service.
 - **OpenAI was not called live.** No key was available. The server path is tested with a recorded OpenAI-shaped response, plus the fallback to rules.
 - **Email sending (Resend)** was not tested live; in development the reset link is written to the server log.

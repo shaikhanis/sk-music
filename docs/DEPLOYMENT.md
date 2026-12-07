@@ -90,6 +90,10 @@ Replace `<site>` with the deployment URL.
 
 Only after these pass is the deployment verified.
 
+The browser tests can also run against a deployment: `PW_BASE_URL=https://<site> npx playwright test` (in `apps/web`). Leave out `accounts.spec.js` until the database is configured.
+
+**Current deployment:** Vercel project `sk-music` at <https://sk-music-plum.vercel.app>, Root Directory = repository root. Do not create separate projects for `apps/web` or `apps/api`: `apps/api` has no build step, and the API is already served by `api/v1/index.js` in this project.
+
 ## Local runs
 
 ```bash

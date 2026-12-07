@@ -19,7 +19,7 @@ These are deliberate boundaries of the current build. The app labels each of the
 
 ## Accounts and data
 
-- **Not deployed yet.** Accounts work locally and in tests against a real (in-memory) MongoDB. They need Atlas and the environment variables in production.
+- **Accounts are off on the live site** until MongoDB Atlas and the environment variables are set. The site runs in guest mode until then. Accounts work locally and in tests against a real (in-memory) MongoDB.
 - **No email verification** yet, and no Google sign-in or MFA.
 - **Password-reset email** needs Resend credentials. Without them, the forgot-password page says so and no email is sent.
 - **Rate limits are per function instance** on Vercel (in memory), so a determined attacker spread across instances gets more attempts. Argon2id and the account lockout still apply.
