@@ -1,21 +1,38 @@
 import { useState } from 'react';
-import { Eye, EyeOff, ShieldAlert } from 'lucide-react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { AlertTriangle, Eye, EyeOff, ShieldAlert } from 'lucide-react';
 import { LogoMark } from '../../components/brand/Logo.jsx';
 import { IconButton } from '../../components/ui/Button.jsx';
+import { passwordStrength, safeNext, useAuthState } from './authUtils.js';
 
-export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Signed-in visitors do not need the sign-in pages. */
+export function RedirectIfSignedIn({ children }) {
+  const auth = useAuthState();
+  const { search } = useLocation();
+  if (auth.status === 'signedIn') return <Navigate to={safeNext(search)} replace />;
+  return children;
+}
 
-/** Rough strength estimate for user guidance only. Real policy is enforced server-side in Phase 2. */
-export function passwordStrength(pw) {
-  if (!pw) return { score: 0, label: '' };
-  let score = 0;
-  if (pw.length >= 8) score += 1;
-  if (pw.length >= 12) score += 1;
-  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score += 1;
-  if (/\d/.test(pw)) score += 1;
-  if (/[^A-Za-z0-9]/.test(pw)) score += 1;
-  const capped = Math.min(4, score);
-  return { score: capped, label: ['Too short', 'Weak', 'Fair', 'Good', 'Strong'][capped] };
+export function TextField({ id, label, value, onChange, error, hint, ...props }) {
+  const described = [error ? `${id}-err` : null, hint ? `${id}-hint` : null].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="sk-field">
+      <label className="sk-field__label" htmlFor={id}>
+        {label}
+      </label>
+      <input id={id} className={`sk-input ${error ? 'is-invalid' : ''}`} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={Boolean(error)} aria-describedby={described} {...props} />
+      {hint && (
+        <p id={`${id}-hint`} className="sk-subtle">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-err`} className="sk-field__error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }
 
 export function PasswordField({ id, label, value, onChange, autoComplete, error, describedBy }) {
@@ -48,7 +65,34 @@ export function PasswordField({ id, label, value, onChange, autoComplete, error,
   );
 }
 
+export function StrengthMeter({ id, password }) {
+  const strength = passwordStrength(password);
+  return (
+    <div className="sk-strength" id={id} aria-live="polite">
+      <div className={`sk-strength__bar sk-strength__bar--${strength.score}`} aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+      <span className="sk-subtle">{password ? `Strength: ${strength.label}` : 'At least 10 characters, mixing letters with numbers or symbols.'}</span>
+    </div>
+  );
+}
+
+/** A form-level error from the server, announced to screen readers. */
+export function FormAlert({ children }) {
+  if (!children) return null;
+  return (
+    <p className="sk-form-alert" role="alert">
+      <AlertTriangle size={16} aria-hidden="true" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
 export function AuthLayout({ title, subtitle, children }) {
+  const { server } = useAuthState();
   return (
     <div className="sk-auth">
       <div className="sk-auth__panel">
@@ -57,12 +101,14 @@ export function AuthLayout({ title, subtitle, children }) {
         </div>
         <h1 className="sk-auth__title">{title}</h1>
         <p className="sk-muted">{subtitle}</p>
-        <aside className="sk-auth__warning" role="note">
-          <ShieldAlert size={18} aria-hidden="true" />
-          <span>
-            <strong>Accounts are not live yet.</strong> This form only checks what you type in your browser. Nothing is sent, stored or logged in. Secure sign-in (hashed passwords, verified email, Google OAuth) arrives in Phase 2.
-          </span>
-        </aside>
+        {server === false && (
+          <aside className="sk-auth__warning" role="note">
+            <ShieldAlert size={18} aria-hidden="true" />
+            <span>
+              <strong>Accounts are not available in this deployment.</strong> The SK server or its database is not configured here, so you cannot sign in. You can keep using SK as a guest: your library stays on this device.
+            </span>
+          </aside>
+        )}
         {children}
       </div>
     </div>

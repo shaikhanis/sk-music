@@ -1,35 +1,72 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { LogIn, Mic, Moon, Settings, Shield, Sun, User, UserPlus, Users } from 'lucide-react';
+import { Bell, LogIn, LogOut, Mic, Moon, Settings, Shield, Sun, User, UserPlus, Users } from 'lucide-react';
 import { Logo } from '../brand/Logo.jsx';
 import { CommandBar } from '../search/CommandBar.jsx';
 import { IconButton } from '../ui/Button.jsx';
 import { Avatar } from '../ui/Primitives.jsx';
 import { Menu } from '../ui/Menu.jsx';
 import { settingsActions } from '../../features/settings/settingsSlice.js';
-import { uiActions } from '../../features/ui/uiSlice.js';
+import { logout, selectIsAdmin, selectSignedIn } from '../../features/auth/authSlice.js';
+import { showToast, uiActions } from '../../features/ui/uiSlice.js';
+import { useNotificationPoll } from '../../hooks/useNotifications.js';
 
 function AccountMenu() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const { displayName, avatarHue } = useSelector((s) => s.settings);
+  const signedIn = useSelector(selectSignedIn);
+  const isAdmin = useSelector(selectIsAdmin);
   const items = [
     { label: 'Profile', icon: User, onSelect: () => navigate('/profile') },
     { label: 'Family Room', icon: Users, onSelect: () => navigate('/family') },
     { label: 'Settings', icon: Settings, onSelect: () => navigate('/settings') },
-    { label: 'Sign in', icon: LogIn, onSelect: () => navigate('/login') },
-    { label: 'Create account', icon: UserPlus, onSelect: () => navigate('/register') },
-    { label: 'Admin console', icon: Shield, onSelect: () => navigate('/admin') },
+    ...(signedIn
+      ? [
+          { label: 'Notifications', icon: Bell, onSelect: () => navigate('/notifications') },
+          ...(isAdmin ? [{ label: 'Admin console', icon: Shield, onSelect: () => navigate('/admin') }] : []),
+          {
+            label: 'Sign out',
+            icon: LogOut,
+            onSelect: async () => {
+              await dispatch(logout());
+              dispatch(showToast('Signed out. Your account data was removed from this device.', 'success'));
+              navigate('/');
+            },
+          },
+        ]
+      : [
+          { label: 'Sign in', icon: LogIn, onSelect: () => navigate('/login') },
+          { label: 'Create account', icon: UserPlus, onSelect: () => navigate('/register') },
+        ]),
   ];
   return (
-    <Menu label={`Account menu for ${displayName}`} items={items} triggerClassName="sk-account">
+    <Menu label={`Account menu for ${displayName}${signedIn ? '' : ' (guest)'}`} items={items} triggerClassName="sk-account">
       <Avatar name={displayName} hue={avatarHue} size={34} />
     </Menu>
+  );
+}
+
+function NotificationBell() {
+  const unread = useSelector((s) => s.auth.unread);
+  useNotificationPoll();
+  const label = unread ? `Notifications, ${unread} unread` : 'Notifications';
+  return (
+    <Link to="/notifications" className="sk-icon-btn sk-icon-btn--ghost sk-icon-btn--md sk-bell" aria-label={label} title={label}>
+      <Bell size={20} aria-hidden="true" />
+      {unread > 0 && (
+        <span className="sk-bell__count" aria-hidden="true">
+          {unread > 9 ? '9+' : unread}
+        </span>
+      )}
+    </Link>
   );
 }
 
 export function TopBar() {
   const dispatch = useDispatch();
   const theme = useSelector((s) => s.settings.theme);
+  const signedIn = useSelector(selectSignedIn);
   const isDark = theme !== 'light';
   return (
     <header className="sk-topbar">
@@ -52,6 +89,7 @@ export function TopBar() {
           onClick={() => dispatch(settingsActions.updateSettings({ theme: isDark ? 'light' : 'dark' }))}
           className="sk-topbar__theme"
         />
+        {signedIn && <NotificationBell />}
         <AccountMenu />
       </div>
     </header>

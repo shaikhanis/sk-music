@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { Plus, Shield } from 'lucide-react';
 import { Logo } from '../brand/Logo.jsx';
 import { Artwork } from '../artwork/Artwork.jsx';
+import { selectIsAdmin } from '../../features/auth/authSlice.js';
 import { NAV_FOOTER, NAV_LIBRARY, NAV_PRIMARY, NAV_UNIVERSE } from './navigation.js';
 
 function RailLink({ to, label, icon: Icon, end }) {
@@ -32,6 +33,7 @@ function Group({ label, items }) {
 /** Desktop navigation rail: compact icons at 1024px, full labels from 1280px. */
 export function NavRail() {
   const playlists = useSelector((s) => s.library.playlists);
+  const isAdmin = useSelector(selectIsAdmin);
   return (
     <nav className="sk-rail" aria-label="Main">
       <Link to="/" className="sk-rail__brand" aria-label="SK Music Universe home">
@@ -72,9 +74,11 @@ export function NavRail() {
               <RailLink {...item} />
             </li>
           ))}
-          <li>
-            <RailLink to="/admin" label="Admin" icon={Shield} />
-          </li>
+          {isAdmin && (
+            <li>
+              <RailLink to="/admin" label="Admin" icon={Shield} />
+            </li>
+          )}
         </ul>
       </div>
     </nav>

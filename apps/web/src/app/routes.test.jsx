@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp.jsx';
+import { libraryActions } from '../features/library/librarySlice.js';
 
 // Every route in the app, with the h1 text we expect to see.
 const ROUTES = [
@@ -27,8 +28,14 @@ const ROUTES = [
   ['/mood', /build a mix/i],
   ['/login', /welcome back/i],
   ['/register', /create your sk account/i],
+  ['/forgot-password', /reset your password/i],
+  ['/reset-password', /choose a new password/i],
+  ['/notifications', /notifications/i],
   ['/profile', /guest listener/i],
   ['/settings', /make sk yours/i],
+  ['/settings/account', /make sk yours/i],
+  ['/settings/audio', /make sk yours/i],
+  ['/settings/privacy', /make sk yours/i],
   ['/admin', /operations/i],
   ['/admin/providers', /operations/i],
   ['/this-does-not-exist', /.+/],
@@ -47,25 +54,89 @@ describe('route smoke test', () => {
   });
 });
 
-describe('honest auth forms', () => {
-  it('validates input and never claims to sign in', async () => {
+/** A stand-in for the SK API: answers by method and path, records each request body. */
+function fakeApi(routes) {
+  const calls = [];
+  const fetchMock = vi.fn(async (url, init = {}) => {
+    const path = String(url).replace(/^\/api\/v1/, '');
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ method: init.method ?? 'GET', path, body });
+    const key = `${init.method ?? 'GET'} ${path.split('?')[0]}`;
+    const [status, data] = routes[key] ?? [404, { ok: false, error: { code: 'not_found', message: 'Not found.' } }];
+    return new Response(JSON.stringify(status < 400 ? { ok: true, data } : data), { status, headers: { 'content-type': 'application/json' } });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return calls;
+}
+
+const USER = { id: 'u1', email: 'listener@example.com', displayName: 'Asha', role: 'user', settings: { theme: 'dark', rememberHistory: true }, createdAt: '2026-01-01T00:00:00.000Z' };
+const ACCOUNT = {
+  'GET /library': [200, { likedTrackIds: ['kesariya'], followedArtistIds: [], savedAlbumIds: [], savedMovieIds: [], tracks: [] }],
+  'GET /playlists': [200, { items: [{ id: 'a'.repeat(24), title: 'Server mix', description: '', trackIds: ['kesariya'], visibility: 'private', collaborative: false, isOwner: true, canEdit: true }], tracks: [] }],
+  'GET /history': [200, { items: [], tracks: [] }],
+  'GET /history/searches': [200, []],
+  'GET /users/me': [200, USER],
+};
+
+describe('account forms', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('validates input and shows the server’s answer without keeping the password', async () => {
     const user = userEvent.setup();
-    renderApp('/login');
+    const calls = fakeApi({ 'POST /auth/login': [401, { ok: false, error: { code: 'invalid_credentials', message: 'Email or password is not correct.' } }] });
+    const { store } = renderApp('/login');
     await screen.findByRole('heading', { level: 1, name: /welcome back/i });
-    await user.click(screen.getByRole('button', { name: /check and continue/i }));
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
     expect(screen.getByText(/enter a valid email address/i)).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
 
     await user.type(screen.getByLabelText(/^email$/i), 'listener@example.com');
     await user.type(screen.getByLabelText(/^password$/i), 'a-long-passphrase');
-    await user.click(screen.getByRole('button', { name: /check and continue/i }));
-    const status = await screen.findByRole('status');
-    expect(within(status).getByText(/you were not signed in/i)).toBeInTheDocument();
-    expect(window.localStorage.getItem('sk-music-universe/v1') ?? '').not.toContain('a-long-passphrase');
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/email or password is not correct/i);
+    expect(calls[0]).toMatchObject({ method: 'POST', path: '/auth/login', body: { email: 'listener@example.com', password: 'a-long-passphrase' } });
+    expect(store.getState().auth.status).toBe('guest');
+    expect(screen.getByLabelText(/^password$/i)).toHaveValue('');
+    expect(JSON.stringify(store.getState())).not.toContain('a-long-passphrase');
   });
 
-  it('keeps Google sign-in disabled until OAuth exists', async () => {
-    renderApp('/register');
-    expect(await screen.findByRole('button', { name: /sign up with google/i })).toBeDisabled();
+  it('signs in, loads the account library and replaces the guest library', async () => {
+    const user = userEvent.setup();
+    fakeApi({ 'POST /auth/login': [200, { user: USER, accessToken: 'test-access-token', expiresIn: 900 }], ...ACCOUNT });
+    const { store, router } = renderApp('/login?next=/library');
+    await user.type(await screen.findByLabelText(/^email$/i), 'listener@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'a-long-passphrase');
+    // Importing the guest library is opt-in.
+    expect(screen.getByRole('checkbox', { name: /guest library/i })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+    await vi.waitFor(() => expect(store.getState().library.playlists.map((p) => p.name)).toEqual(['Server mix']));
+    expect(store.getState().auth.status).toBe('signedIn');
+    expect(store.getState().library.likedTrackIds).toEqual(['kesariya']);
+    expect(router.state.location.pathname).toBe('/library');
+  });
+
+  it('never follows a "next" link to another site', async () => {
+    const user = userEvent.setup();
+    fakeApi({ 'POST /auth/login': [200, { user: USER, accessToken: 'test-access-token', expiresIn: 900 }], ...ACCOUNT });
+    const { router } = renderApp('/login?next=//evil.example.net');
+    await user.type(await screen.findByLabelText(/^email$/i), 'listener@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'a-long-passphrase');
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it('mirrors a like to the account while signed in', async () => {
+    const calls = fakeApi({ ...ACCOUNT, 'PUT /library/track/lag-ja-gale': [200, { saved: true }] });
+    const { store } = renderApp('/library', { auth: { user: USER, server: true } });
+    await vi.waitFor(() => expect(store.getState().library.playlists.map((p) => p.name)).toEqual(['Server mix']));
+    store.dispatch(libraryActions.toggleLike('lag-ja-gale'));
+    await vi.waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.path === '/library/track/lag-ja-gale')).toBe(true));
+  });
+
+  it('explains when accounts are not available in this deployment', async () => {
+    renderApp('/register', { auth: { user: null, server: false } });
+    expect(await screen.findByText(/accounts are not available in this deployment/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /create account/i })).toBeDisabled();
   });
 });
 
@@ -97,5 +168,25 @@ describe('core interactions', () => {
     await user.click(screen.getByRole('button', { name: /^create$/i }));
     expect(store.getState().library.playlists[0].name).toBe('Rainy Monday');
     expect(await screen.findByRole('heading', { level: 1, name: /rainy monday/i })).toBeInTheDocument();
+  });
+});
+
+describe('admin console access', () => {
+  it('asks guests to sign in', async () => {
+    renderApp('/admin');
+    expect(await screen.findByText(/admin access required/i)).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: /admin sections/i })).toBeNull();
+  });
+
+  it('refuses signed-in accounts without the admin role', async () => {
+    fakeApi(ACCOUNT);
+    renderApp('/admin', { auth: { user: USER, server: true } });
+    expect(await screen.findByText(/does not have the admin role/i)).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the labelled sample preview only when accounts are not configured', async () => {
+    renderApp('/admin', { auth: { user: null, server: false } });
+    expect(await screen.findByText(/sample preview/i)).toBeInTheDocument();
   });
 });

@@ -38,7 +38,9 @@ export default function AssistantPage() {
               </div>
             ))}
           </dl>
-          <DemoNotice compact>Phase 1 uses an on-device rule-based parser, not a large language model. Voice input and LLM understanding arrive in Phase 5 with consent controls.</DemoNotice>
+          <DemoNotice compact>
+            Requests are understood on this device by a rule-based parser. If the SK server has OpenAI configured, it interprets instead, and every answer is checked against the same fixed command list before anything runs. Tap the mic to speak in English or Hindi (change it in Settings → Audio); your browser’s speech service turns speech into text.
+          </DemoNotice>
         </aside>
       </div>
     </div>

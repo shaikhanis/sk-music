@@ -193,7 +193,9 @@ export function createPlaybackController({ store, adapters, resolve, catalogue, 
       active.adapter.play();
       return;
     }
-    if (index >= queue.length - 1 && repeat !== 'all') {
+    // "Play the next song automatically" off: stop at the end of each song.
+    const autoplay = store.getState().settings?.autoplay !== false;
+    if (!autoplay || (index >= queue.length - 1 && repeat !== 'all')) {
       setStatus({ status: 'ended' });
       position = duration;
       emitClock();

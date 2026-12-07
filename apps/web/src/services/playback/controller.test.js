@@ -146,6 +146,18 @@ describe('playback controller', () => {
     expect(ctx.audio.calls.slice(-2)).toEqual([['seek', 0], ['play']]);
   });
 
+  it('stops at the end of a song when "play the next song automatically" is off', async () => {
+    ctx.store.dispatch(settingsActions.updateSettings({ autoplay: false }));
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [ytTrack.id, jmTrack.id] }));
+    await flush();
+    ctx.yt.emit({ type: 'ended' });
+    await flush();
+    expect(ctx.store.getState().player.index).toBe(0);
+    expect(ctx.store.getState().player.isPlaying).toBe(false);
+    expect(ctx.store.getState().playback.status).toBe('ended');
+    expect(ctx.audio.names()).not.toContain('load');
+  });
+
   it('previous goes back a song; next/previous only ever keep one source active', async () => {
     ctx.store.dispatch(playerActions.playTracks({ trackIds: [ytTrack.id, jmTrack.id], startIndex: 1 }));
     await flush();

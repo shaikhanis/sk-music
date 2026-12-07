@@ -158,7 +158,7 @@ function Results({ query }) {
     return (
       <>
       <EmptyState icon={SearchX} title={`No results for “${query}” in the SK catalogue`} action={<Button to="/explore">Explore instead</Button>}>
-        The Phase 1 catalogue is a curated demo set, so many songs are not here yet. Check the spelling, or try a singer, film, decade or mood.
+        The SK catalogue is a curated set, so many songs are not here yet. Check the spelling, or try a singer, film, decade or mood.
         {result.didYouMean.length > 0 && (
           <span className="sk-dym">
             Did you mean{' '}

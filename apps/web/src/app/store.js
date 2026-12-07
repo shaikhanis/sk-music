@@ -8,6 +8,8 @@ import assistantReducer from '../features/assistant/assistantSlice.js';
 import adminReducer from '../features/admin/adminSlice.js';
 import streamsReducer from '../features/streams/streamsSlice.js';
 import playbackReducer from '../features/playback/playbackSlice.js';
+import authReducer from '../features/auth/authSlice.js';
+import { accountSync } from '../features/auth/accountSync.js';
 import { catalogue } from '../services/engine.js';
 import { loadState, saveState } from './persistence.js';
 
@@ -21,6 +23,7 @@ const rootReducer = combineReducers({
   admin: adminReducer,
   streams: streamsReducer,
   playback: playbackReducer,
+  auth: authReducer,
 });
 
 /** Creates a store. `persist` is off in tests so they start from clean demo state. */
@@ -38,7 +41,7 @@ export function createAppStore({ persist = true, preloadedState } = {}) {
       initial = { ...initial, player: { ...player, queue, baseQueue: player.baseQueue.filter(known), index: known(current) ? queue.indexOf(current) : queue.length ? 0 : -1 } };
     }
   }
-  const store = configureStore({ reducer: rootReducer, preloadedState: initial });
+  const store = configureStore({ reducer: rootReducer, preloadedState: initial, middleware: (gdm) => gdm().prepend(accountSync.middleware) });
   if (persist) {
     let timer = null;
     store.subscribe(() => {

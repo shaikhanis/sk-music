@@ -74,7 +74,7 @@ export default function MixPage() {
       <Section id="mix-tracks" title="Songs">
         <TrackList trackIds={mix.trackIds} context={context} label={`${mix.title} songs`} />
       </Section>
-      <DemoNotice compact>Mixes are computed on this device from what you liked, followed and (if allowed) played. No listening data leaves your browser in Phase 1.</DemoNotice>
+      <DemoNotice compact>Mixes are computed on this device from what you liked, followed and (if allowed) played. Guests’ listening data never leaves the browser; signed-in listeners’ history is stored in their account and can be cleared in Privacy settings.</DemoNotice>
     </div>
   );
 }

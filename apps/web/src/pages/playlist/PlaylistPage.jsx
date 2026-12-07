@@ -10,6 +10,7 @@ import { Button, IconButton } from '../../components/ui/Button.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { EmptyState, Switch } from '../../components/ui/Primitives.jsx';
 import { libraryActions } from '../../features/library/librarySlice.js';
+import { selectSignedIn } from '../../features/auth/authSlice.js';
 import { showToast } from '../../features/ui/uiSlice.js';
 import { useTrackActions } from '../../hooks/useTrackActions.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
@@ -20,7 +21,7 @@ import { NotInCatalogue } from '../system/NotFoundPage.jsx';
 const VISIBILITY = {
   private: { label: 'Private', icon: Lock, text: 'Only you can see it.' },
   family: { label: 'Family room', icon: Users, text: 'Members of your family room can see it.' },
-  link: { label: 'Anyone with the link', icon: LinkIcon, text: 'Shareable by link once accounts launch.' },
+  link: { label: 'Anyone with the link', icon: LinkIcon, text: 'Anyone with the link can view it (read-only). Needs an account.' },
 };
 
 function EditPlaylistModal({ playlist, open, onClose }) {
@@ -60,7 +61,7 @@ function EditPlaylistModal({ playlist, open, onClose }) {
           </select>
           <span className="sk-field__hint">{VISIBILITY[form.visibility].text}</span>
         </div>
-        <Switch label="Collaborative" description="Let family room editors add and remove songs." checked={form.collaborative} onChange={(v) => setForm({ ...form, collaborative: v })} />
+        <Switch label="Collaborative" description="Let every family member add and remove songs (family admins always can)." checked={form.collaborative} onChange={(v) => setForm({ ...form, collaborative: v })} />
         <div className="sk-form__actions">
           <Button variant="ghost" onClick={onClose}>
             Cancel
@@ -119,6 +120,10 @@ function AddSongs({ playlist }) {
 function UserPlaylist({ playlist }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const signedIn = useSelector(selectSignedIn);
+  // Server-loaded playlists say what this listener may do; local (guest) playlists are fully theirs.
+  const isOwner = playlist.isOwner !== false;
+  const canEdit = playlist.canEdit !== false;
   const { playList, share } = useTrackActions();
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -129,6 +134,18 @@ function UserPlaylist({ playlist }) {
   const onShare = () => {
     if (playlist.visibility === 'private') {
       dispatch(showToast('This playlist is private. Change “Who can see it” to share it.', 'warning'));
+      return;
+    }
+    if (playlist.visibility === 'link') {
+      if (!signedIn) {
+        dispatch(showToast('Sign in to share playlists by link.', 'warning'));
+        return;
+      }
+      if (!playlist.shareId) {
+        dispatch(showToast('The share link is still being created. Try again in a moment.', 'info'));
+        return;
+      }
+      share(`/shared/${playlist.shareId}`, playlist.name);
       return;
     }
     share(`/playlist/${playlist.id}`, playlist.name);
@@ -142,7 +159,7 @@ function UserPlaylist({ playlist }) {
           <Artwork seed={playlist.id} title={playlist.name} showTitle rounded="lg" />
         </div>
         <div className="sk-hero__body">
-          <p className="sk-eyebrow">Your playlist</p>
+          <p className="sk-eyebrow">{isOwner ? 'Your playlist' : 'Shared with your family'}</p>
           <h1 className="sk-hero__title">{playlist.name}</h1>
           {playlist.description && <p className="sk-hero__desc">{playlist.description}</p>}
           <div className="sk-hero__meta">
@@ -162,15 +179,19 @@ function UserPlaylist({ playlist }) {
             <Button icon={Shuffle} onClick={() => playList([...playlist.trackIds].sort(() => Math.random() - 0.5), 0, context)} disabled={!playlist.trackIds.length}>
               Shuffle
             </Button>
-            <Button variant="ghost" icon={Pencil} onClick={() => setEditing(true)}>
-              Edit
-            </Button>
+            {isOwner && (
+              <Button variant="ghost" icon={Pencil} onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+            )}
             <Button variant="ghost" icon={Share2} onClick={onShare}>
               Share
             </Button>
-            <Button variant="danger" icon={Trash2} onClick={() => setConfirmDelete(true)}>
-              Delete
-            </Button>
+            {isOwner && (
+              <Button variant="danger" icon={Trash2} onClick={() => setConfirmDelete(true)}>
+                Delete
+              </Button>
+            )}
           </div>
         </div>
       </header>
@@ -181,27 +202,29 @@ function UserPlaylist({ playlist }) {
             trackIds={playlist.trackIds}
             context={context}
             label={`${playlist.name} songs`}
-            renderActions={(track, i) => (
-              <span className="sk-reorder">
-                <IconButton icon={ArrowUp} label={`Move ${track.title} up`} size="sm" disabled={i === 0} onClick={() => dispatch(libraryActions.moveTrackInPlaylist({ id: playlist.id, from: i, to: i - 1 }))} />
-                <IconButton icon={ArrowDown} label={`Move ${track.title} down`} size="sm" disabled={i === playlist.trackIds.length - 1} onClick={() => dispatch(libraryActions.moveTrackInPlaylist({ id: playlist.id, from: i, to: i + 1 }))} />
-                <IconButton icon={X} label={`Remove ${track.title} from playlist`} size="sm" onClick={() => dispatch(libraryActions.removeTrackFromPlaylist({ id: playlist.id, trackId: track.id }))} />
-              </span>
-            )}
+            renderActions={(track, i) =>
+              canEdit && (
+                <span className="sk-reorder">
+                  <IconButton icon={ArrowUp} label={`Move ${track.title} up`} size="sm" disabled={i === 0} onClick={() => dispatch(libraryActions.moveTrackInPlaylist({ id: playlist.id, from: i, to: i - 1 }))} />
+                  <IconButton icon={ArrowDown} label={`Move ${track.title} down`} size="sm" disabled={i === playlist.trackIds.length - 1} onClick={() => dispatch(libraryActions.moveTrackInPlaylist({ id: playlist.id, from: i, to: i + 1 }))} />
+                  <IconButton icon={X} label={`Remove ${track.title} from playlist`} size="sm" onClick={() => dispatch(libraryActions.removeTrackFromPlaylist({ id: playlist.id, trackId: track.id }))} />
+                </span>
+              )
+            }
           />
         ) : (
           <EmptyState title="This playlist is empty">Add songs below, or use “Add to playlist” from any track menu.</EmptyState>
         )}
       </Section>
 
-      <AddSongs playlist={playlist} />
+      {canEdit ? <AddSongs playlist={playlist} /> : <p className="sk-subtle">You can play this playlist. Its owner has not made it collaborative, so only they and family admins can change it.</p>}
 
       {editing && <EditPlaylistModal playlist={playlist} open={editing} onClose={() => setEditing(false)} />}
       <Modal
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title="Delete this playlist?"
-        description={`“${playlist.name}” will be removed from your library on this device. Songs stay in the catalogue.`}
+        description={`“${playlist.name}” will be removed from your library${signedIn ? ' on every device' : ' on this device'}. Songs stay in the catalogue.`}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirmDelete(false)}>

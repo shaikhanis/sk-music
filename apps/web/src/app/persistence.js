@@ -1,6 +1,7 @@
 /**
- * Local persistence for the Phase 1 demo. Everything stays in this browser's localStorage;
- * nothing is sent anywhere. Phase 2 moves personal data to authenticated server storage.
+ * Local persistence. Guests keep everything in this browser's localStorage. While signed in,
+ * the account's library lives on the server: it is never written here, and the device's guest
+ * library is left untouched so it returns after signing out.
  */
 import { freshResolutions } from '../features/streams/streamsSlice.js';
 
@@ -38,13 +39,32 @@ export function loadState(defaults) {
   }
 }
 
+/** The guest library saved on this device, validated against the defaults. */
+export function loadGuestLibrary(defaults) {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(KEY) ?? 'null');
+    return saved?.library ? mergeKnown(defaults, saved.library) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function savedLibrary() {
+  try {
+    return JSON.parse(window.localStorage.getItem(KEY) ?? 'null')?.library;
+  } catch {
+    return undefined;
+  }
+}
+
 export function saveState(state) {
   try {
+    const signedIn = state.auth?.status === 'signedIn';
     const { queue, baseQueue, index, shuffle, repeat, volume, muted, context } = state.player;
     window.localStorage.setItem(
       KEY,
       JSON.stringify({
-        library: state.library,
+        library: signedIn ? savedLibrary() : state.library,
         settings: state.settings,
         family: state.family,
         admin: { flags: state.admin.flags },

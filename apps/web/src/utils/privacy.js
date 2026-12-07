@@ -2,5 +2,6 @@
 export function maskEmail(email) {
   const [user, domain] = String(email).split('@');
   if (!domain) return '••••';
-  return `${user.slice(0, 2)}${'•'.repeat(Math.max(3, user.length - 2))}@${domain}`;
+  // A fixed-length mask, so the length of the address is not revealed either.
+  return `${user.slice(0, 2)}${'•'.repeat(4)}@${domain}`;
 }

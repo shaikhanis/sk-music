@@ -23,10 +23,10 @@ const SAMPLE_LOGS = [
 ];
 
 const SAMPLE_API = [
-  { route: 'GET /v1/search', p95: '—', errors: '—', note: 'Phase 2 endpoint' },
-  { route: 'GET /v1/tracks/:id', p95: '—', errors: '—', note: 'Phase 2 endpoint' },
-  { route: 'POST /v1/assistant/command', p95: '—', errors: '—', note: 'Phase 5 endpoint' },
-  { route: 'POST /v1/auth/session', p95: '—', errors: '—', note: 'Phase 2 endpoint' },
+  { route: 'GET /api/v1/music/search', p95: '—', errors: '—', note: 'Needs the SK server' },
+  { route: 'GET /api/v1/music/tracks/:id', p95: '—', errors: '—', note: 'Needs the SK server' },
+  { route: 'POST /api/v1/ai/interpret', p95: '—', errors: '—', note: 'Needs the SK server' },
+  { route: 'POST /api/v1/auth/login', p95: '—', errors: '—', note: 'Needs the SK server' },
 ];
 
 function Sample() {
@@ -218,14 +218,14 @@ export function AdminFlags() {
   const dispatch = useDispatch();
   const flags = useSelector((s) => s.admin.flags);
   return (
-    <Section id="adm-flags" title="Feature flags" description="Phase 1 flags change this browser only. Later-phase features stay locked until their dependencies exist.">
+    <Section id="adm-flags" title="Feature flags" description="These switches change this browser only; they are not stored on the server. Locked features cannot be turned on until their dependencies exist.">
       {FEATURE_FLAGS.map((f) => (
         <Switch
           key={f.id}
-          label={`${f.label}${f.phase > 1 ? ` · Phase ${f.phase}` : ''}`}
-          description={f.description}
-          checked={Boolean(flags[f.id])}
-          disabled={f.phase > 1}
+          label={`${f.label}${f.locked ? ' · Locked' : ''}`}
+          description={f.locked ? `${f.description} ${f.locked}` : f.description}
+          checked={!f.locked && Boolean(flags[f.id])}
+          disabled={Boolean(f.locked)}
           onChange={() => dispatch(adminActions.toggleFlag(f.id))}
         />
       ))}

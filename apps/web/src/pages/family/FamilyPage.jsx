@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
+import { AccountFamilyRoom } from './AccountFamilyRoom.jsx';
 import { Copy, Play, Plus, ShieldCheck, Trash2, UserMinus, UserPlus, X } from 'lucide-react';
 import { ArtistLinks } from '../../components/media/ArtistLinks.jsx';
 import { Artwork } from '../../components/artwork/Artwork.jsx';
@@ -90,6 +92,12 @@ function SharedPlaylist({ playlist, members, role }) {
 
 export default function FamilyPage() {
   useDocumentTitle('Family Room');
+  const auth = useSelector((s) => s.auth);
+  if (auth.status === 'signedIn') return <AccountFamilyRoom />;
+  return <DemoFamilyRoom accounts={auth.server !== false} />;
+}
+
+function DemoFamilyRoom({ accounts }) {
   const dispatch = useDispatch();
   const family = useSelector((s) => s.family);
   const enabled = useSelector((s) => s.admin.flags.familyRooms);
@@ -118,7 +126,17 @@ export default function FamilyPage() {
       </header>
 
       <DemoNotice>
-        This household is fictional and lives only in your browser. Invites, roles and shared playlists are simulated; real invitations need accounts and a server (Phase 4). Use “Viewing as” to see how permissions change.
+        This household is fictional and lives only in your browser. Invites, roles and shared playlists are simulated. Use “Viewing as” to see how permissions change.{' '}
+        {accounts ? (
+          <>
+            <Link className="sk-link" to="/login?next=/family">
+              Sign in
+            </Link>{' '}
+            to create a real family group and invite people.
+          </>
+        ) : (
+          'Real family groups need accounts, which are not available in this deployment.'
+        )}
       </DemoNotice>
 
       <div className="sk-family-layout">
@@ -224,7 +242,7 @@ export default function FamilyPage() {
                     Create code
                   </Button>
                 </div>
-                <p className="sk-subtle">Demo codes cannot be redeemed: there are no accounts yet.</p>
+                <p className="sk-subtle">Demo codes cannot be redeemed. Sign in to create real invitations.</p>
                 {family.invites.length > 0 && (
                   <ul className="sk-invites">
                     {family.invites.map((inv) => (

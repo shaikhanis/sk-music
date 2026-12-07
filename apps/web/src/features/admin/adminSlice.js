@@ -1,13 +1,16 @@
 import { createSlice } from '@reduxjs/toolkit';
 
+/**
+ * Feature flags. They are stored in this browser (an operator's preview switches), not on the
+ * server; `locked` explains why a feature cannot be turned on yet.
+ */
 export const FEATURE_FLAGS = [
-  { id: 'moodEngine', label: 'Smart Mood Engine', description: 'Mood, language, energy and era based mixes.', phase: 1 },
-  { id: 'hiddenGems', label: 'Hidden Gems on Home', description: 'Surface lesser-played tracks.', phase: 1 },
-  { id: 'familyRooms', label: 'Family Music Room', description: 'Shared playlists and member permissions.', phase: 1 },
-  { id: 'voiceInput', label: 'Voice input (speech recognition)', description: 'Needs consent flow and speech provider review.', phase: 5 },
-  { id: 'llmIntents', label: 'LLM intent interpretation', description: 'Server-side model behind the validated command schema.', phase: 5 },
-  { id: 'personalUploads', label: 'Personal audio uploads', description: 'Private object storage with signed URLs.', phase: 4 },
-  { id: 'youtubeEmbed', label: 'YouTube official embed', description: 'Requires API key and terms review.', phase: 3 },
+  { id: 'moodEngine', label: 'Smart Mood Engine', description: 'Mood, language, energy and era based mixes.', defaultOn: true },
+  { id: 'hiddenGems', label: 'Hidden Gems on Home', description: 'Surface lesser-played tracks.', defaultOn: true },
+  { id: 'familyRooms', label: 'Family Music Room (guest demo)', description: 'The sample family room guests see. Signed-in family groups are always on.', defaultOn: true },
+  { id: 'voiceInput', label: 'Voice input', description: 'Tap-to-talk in Ask SK using the browser’s speech recognition (English and Hindi).', defaultOn: true },
+  { id: 'llmIntents', label: 'Server AI interpretation', description: 'Send Ask SK requests to the server, which uses OpenAI when configured and validates every action. Off keeps interpretation on this device.', defaultOn: true },
+  { id: 'personalUploads', label: 'Personal audio uploads', description: 'Upload your own recordings.', locked: 'Blocked: needs private object storage, malware scanning and a copyright/takedown process.' },
 ];
 
 /** Sample moderation items — illustrative only. */
@@ -20,7 +23,7 @@ const MODERATION = [
 const adminSlice = createSlice({
   name: 'admin',
   initialState: {
-    flags: Object.fromEntries(FEATURE_FLAGS.map((f) => [f.id, f.phase === 1])),
+    flags: Object.fromEntries(FEATURE_FLAGS.map((f) => [f.id, Boolean(f.defaultOn) && !f.locked])),
     moderation: MODERATION,
   },
   reducers: {

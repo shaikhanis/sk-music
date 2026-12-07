@@ -3,6 +3,10 @@ import { createSlice, nanoid } from '@reduxjs/toolkit';
 const now = () => new Date().toISOString();
 const MAX_HISTORY = 200;
 
+export function createEmptyLibrary() {
+  return { likedTrackIds: [], followedArtistIds: [], savedAlbumIds: [], savedMovieIds: [], playlists: [], history: [], recentSearches: [], savedSearches: [] };
+}
+
 /** A small, clearly-labelled demo profile so first-time visitors see a living library. */
 export function createDemoLibrary() {
   const minutesAgo = (m) => new Date(Date.now() - m * 60000).toISOString();
@@ -151,6 +155,28 @@ const librarySlice = createSlice({
     },
     resetLibrary() {
       return createDemoLibrary();
+    },
+    /** Replaces the library with the signed-in account's data from the server. */
+    hydrateFromServer(state, { payload }) {
+      state.likedTrackIds = payload.likedTrackIds;
+      state.followedArtistIds = payload.followedArtistIds;
+      state.savedAlbumIds = payload.savedAlbumIds;
+      state.savedMovieIds = payload.savedMovieIds;
+      state.playlists = payload.playlists;
+      state.history = payload.history;
+      state.recentSearches = payload.recentSearches;
+    },
+    /** Server-owned playlist fields (share link id, permissions) after a save. */
+    applyServerPlaylist(state, { payload: { id, shareId, canEdit, isOwner } }) {
+      const p = state.playlists.find((x) => x.id === id);
+      if (!p) return;
+      if (shareId !== undefined) p.shareId = shareId;
+      if (canEdit !== undefined) p.canEdit = canEdit;
+      if (isOwner !== undefined) p.isOwner = isOwner;
+    },
+    /** After signing out, nothing of the account stays: the device's own guest library returns. */
+    restoreGuest(_state, { payload }) {
+      return payload ?? createEmptyLibrary();
     },
   },
 });

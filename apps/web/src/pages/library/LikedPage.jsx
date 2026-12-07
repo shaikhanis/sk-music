@@ -89,7 +89,7 @@ export default function LikedPage() {
         </>
       ) : (
         <EmptyState icon={Heart} title="Songs you like will appear here" action={<Button to="/explore">Explore music</Button>}>
-          Tap the heart on any song. Likes stay on this device and shape your mixes.
+          Tap the heart on any song. Your likes shape your mixes.
         </EmptyState>
       )}
     </div>

@@ -1,10 +1,40 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useDispatch, useStore } from 'react-redux';
+import { hasDevanagari, transliterate } from '@sk/music-engine';
+import { validateCommand } from '@sk/api-contracts';
 import { assistantActions } from './assistantSlice.js';
 import { playerActions } from '../player/playerSlice.js';
 import { libraryActions } from '../library/librarySlice.js';
 import { engine, catalogue } from '../../services/engine.js';
 import { previousOrRestart } from '../../services/playback/playbackService.js';
+import { api } from '../../services/api/client.js';
+
+/** Which interpreter the server runs ('openai' | 'rules'), checked once per page load. */
+const serverAi = { provider: null, checking: null };
+function checkServerAi() {
+  serverAi.checking ??= api('/ai/status', { token: null, noRetry: true })
+    .then((s) => {
+      serverAi.provider = s.provider;
+    })
+    .catch(() => {
+      serverAi.provider = 'unavailable';
+    });
+  return serverAi.checking;
+}
+
+/**
+ * Makes a command usable by the local catalogue: Hindi (Devanagari) names in a search query are
+ * transliterated, and if the Devanagari sentence was not understood, its transliteration is tried.
+ */
+export function localise(command, text) {
+  if (!hasDevanagari(text)) return command;
+  if (command.intent === 'unknown') {
+    const alt = engine.parseCommand(transliterate(text));
+    if (alt.intent !== 'unknown') return { ...alt, language: command.language };
+  }
+  if (command.params?.query && hasDevanagari(command.params.query)) return { ...command, params: { ...command.params, query: transliterate(command.params.query) } };
+  return command;
+}
 
 const HELP = [
   '“Play Tum Hi Ho”',
@@ -38,14 +68,15 @@ export function useAssistant() {
     [dispatch, reply],
   );
 
-  const run = useCallback(
-    (utterance) => {
-      const text = String(utterance ?? '').trim();
-      if (!text) return;
-      dispatch(assistantActions.addMessage({ role: 'user', text: text.slice(0, 300) }));
-      const command = engine.parseCommand(text);
+  useEffect(() => {
+    checkServerAi();
+  }, []);
+
+  /** Runs one validated command. Every intent maps to a fixed, pre-written action. */
+  const execute = useCallback(
+    (command, text) => {
       const { intent, params, language } = command;
-      const meta = { intent };
+      const meta = { intent, source: command.source ?? 'device' };
       const { player, library } = store.getState();
       const hasTrack = player.index >= 0;
       const current = catalogue.getTrack(player.queue[player.index]);
@@ -121,6 +152,36 @@ export function useAssistant() {
     [dispatch, playResult, reply, store],
   );
 
+  /**
+   * Interprets what the listener typed or said, then executes it. With the "Server AI" flag on and
+   * OpenAI configured on the server, the server interprets; its answer is validated again here
+   * against the same command schema before anything runs. Otherwise interpretation stays on-device.
+   */
+  const run = useCallback(
+    async (utterance, { via = 'text' } = {}) => {
+      const text = String(utterance ?? '').trim().slice(0, 300);
+      if (!text) return;
+      dispatch(assistantActions.addMessage({ role: 'user', text, via }));
+      const useServer = store.getState().admin.flags.llmIntents && serverAi.provider === 'openai';
+      let command = null;
+      if (useServer) {
+        dispatch(assistantActions.setStatus('thinking'));
+        try {
+          const fromServer = await api('/ai/interpret', { method: 'POST', body: { text } });
+          const { intent, params } = fromServer;
+          if (validateCommand({ intent, params }).valid) command = { intent, params, language: fromServer.language ?? 'en', source: fromServer.source };
+        } catch {
+          command = null; // fall back to on-device interpretation
+        } finally {
+          dispatch(assistantActions.setStatus('idle'));
+        }
+      }
+      command ??= { ...engine.parseCommand(text), source: 'device' };
+      execute(localise(command, text), text);
+    },
+    [dispatch, execute, store],
+  );
+
   /** Answers a clarification by choosing one of the offered songs. */
   const choose = useCallback(
     (messageId, trackId) => {
@@ -132,12 +193,5 @@ export function useAssistant() {
     [dispatch, playResult],
   );
 
-  const explainVoice = useCallback(() => {
-    reply(
-      'Voice input arrives in Phase 5, after a consent and privacy review of speech services. For now, type exactly what you would say. I understand the same words, in English, Hindi or Hinglish.',
-      { intent: 'voice-unavailable' },
-    );
-  }, [reply]);
-
-  return { run, choose, explainVoice };
+  return { run, choose };
 }

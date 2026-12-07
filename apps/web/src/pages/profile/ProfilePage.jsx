@@ -7,6 +7,7 @@ import { Section } from '../../components/ui/Section.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Avatar, Chip, DemoNotice } from '../../components/ui/Primitives.jsx';
 import { settingsActions } from '../../features/settings/settingsSlice.js';
+import { selectSignedIn } from '../../features/auth/authSlice.js';
 import { showToast } from '../../features/ui/uiSlice.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { catalogue } from '../../services/engine.js';
@@ -18,6 +19,7 @@ export default function ProfilePage() {
   const dispatch = useDispatch();
   const settings = useSelector((s) => s.settings);
   const library = useSelector((s) => s.library);
+  const signedIn = useSelector(selectSignedIn);
   const [name, setName] = useState(settings.displayName);
 
   const stats = useMemo(() => {
@@ -33,7 +35,7 @@ export default function ProfilePage() {
       <header className="sk-profile-head">
         <Avatar name={settings.displayName} hue={settings.avatarHue} size={96} />
         <div>
-          <p className="sk-eyebrow">Guest profile · this device only</p>
+          <p className="sk-eyebrow">{signedIn ? 'Your SK account · synced across devices' : 'Guest profile · this device only'}</p>
           <h1 className="sk-page-head__title">{settings.displayName}</h1>
           <p className="sk-muted">
             {library.likedTrackIds.length} liked · {library.followedArtistIds.length} following · {library.playlists.length} playlists
@@ -129,9 +131,17 @@ export default function ProfilePage() {
         </dl>
       </Section>
 
-      <DemoNotice compact>This is a guest profile saved on this device. Signing in and syncing across devices arrive in Phase 2.</DemoNotice>
-      <Button variant="ghost" icon={Settings} to="/settings">
-        Privacy & settings
+      {signedIn ? (
+        <Button variant="ghost" icon={Settings} to="/settings/account">
+          Account & security
+        </Button>
+      ) : (
+        <DemoNotice compact>
+          This is a guest profile saved on this device. <Link className="sk-link" to="/register?next=/profile">Create an account</Link> to keep it across devices.
+        </DemoNotice>
+      )}
+      <Button variant="ghost" icon={Settings} to="/settings/privacy">
+        Privacy settings
       </Button>
     </div>
   );

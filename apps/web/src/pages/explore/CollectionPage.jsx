@@ -66,7 +66,7 @@ export default function CollectionPage() {
       </header>
 
       {all.length === 0 ? (
-        <EmptyState title={`No ${item.label} songs in the demo catalogue yet`}>Licensed providers in Phase 3 will fill this collection.</EmptyState>
+        <EmptyState title={`No ${item.label} songs in the demo catalogue yet`}>Try Search: official YouTube uploads and licensed audio can still be found there.</EmptyState>
       ) : (
         <>
           {kind !== 'language' && languages.length > 1 && (

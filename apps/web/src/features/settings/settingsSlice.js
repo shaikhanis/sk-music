@@ -7,10 +7,14 @@ export const DEFAULT_SETTINGS = {
   motion: 'system',
   allowYouTube: true, // official YouTube embedded player (privacy-enhanced youtube-nocookie.com)
   rememberHistory: true,
+  rememberSearches: true,
   personalised: true,
+  autoplay: true,
+  voiceLanguage: 'en-IN', // speech recognition language: en-IN or hi-IN
   preferredLanguages: ['hindi', 'english'],
   favouriteGenres: ['bollywood', 'sufi'],
   currentMood: 'romantic',
+  voiceConsent: false, // the listener agreed to the browser speech-service notice (this device only)
 };
 
 const settingsSlice = createSlice({

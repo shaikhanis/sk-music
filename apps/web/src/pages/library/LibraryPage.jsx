@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { selectSignedIn } from '../../features/auth/authSlice.js';
 import { Bookmark, Heart, History, ListMusic, Plus, Search, Trash2, Upload, Users } from 'lucide-react';
 import { MediaCard, ArtistCard, MovieCard } from '../../components/media/Cards.jsx';
 import { Button, IconButton } from '../../components/ui/Button.jsx';
@@ -13,6 +14,7 @@ import { catalogue } from '../../services/engine.js';
 import { relativeTime } from '../../utils/media.js';
 
 function CreatePlaylistModal({ open, onClose }) {
+  const signedIn = useSelector(selectSignedIn);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [name, setName] = useState('');
@@ -26,7 +28,7 @@ function CreatePlaylistModal({ open, onClose }) {
     navigate(`/playlist/${action.payload.id}`);
   };
   return (
-    <Modal open={open} onClose={onClose} title="Create a playlist" description="Saved on this device. Accounts and sync arrive in Phase 2.">
+    <Modal open={open} onClose={onClose} title="Create a playlist" description={signedIn ? 'Saved to your SK account.' : 'Saved on this device. Sign in to keep playlists across devices.'}>
       <form className="sk-form" onSubmit={submit}>
         <div className="sk-field">
           <label className="sk-field__label" htmlFor="new-pl-name">

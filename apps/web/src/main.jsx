@@ -18,9 +18,11 @@ import './pages/pages.css';
 import { createAppStore } from './app/store.js';
 import { createRouter } from './app/router.jsx';
 import { initPlayback } from './services/playback/playbackService.js';
+import { setupAccountSync } from './features/auth/accountSync.js';
 
 const store = createAppStore();
 initPlayback(store);
+setupAccountSync(store);
 const router = createRouter();
 
 createRoot(document.getElementById('root')).render(

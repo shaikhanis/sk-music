@@ -15,6 +15,7 @@ const MoviePage = lazy(() => import('../pages/movie/MoviePage.jsx'));
 const AlbumPage = lazy(() => import('../pages/album/AlbumPage.jsx'));
 const PlaylistPage = lazy(() => import('../pages/playlist/PlaylistPage.jsx'));
 const MixPage = lazy(() => import('../pages/playlist/MixPage.jsx'));
+const SharedPlaylistPage = lazy(() => import('../pages/playlist/SharedPlaylistPage.jsx'));
 const LibraryPage = lazy(() => import('../pages/library/LibraryPage.jsx'));
 const LikedPage = lazy(() => import('../pages/library/LikedPage.jsx'));
 const HistoryPage = lazy(() => import('../pages/library/HistoryPage.jsx'));
@@ -24,7 +25,14 @@ const MoodPage = lazy(() => import('../pages/mood/MoodPage.jsx'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage.jsx'));
 const RegisterPage = lazy(() => import('../pages/auth/RegisterPage.jsx'));
 const ProfilePage = lazy(() => import('../pages/profile/ProfilePage.jsx'));
+const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage.jsx'));
+const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage.jsx'));
+const NotificationsPage = lazy(() => import('../pages/notifications/NotificationsPage.jsx'));
+const SettingsLayout = lazy(() => import('../pages/settings/settingsShared.jsx').then((m) => ({ default: m.SettingsLayout })));
 const SettingsPage = lazy(() => import('../pages/settings/SettingsPage.jsx'));
+const AccountSettingsPage = lazy(() => import('../pages/settings/AccountSettingsPage.jsx'));
+const AudioSettingsPage = lazy(() => import('../pages/settings/AudioSettingsPage.jsx'));
+const PrivacySettingsPage = lazy(() => import('../pages/settings/PrivacySettingsPage.jsx'));
 const AdminLayout = lazy(() => import('../pages/admin/AdminLayout.jsx'));
 const NotFoundPage = lazy(() => import('../pages/system/NotFoundPage.jsx'));
 
@@ -45,6 +53,7 @@ export const routes = [
       { path: 'album/:id', element: <AlbumPage /> },
       { path: 'playlist/:id', element: <PlaylistPage /> },
       { path: 'mix/:id', element: <MixPage /> },
+      { path: 'shared/:shareId', element: <SharedPlaylistPage /> },
       { path: 'library', element: <LibraryPage /> },
       { path: 'library/liked', element: <LikedPage /> },
       { path: 'library/history', element: <HistoryPage /> },
@@ -53,8 +62,20 @@ export const routes = [
       { path: 'mood', element: <MoodPage /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },
+      { path: 'forgot-password', element: <ForgotPasswordPage /> },
+      { path: 'reset-password', element: <ResetPasswordPage /> },
+      { path: 'notifications', element: <NotificationsPage /> },
       { path: 'profile', element: <ProfilePage /> },
-      { path: 'settings', element: <SettingsPage /> },
+      {
+        path: 'settings',
+        element: <SettingsLayout />,
+        children: [
+          { index: true, element: <SettingsPage /> },
+          { path: 'account', element: <AccountSettingsPage /> },
+          { path: 'audio', element: <AudioSettingsPage /> },
+          { path: 'privacy', element: <PrivacySettingsPage /> },
+        ],
+      },
       { path: 'admin/*', element: <AdminLayout /> },
       { path: '*', element: <NotFoundPage /> },
     ],
