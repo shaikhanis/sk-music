@@ -10,7 +10,8 @@
 ## Packages
 
 ```
-@sk/shared ──▶ @sk/api-contracts ──▶ @sk/music-engine ──▶ @sk/web
+@sk/shared ──▶ @sk/api-contracts ──▶ @sk/music-engine ──┬──▶ @sk/web  (React app)
+                                                          └──▶ @sk/api  (Express API)
 ```
 
 ### `@sk/shared`
@@ -19,7 +20,7 @@
 
 ### `@sk/api-contracts`
 - `validateTrack`, `validateProvider` and `validateCommand`, plus `ok()` and `fail()` envelopes.
-- The assistant command schema whitelists intents and parameters: query ≤ 200 characters, name ≤ 80, volume 0–1, repeat modes. This is the contract a Phase 5 LLM will have to satisfy.
+- The assistant command schema whitelists intents and parameters: query ≤ 200 characters, name ≤ 80, volume 0–1, repeat modes. The server's OpenAI interpreter must satisfy the same contract, and the client validates its answers again.
 
 ### `@sk/music-engine`
 `createMusicEngine()` returns `{ registry, catalogue, search, suggest, parseQuery, recommend, parseCommand, resolvePlay }`.
@@ -33,50 +34,108 @@
 | `search/searchEngine.js` | Scored search with mood neighbours, decade widening for sparse years, an exact-entity top result, did-you-mean (edit distance) and suggestions. |
 | `recommend/recommend.js` | `similarTracks`, `artistRadio`, `moodMix`, `hiddenGems`, `madeForYou`, `becauseYouLiked`. |
 | `assistant/intentParser.js` | Rule-based intent parsing for English, Hindi and Hinglish. Its output is validated by `validateCommand`. |
+| `assistant/transliterate.js` | Devanagari → Hinglish transliteration, so Hindi voice requests can match catalogue names. |
 | `assistant/resolvePlay.js` | Decides between playing now, asking a clarifying question (for example two versions of a song, or "tum"), and offering suggestions. |
 
 ## Web app (`apps/web`)
 
 ```
 src/
-  app/            store, persistence (localStorage, type-checked merge), router (lazy routes)
-  features/       Redux slices: player, library, settings, ui, family, assistant, admin
-  services/       engine singleton; streams/ (client for /api); playback/ (playbackService, controller,
-                  sourceResolver, youtubeAdapter, audioAdapter, mediaSession)
-  hooks/          useTrackActions, usePlayback, useGlobalShortcuts, useDocumentTitle
-  components/     ui/ (primitives), layout/, player/, media/, artwork/, search/, assistant/, library/
-  pages/          one folder per route; pages.css holds page layouts
-  styles/         tokens.css (design tokens, themes), base.css
+  app/            store (with the account-sync middleware), persistence, router (lazy routes)
+  features/       Redux slices: player, library, settings, ui, family (guest demo), assistant, admin
+                  (flags), streams, playback, auth; auth/accountSync.js
+  services/       api/client.js (SK API client); engine singleton; streams/; playback/
+  hooks/          useTrackActions, usePlayback, useNotifications, useGlobalShortcuts, useDocumentTitle
+  components/     ui/, layout/, player/, media/, artwork/, search/, assistant/, library/
+  pages/          one folder per route (auth, settings/*, notifications, family, admin, …)
 ```
 
-### State
+### Guests and accounts
 
-- **Redux Toolkit** slices hold durable state and intent.
-- The playback **position** is high-frequency, so it lives in the playback service and reaches React through `useSyncExternalStore`. This avoids re-rendering the store four times a second.
-- **Persistence:** library, settings, family, feature flags and the queue are saved under one localStorage key, `sk-music-universe/v1`, debounced at 400ms.
-  - On load, only known keys whose types match the defaults are accepted, so stale or tampered data cannot break the app.
-  - Playing state is never restored, so nothing auto-plays on load.
+The app works fully as a **guest**: the library lives in this browser's localStorage. When the deployment has the SK API and a database (`GET /api/v1/accounts` → `available: true`), people can create an account.
+
+- **Session:** on load, `bootstrapAuth` asks `/accounts`, then `POST /auth/refresh`. The refresh token is an httpOnly cookie that JavaScript cannot read. The 15-minute access token is kept **in memory only** (never in storage). A 401 triggers one shared refresh and one retry.
+- **Sync (`features/auth/accountSync.js`):** an RTK listener middleware. Components dispatch the same library actions as before; while signed in, the listener mirrors each change to the API (likes, follows, saved albums and films, playlists and their order, history, searches and settings). The UI updates instantly. If a save fails, a toast explains it and the account is re-loaded, so local state never drifts from the server.
+- **Playlists created while signed in** keep their local id for the session; API calls wait for the server id. A reload loads server ids.
+- **Signing in** loads the account. The device's guest library is copied into the account **only if the listener ticks the box** (off by default). While signed in, the account's library is **not** written to localStorage. Signing out restores the device's own guest library.
+- **Permissions** for shared playlists (`isOwner`, `canEdit`) come from the server; the UI hides actions the server would refuse anyway.
+
+### Voice and assistant
+
+- **Voice (tap to talk):** `useSpeechRecognition` wraps the browser's Web Speech API (`en-IN` or `hi-IN`, chosen in Settings → Audio). First use shows a consent notice explaining that the browser's speech service (Google for Chrome, Microsoft for Edge) turns the audio into text; SK never receives audio. States: listening (with live transcript), understanding, error (permission blocked, no speech, no microphone, network), unsupported browser.
+- **Interpretation:** on-device rules by default. If the "Server AI interpretation" flag is on and the server reports `ai: openai`, the text goes to `POST /api/v1/ai/interpret`. The server asks OpenAI for one command in a strict JSON schema, validates it, and falls back to the rules. The client validates the answer **again** with `validateCommand` before running it, and only fixed, pre-written handlers can run.
+- Hindi (Devanagari) names in a request are transliterated before searching the Latin-script catalogue.
 
 ### Playback service
 
-- `initPlayback(store)` creates one **playback controller** over two adapters: `youtube_embed` (the official IFrame player) and `direct_audio` (one `HTMLAudioElement`). See [STREAMING.md](STREAMING.md).
-- A `playToken` increment means "start the current track from zero". The controller resolves an authorised source, stops the previous adapter and loads the new one. Generation numbers discard stale lookups.
-- The actual status (`resolving`, `buffering`, `playing`, `unavailable`, …) is stored in the `playback` slice. Position and duration come from the active adapter every 250ms.
-- `<YouTubeStage>` renders the official player once, in the app shell. It floats above the dock and moves over the artwork slot in the full-screen player without re-creating the iframe.
-- `mediaSession` publishes metadata (with provider artwork) and binds play, pause, previous, next and seek handlers.
-- History is recorded only when real playback starts and `settings.rememberHistory` is on. Store writes from the controller are deferred with `queueMicrotask`, so the store's own subscriber is never re-entered.
+Unchanged from Phase 2: one controller over the `youtube_embed` and `direct_audio` adapters, with generation tokens. See [PROVIDER_INTEGRATION.md](PROVIDER_INTEGRATION.md). The "Play the next song automatically" setting stops playback at the end of each song when off.
 
 ### Routing and code splitting
 
-- `createBrowserRouter` with an `AppShell` layout (rail, top bar, dock, overlays).
-- Every page is `React.lazy`.
-- Vendor code is split into `react`, `state-router` and `catalogue` chunks through Rolldown `advancedChunks`. In the current build, the entry chunk is 85 kB (28 kB gzip).
-- `RouteError` is the error boundary. Unknown routes and unknown IDs render purposeful not-found states.
+- `createBrowserRouter` with an `AppShell` layout. Every page is `React.lazy`. Settings has nested routes (`/settings`, `/settings/account`, `/settings/audio`, `/settings/privacy`).
+- Vendor code is split into `react`, `state-router` and `catalogue` chunks. The entry chunk is 106 kB (34 kB gzip).
 
-### Security posture
+## API (`apps/api`)
 
-- The browser talks only to SK's own `/api` functions, which hold the provider keys (`YOUTUBE_API_KEY` and `JAMENDO_CLIENT_ID`) in server environment variables. Only the song title and artist are sent, with no personal data. The app stores no credentials. The auth forms clear the password from component state after validation, and an end-to-end test checks that no request leaves the origin and that the password never reaches localStorage.
-- `vercel.json` ships a strict CSP: no inline scripts, and only YouTube's IFrame API, YouTube frames and Jamendo media are allowed beyond `'self'`, HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (microphone off until voice ships) and COOP. An end-to-end test runs pages under that exact CSP.
-- React escapes all rendered text, and the app uses no `dangerouslySetInnerHTML`. User input is length-bounded in reducers and forms.
-- Invite codes use `crypto.getRandomValues`. Admin emails are masked (DPDP data minimisation) and are fictional `example.com` samples.
-- The admin console is not protected in Phase 1, and the UI says so in a banner. Real role-based access control, MFA and audit logging are server-side Phase 2 work.
+Express 5 on Node.js, MongoDB through Mongoose 9, Zod 4 validation.
+
+```
+src/
+  app.js          createApp(): security middleware, public routes, database gate, account routes
+  config/env.js   validated configuration; integrations switch off cleanly when unconfigured
+  models/         User, Session, PasswordReset, LibraryItem, ListeningHistory, SearchHistory,
+                  Playlist, Family, FamilyMember, Invitation, FamilyActivity, Notification,
+                  AuditLog, CatalogueTrack, SyncRun
+  routes/         health, accounts, music, providers, ai, auth, users, library, history,
+                  playlists, family, notifications, admin, jobs
+  services/       passwords (Argon2id), tokens (JWT), sessions (rotation), email (Resend),
+                  audit, notify, catalogue (snapshots), ai (OpenAI + rules)
+  middleware/     auth, validate, security (operator-key rejection, CSRF origin check),
+                  rate limits, errors, request context
+  jobs/           syncReleases (daily new-release sync)
+```
+
+The same `createApp()` runs as:
+- the **Vercel function** `api/v1/index.js` (`vercel.json` rewrites `/api/v1/*` to it);
+- the **Vite dev and preview servers**, through `apps/web/vite/apiPlugin.js`;
+- a **standalone server**: `npm run start -w @sk/api` (port 4000).
+
+| Route group | What it does | Access |
+| --- | --- | --- |
+| `GET /health` | Database ping and configuration (booleans only) | Public |
+| `GET /accounts` | Whether accounts work in this deployment | Public |
+| `/music/*`, `/providers`, `/ai/*` | Catalogue search, provider status, assistant interpretation | Public (rate-limited) |
+| `/auth/*` | Register, login, refresh, logout, forgot and reset password, sessions/devices | Mixed |
+| `/users/me*` | Profile, settings, password change, **data export**, **account deletion** | Signed in |
+| `/library*`, `/history*` | Likes, follows, saved albums and films, guest import, play and search history | Signed in |
+| `/playlists*` | CRUD, track order, duplicate, family sharing, public share links | Owner / family / public link |
+| `/family*` | Groups, invitations (code or email), accept/decline, roles, leave/remove, delete | Family roles |
+| `/notifications*` | List, read, delete | Signed in |
+| `/admin/*` | Stats, users, audit log, providers and sync runs, catalogue review | **admin role** |
+| `/jobs/*` | Scheduled sync | `Bearer CRON_SECRET` |
+
+### Data model notes
+
+- **Library** items are `(userId, kind, refId)` with a unique index; kinds are track, album, artist and movie.
+- **Listening history** expires after 365 days and **search history** after 90 days (TTL indexes).
+- **Playlists** hold up to 1,000 track ids. Visibility is `private`, `family` or `public` (read-only share link with a random `shareId`). Collaborative family playlists can be edited by every member; family admins can always edit.
+- **Families** have up to 12 members, with roles owner, admin and member. A person belongs to one family. Invitation codes are random (`XXXXX-XXXXX`), stored only as SHA-256 hashes, expire after 7 days, and can be tied to an email address.
+- **Provider track snapshots** (`CatalogueTrack`) are re-validated with `validateTrack` before they are stored.
+
+## Security posture
+
+| Area | Control |
+| --- | --- |
+| Passwords | Argon2id (19 MiB, 2 iterations). Policy: 10–128 characters, letters plus numbers or symbols. Unknown emails take as long to reject as wrong passwords. |
+| Lockout | 5 failed logins lock the account for 15 minutes (audited). |
+| Tokens | HS256 access token, 15 min, issuer and audience checked, session checked on every request (so logout and revocation take effect at once). Refresh token: 256-bit random, stored as a SHA-256 hash, rotated on every use; reuse of an old token revokes the session (audited). |
+| Cookies | `sk_rt`: httpOnly, `SameSite=Strict`, path `/api/v1/auth`, `Secure` in production. |
+| CSRF | Cookie-authenticated endpoints (refresh, logout) check the `Origin`. All other endpoints need a bearer token, which browsers never attach by themselves. |
+| Password reset | Same answer whether or not the account exists. One-time 30-minute token, stored hashed. The link is built from `PUBLIC_APP_URL`, never from the request's Host header. A reset signs out every device. |
+| Injection | Zod `.strict()` schemas on every body, query and parameter. Keys starting with `$`, containing `.`, or named `__proto__`/`constructor`/`prototype` are rejected. User search terms are regex-escaped. |
+| Authorisation | Role and ownership checks on the server for every route. Admins cannot change their own role or status, and the last admin cannot be demoted. Private playlists answer 404, not 403. |
+| Rate limits | General 240/min, auth 30/15 min, password reset 8/hour, AI 20/min per IP. In-memory: per function instance on Vercel (see KNOWN-LIMITATIONS). |
+| Headers | API: helmet with `default-src 'none'`, `Cache-Control: no-store`. Site: strict CSP, HSTS, `nosniff`, `Referrer-Policy`, COOP, `Permissions-Policy` with camera off and microphone limited to this site (voice input). |
+| Privacy (DPDP Act) | Emails are masked in the admin console and in logs. Data export and account deletion (with cascade) are self-service. Sessions store a browser/OS label only, never an IP address. Guest data never leaves the browser. |
+| Secrets | Only server-side environment variables; none in the bundle or the repository. Configuration endpoints report booleans only. |
+| Errors | Consistent `{ ok, data }` / `{ ok: false, error: { code, message, details } }`. Stack traces and driver messages never reach the client. |

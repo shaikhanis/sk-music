@@ -1,87 +1,80 @@
-# Testing report
+# Testing
 
-**Run date:** 2026-12-07.
-
-**Environment**
+**Last full run:** 2026-12-08, on the final code of the Phase 3–7 work.
 
 | | |
 | --- | --- |
 | OS | Windows 11 Pro |
-| Node.js | 20.20.2 |
-| Vite | 8.4.1 |
-| React | 19.3.1 |
-| Playwright | 1.65.2 |
-| Browser | Installed Google Chrome (channel `chrome`) |
+| Node.js | 20.20.2 (CI and Vercel use 22) |
+| Browser | Installed Google Chrome (Playwright channel `chrome`) |
+| Database in tests | MongoDB in memory (`mongodb-memory-server-core`), a real `mongod`, not a mock |
 
-These are the actual results of the commands below, run on the final code.
+These results come from actually running the commands at the end of this page.
 
 ## Summary
 
 | Check | Command | Result |
 | --- | --- | --- |
 | Lint | `npm run lint` | **Pass**: 0 errors, 0 warnings |
-| Unit and integration tests | `npm test` | **Pass**: 145 tests in 9 files |
-| Production build | `npm run build` | **Pass**: 2,348 modules, no warnings |
-| End-to-end tests | `npm run e2e` | **Pass**: 56 tests, including live playback in YouTube's official embedded player |
+| Unit and integration tests | `npm test` | **Pass**: 216 tests in 21 files |
+| Production build | `npm run build` | **Pass**: 2,367 modules. The entry chunk is 106 kB (34 kB gzip) |
+| End-to-end tests | `npm run e2e` | **Pass**: 72 of 72 in one run (3.5 min, 3 workers), including the 5 live-YouTube tests. Offline mode (`SK_E2E_OFFLINE=1`): 67 pass, 5 skipped |
+| Dependency audit | `npm audit` | **0 vulnerabilities** |
 
-### Unit and integration tests
+## Unit and integration tests (216)
 
-| Package | File | Tests | What it covers |
+| Workspace | File | Tests | What it covers |
 | --- | --- | --- | --- |
-| `@sk/api-contracts` | `test/contracts.test.js` | 8 | Track contract (provider, playback type, availability, rights, attribution), provider and command validators. Rejects a streamable track without streaming rights, a YouTube track carrying a media URL, and direct audio without an https stream and licence. |
-| `@sk/music-engine` | `test/providers.test.js` | 16 | YouTube and Jamendo normalisers (embeddable, private, region-blocked, licence parsing). Source selection: prefers the official Topic upload, rejects covers, karaoke and other songs, tolerates Hinglish spellings, and only accepts same-artist Jamendo uploads. External tracks stay out of editorial lists. |
-| `@sk/music-engine` | `test/engine.test.js` | 35 | Every demo track passes the contract and has no streaming or download rights. Relationships are derived. Every language and decade is covered. Search covers artists, films, years with decade widening, moods, typos and Hinglish. Intent parsing covers English, Hindi (for example "गाना रोको" → pause) and Hinglish. Also covers clarification ("tum", duplicate versions), mood mix length and artist radio. |
-| `@sk/web` | `src/features/slices.test.js` | 21 | Player queue, shuffle, repeat and volume rules. Library sanitisation and bounds. Family role permissions. Settings and admin whitelists. |
-| `@sk/web` | `src/app/persistence.test.js` | 4 | Round-trip; never restoring a playing state; rejecting wrongly typed or tampered values; surviving corrupt JSON. |
-| `@sk/web` | `src/services/playback/controller.test.js` | 13 | One active adapter. Switching provider stops the previous one first, and late events from it are ignored. A slow lookup never overrides a newer choice. Unavailable songs stay silent. Ended advances or repeats one song, and continuous play skips unplayable songs. UI pause and play reach the adapter, and YouTube's own controls sync back. History is written only on real playback and with consent. Turning YouTube off, media errors, and closing the embed. |
-| `@sk/web` | `src/services/playback/sourceResolver.test.js` | 5 | Not configured, official-upload choice with caching, no substitution, quota exhausted, and YouTube turned off by the listener. |
-| `sk-web` (root) | `test/api.test.js` | 10 | Serverless functions: configuration status reveals no key, GET only, key required, query and ID validation, Data API parameters (embeddable, music), quota mapping, Jamendo licence filtering, and no key in upstream error messages. |
-| `@sk/web` | `src/app/routes.test.jsx` | 33 | Renders 28 route paths through the real router (including not-found states) with no React console errors. The auth forms validate and never claim to sign in. Play from search. An assistant command plays music. The create-playlist flow works. |
+| `@sk/api` | `auth.test.js` | 15 | Unknown fields and NoSQL operator injection are rejected. Registration with Argon2id hashing and a secure, httpOnly, `SameSite=Strict` cookie. Login, lockout after 5 failures, refresh rotation, **reuse of an old refresh token revokes the session** (audited). CSRF origin check. Logout revokes access tokens immediately. Forged and `alg: none` tokens are rejected. Password reset gives the same answer for unknown emails, uses a one-time token and signs out every device. **The reset link comes from configuration, never from the Host header**, and the recipient is masked in logs. A guest refresh answers "signed out" without an error. |
+| `@sk/api` | `account.test.js` | 3 | Profile and settings, password change (signs out other devices), **data export** and **account deletion** with cascade. |
+| `@sk/api` | `library.test.js` | 6 | Likes, follows, saved albums and films. Unknown ids are rejected. Provider-track snapshots are validated and reach other devices. Guest import runs once without duplicates. History respects consent and paginates; searches stay unique and clearable. |
+| `@sk/api` | `playlists.test.js` | 4 | CRUD and track order. Private playlists answer 404 to others. Family sharing and collaborative editing rights. Public share links are read-only. |
+| `@sk/api` | `family.test.js` | 4 | Create, invite by code and by email (notification), accept and decline, roles (owner, admin, member), removal rules, leaving, deleting. |
+| `@sk/api` | `admin.test.js` | 4 | Non-admins get 403. Stats, masked user list, regex-safe search. Role and status changes revoke sessions. Admins cannot change themselves, and the last admin cannot be demoted. Audit log, catalogue review, sync trigger. |
+| `@sk/api` | `platform.test.js` | 11 | Health (booleans only), clean degradation without a database, `/accounts`, a production start without a strong secret is refused, security headers and no caching, JSON errors for bad input and huge bodies, CORS only for allowed origins, sign-in rate limiting, music search, the assistant uses rules without a key and accepts only schema-valid commands from the AI provider (recorded response), and notifications are private. The cron secret is tested in `admin.test.js`. |
+| `@sk/web` | `src/app/routes.test.jsx` | 45 | Every route renders through the real router with no React console errors, including the new account, settings, notifications and shared-playlist routes. **Account flows against a stand-in API:** client validation, the server's error shown, the password never kept in state, sign-in loads the account library, the guest-import box is off by default, an external `next` link is never followed, a like is mirrored to the API, and the "accounts not available" state. **Admin gate:** guests and non-admins are refused, and the sample preview appears only without accounts. |
+| `@sk/web` | `src/features/assistant/voice.test.jsx` | 5 | Voice input with a **stand-in SpeechRecognition** (jsdom has none): the consent notice, the live transcript, a spoken command runs and is marked as voice, a blocked microphone is explained, the Hindi recogniser, and a clear message when the browser has no speech support. A Devanagari request resolves to catalogue songs. |
+| `@sk/web` | `src/services/playback/controller.test.js` | 14 | One active adapter, generation tokens, no substitution, queue rules, YouTube control sync, history consent, and the new "stop after each song" setting. |
+| `@sk/web` | `slices.test.js`, `persistence.test.js`, `sourceResolver.test.js` | 21 + 4 + 5 | Reducer rules, persistence safety, source selection. |
+| `@sk/music-engine` | `engine.test.js`, `providers.test.js`, `transliterate.test.js` | 35 + 16 + 3 | Catalogue contract, search, intents, source selection, Devanagari → Hinglish transliteration ("अरिजीत सिंह" → "arijit singh" plays Arijit Singh). |
+| `@sk/api-contracts` | `contracts.test.js` | 8 | Track, provider and command validators. |
+| root | `test/api.test.js` | 10 | Provider lookup functions: no key revealed, validation, quota mapping, licence filtering. |
+| root | `test/vercel-config.test.js` | 3 | The production headers in `vercel.json`: **microphone allowed for this site only**, strict CSP, API rewrite before the SPA fallback, function and cron configuration. |
 
-### End-to-end tests (production build, `vite preview`)
+## End-to-end tests (72)
+
+They run against the **production build** (`vite preview`) with the **real API** and an in-memory MongoDB, started by `apps/web/e2e/serve.mjs`.
 
 | Spec | Tests | What it checks |
 | --- | --- | --- |
-| `smoke.spec.js` | 28 | 27 routes load with a visible `h1`, no error boundary, and **zero console errors or uncaught page errors**. A deep link survives a hard reload. |
-| `responsive.spec.js` | 9 | **No horizontal overflow** on 12 key pages at 360, 375, 390, 430, 768, 1024, 1280, 1440 and 1920px, with no console errors. |
-| `playback.spec.js` | 6 | **Live:** a real video from the artist's official channel (looked up through `/api/youtube/oembed`) plays in the visible official embed (≥ 200×200). YouTube reports PLAYING and the position advances. SK's pause reaches YouTube and the position stops. Space resumes. The full-screen player moves the same iframe over the artwork slot. Closing stops the embed. Switching to another song stops YouTube, with no second player or media element playing. **Mobile 360px:** the embed is ≥ 200×200, sits above the mini-player, causes no overflow, and the mini-player pause controls it. **No provider configured:** a catalogue song shows *Playback unavailable* with nothing playing, and next and previous work. A nonexistent video link is reported, not substituted. |
-| `player.spec.js` | 3 | The dock, Space, the full-screen player and the queue work on a song without an authorised source. A Hinglish assistant command queues music. Natural-language search shows "SK understood". |
-| `accessibility.spec.js` | 4 | The skip link is the first tab stop and moves focus to `main`. The dialog traps focus and returns it to its trigger. `prefers-reduced-motion` shortens animations. The light theme applies. |
-| `security.spec.js` | 6 | Four pages, and **live YouTube embed playback**, run under the **exact CSP from `vercel.json`** with no violations. No request leaves the origin unless the listener asks for a recording, and a typed password never reaches localStorage. |
+| `accounts.spec.js` | 6 | **Register → like a song → reload → still liked → the same library on a second browser → sign out removes it from this device** (no email or password in localStorage, no console errors). Playlists are saved to the account. Rename, devices list, masked email, password rules. Forgot password gives the same answer for any address. **Family invitation by email: the invitee gets a notification, accepts, and both see each other in the room.** Admin console: live data for an `ADMIN_EMAILS` account, refused for a normal account, masked emails, audit log. |
+| `voice.spec.js` | 2 | Tap to talk with a **stand-in recogniser** injected into the page: consent, the listening state, a spoken "next song" runs and is answered. A browser without speech recognition gets a clear message. |
+| `smoke.spec.js` | 35 | 34 routes load with a visible `h1`, no error boundary, and **zero console errors**. A deep link survives a hard reload. |
+| `responsive.spec.js` | 10 | **No horizontal overflow** on 16 pages, including the new account, settings and notifications pages, at **360, 375, 390, 430, 768, 1024, 1280, 1366, 1440 and 1920 px**. |
+| `playback.spec.js` | 6 | Live official YouTube embed: plays, pauses, full-screen, close, provider switching, mobile layout, *Playback unavailable* without a provider. |
+| `security.spec.js` | 6 | Pages and live YouTube playback under the exact CSP from `vercel.json`. No request leaves the origin unless the listener asks for a recording. A failed sign-in shows the server's error, and the password is never stored. |
+| `player.spec.js`, `accessibility.spec.js` | 3 + 4 | Player controls, assistant, search. Skip link, focus trap, reduced motion, light theme. |
 
-Live tests need internet access to youtube.com. `SK_E2E_OFFLINE=1` skips those 5 tests; CI sets it because YouTube may challenge data-centre IPs.
+`SK_E2E_OFFLINE=1` skips the 5 tests that need youtube.com. CI sets it because YouTube may challenge data-centre IPs.
 
-## Defects found by these tests and fixed
+## Defects found by these tests and fixed (this round)
 
-1. **Negative SVG heights in generated artwork.**
-   - Seen as console errors on most pages in real Chrome.
-   - Cause: `hashString` returns an unsigned 32-bit number, but the artwork code used the signed `>>` shift, so half of all seeds produced negative values. This also made those seeds fall back to a single motif.
-   - Fix: use `>>>` and clamp the bar heights.
-2. **Horizontal overflow on `/assistant` at 360–430px.**
-   - Cause: a page rule meant for the intro text also stretched the orb's container.
-   - Fix: scope the rule to the intro and clip the decorative glow.
-3. **Lint (React compiler rules).**
-   - Two components set state inside effects, and one memo could not be preserved.
-   - Rewritten to adjust state during render and to use a pure, hoisted filter function.
-4. **Ambiguous accessible names.** Two test locators matched more than one control. The tests now use exact names.
-5. **Closing the YouTube player left it visible.** Closing it stopped playback but reported "paused", so the stage stayed on screen. It now reports "stopped" and hides, and play starts the source again.
-6. **The YouTube stage was labelled "YouTube player"**, which screen-reader users could confuse with SK's own "Player" region. It is now "Official YouTube video".
-7. **The CSP test harness applied SK's CSP to YouTube's iframe document**, which blocked it (`frame-ancestors 'none'`). The harness now adds headers to SK's own pages only, as production does.
-8. **Root `npm test` failed** because `@sk/shared` has no tests yet. Its script now uses `--passWithNoTests`.
+1. **Password-reset poisoning.** The reset link used the request's `Host` header when `PUBLIC_APP_URL` was missing, so an attacker could make SK email a link to their own site. It now uses configuration only, and a test sends a forged `Host` header.
+2. **Microphone blocked in production.** `vercel.json` sent `Permissions-Policy: microphone=()`, which would have disabled voice input on Vercel. Local previews do not send that header, so it would not have shown up in testing. It is now `microphone=(self)`, guarded by a test.
+3. **Console errors for every guest.** The session check answered 401 when there was no cookie, and Chrome logs every 4xx as a console error. A missing cookie now answers "signed out" with 200, and `/api/v1/accounts` reports whether accounts exist.
+4. **Masked emails revealed their length.** The web mask now has a fixed length, like the server's.
+5. **Smaller fixes:** e2e waits that started after the click (race), ambiguous locators, timeouts too short for Argon2 work under parallel workers, and a full-screen position check that gave up before the sheet's open animation finished under load.
 
 ## Not tested, or tested only partly
 
-- **Browsers:** only Chromium/Chrome was automated. Firefox, Safari (macOS and iOS) and real Android devices were not tested.
-- **Screen readers** (NVDA, VoiceOver, TalkBack) were not tested. The ARIA patterns follow WAI-ARIA practices but have not been verified with assistive technology.
-- **Colour contrast** was not measured with an automated tool such as axe.
-- **Lighthouse and Core Web Vitals** were not measured. Bundle sizes are in the build output.
-- **Catalogue songs (Bollywood and others) were NOT played end to end.** No `YOUTUBE_API_KEY` was available, so the search-and-resolve path was tested with unit tests and recorded API shapes only. Playback of original recordings was verified with one real official upload played through a pasted link, not through catalogue resolution.
-- **Jamendo licensed audio was NOT played.** No `JAMENDO_CLIENT_ID` was available, and this network blocks api.jamendo.com (TLS connection refused). The direct-audio adapter and Jamendo normaliser are covered by unit tests with mock adapters only.
-- **Sound output** was not verified by ear. Playback was verified through YouTube's own player state and its advancing position.
-- **Ads:** whether YouTube showed ads during these runs was not recorded. If it does, the embed plays them first, and the tests allow 60 seconds for that.
-- **Media Session** wiring is present. Lock-screen and hardware-key behaviour was not verified on a device.
-- **Vercel deployment** was not performed. The `vercel.json` CSP was verified locally through request interception, not on Vercel's edge. The `/api` functions ran through the Vite preview server, not as Vercel functions.
-- **The GitHub Actions workflow** (`.github/workflows/ci.yml`) has not been run on GitHub.
+- **Not deployed yet.** Nothing in this round ran on Vercel, the Vercel function runtime, Vercel Cron or MongoDB Atlas. The API ran inside the Vite preview server against an in-memory MongoDB.
+- **Real speech recognition** was not tested. Automated browsers have no microphone or speech service, so voice tests use a stand-in that fires the same events. Hindi recognition quality depends on the browser's speech service.
+- **OpenAI was not called live.** No key was available. The server path is tested with a recorded OpenAI-shaped response, plus the fallback to rules.
+- **Email sending (Resend)** was not tested live; in development the reset link is written to the server log.
+- **Catalogue songs through YouTube search** and **Jamendo audio** still have not been played end to end: no `YOUTUBE_API_KEY` or `JAMENDO_CLIENT_ID` was available, and this network blocks api.jamendo.com.
+- **Browsers:** only Chromium/Chrome. **Screen readers, colour contrast tools, Lighthouse:** not run.
+- **The GitHub Actions workflow** has not been observed running on GitHub.
+- **Load:** rate limits and Argon2 cost were not load-tested.
 
 ## Reproducing
 
@@ -90,5 +83,6 @@ npm ci
 npm run lint
 npm test
 npm run build
-npm run e2e        # uses local Chrome; PW_CHANNEL= npm run e2e uses bundled Chromium
+npm run e2e                       # local Chrome; PW_CHANNEL= uses bundled Chromium
+SK_E2E_OFFLINE=1 npm run e2e      # without internet access to YouTube
 ```

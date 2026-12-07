@@ -1,4 +1,4 @@
-# Hybrid music streaming
+# Provider integration: hybrid music streaming
 
 SK plays a song only from an **authorised source**:
 
@@ -57,6 +57,8 @@ Ties go to licensed direct audio. If nothing passes, the answer is `unavailable 
 
 ## Server functions (`api/`)
 
+The provider lookups below are small standalone functions. The SK API (`/api/v1`, see [ARCHITECTURE.md](ARCHITECTURE.md)) uses the same normalisers for its own music endpoints and the release sync.
+
 Vercel deploys them as serverless functions. The Vite dev and preview servers mount the same handlers (`apps/web/vite/apiPlugin.js`).
 
 | Route | Purpose | Key |
@@ -104,3 +106,33 @@ Both are **server-side only**. Never prefix them with `VITE_`.
 ## Content Security Policy (`vercel.json`)
 
 `script-src` allows `https://www.youtube.com` and `https://s.ytimg.com`, which serve the IFrame API. `frame-src` allows `https://www.youtube-nocookie.com` and `https://www.youtube.com`. `img-src` allows `https://i.ytimg.com` and `https://*.jamendo.com`. `media-src` allows `https://*.jamendo.com`. `connect-src` stays `'self'`. An end-to-end test plays a live YouTube video under this exact policy.
+
+## Unified track schema
+
+Every provider result is normalised into one contract (`packages/api-contracts/src/track.js`, validated by `validateTrack`):
+
+| Master-prompt field | Field in the contract | Notes |
+| --- | --- | --- |
+| id | `id` | `catalogue-slug`, `youtube:<videoId>` or `jamendo:<id>` |
+| title, artist, album, artwork | `title`, `artist` (+ `artistIds`), `album`, `artwork` | `artwork` is an https URL from the provider, or null (SK generates art) |
+| duration | `duration` (alias `durationSec`) | Seconds |
+| language, genre, releaseYear | `language`, `genres`, `year` | Catalogue tracks carry them; provider tracks only when the provider reports them |
+| provider, providerTrackId | `provider`, `providerTrackId` | |
+| playbackType | `playbackType` | `youtube_embed`, `direct_audio` or `none` |
+| playbackAvailability | `playbackAvailability` | `available`, `requires_resolution`, `unavailable`, `not_embeddable`, `region_blocked` |
+| streamingRights, downloadRights | `rights.streaming`, `rights.download` | `download` is always false |
+| attribution | `rights.attribution`, `rights.license`, `rights.licenseUrl`, `rights.sourceUrl`, `rights.commercialUse` | Shown with licensed audio |
+| regionAvailability | `playbackAvailability: 'region_blocked'` | No per-country list is stored |
+| — | `streamUrl` | Only for `direct_audio`; never set for YouTube |
+
+The validator rejects a track that claims to stream without a streaming right, and any YouTube track that carries a media URL.
+
+## Catalogue automation
+
+- **New-release sync** (`apps/api/src/jobs/syncReleases.js`): once a day (Vercel Cron, `30 3 * * *` UTC) or on demand from Admin → Providers & sync. It searches YouTube for recent music uploads in India, keeps only uploads from official channels (Topic, VEVO or known labels), and stores them as `pending`. Each run costs about 101 Data API units. Runs are recorded and shown in the admin console.
+- **Review:** admins approve or reject pending tracks in Admin → Catalogue review. Only approved tracks are featured.
+- **Snapshots:** when a signed-in listener likes, plays or adds a provider track, the server re-validates the track's metadata and stores it, so the library can show it on any device. Audio is never stored.
+
+## Personal uploads (Provider C): not built
+
+Uploading your own recordings is **blocked** on infrastructure that does not exist yet: private object storage with signed URLs, file validation and malware scanning, per-user quotas, and a copyright complaint and takedown process. The feature flag is locked in the admin console.

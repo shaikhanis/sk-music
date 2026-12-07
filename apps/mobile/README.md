@@ -1,10 +1,18 @@
-# apps/mobile — SK mobile app (later phase, not built yet)
+# apps/mobile — SK mobile app (Phase 10: foundation only)
 
-Planned once the Phase 2 API exists, so the mobile app shares accounts, library sync and the music engine contracts.
+No mobile code exists yet. This is the plan the code will follow.
 
-- React Native (Expo), reusing `@sk/shared`, `@sk/api-contracts` and the engine's search and recommendation logic
-- Background audio only through each provider's licensed SDK or player, following the platform's background-play rules and the provider's terms
-- System media controls (lock screen, Bluetooth) mapped to the same playback commands the web Media Session uses
-- Secure token storage (iOS Keychain, Android Keystore); no secrets in the app bundle
+## Approach
 
-Nothing in this folder ships in Phase 1.
+- **React Native with Expo**, sharing `@sk/shared`, `@sk/api-contracts` and the search and recommendation parts of `@sk/music-engine`.
+- **Same API:** `/api/v1` as the web app. Accounts, library sync, family groups and notifications work unchanged.
+- **Tokens:** the refresh token in the iOS Keychain or Android Keystore (`expo-secure-store`), the access token in memory. Mobile clients send the refresh token in a header instead of a cookie; the API needs a small addition for that (a separate, rate-limited refresh endpoint for native clients).
+- **Playback:** only through each provider's licensed player. YouTube in an embedded player that stays visible (no background audio, per YouTube policy); licensed direct audio may use background playback with system media controls.
+- **Voice:** platform speech recognition (`expo-speech-recognition` or native modules) feeding the same command schema and server interpreter.
+- **Push notifications** for family invitations, after an explicit opt-in.
+- **No secrets in the app bundle.** Provider and AI keys stay on the server.
+
+## Before starting
+
+- Decide on App Store and Play Store accounts and bundle identifiers **(owner)**.
+- Add the native-client refresh endpoint and per-device session labels to the API.

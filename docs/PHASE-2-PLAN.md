@@ -1,3 +1,5 @@
+> **Superseded (2026-12-08).** This was the original Phase 2 plan. The API was built with Express and MongoDB, as the master prompt required, instead of Fastify and PostgreSQL. See [ARCHITECTURE.md](ARCHITECTURE.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) for what exists now.
+
 # Phase 2 plan — accounts, API and sync
 
 **Goal:** replace browser-only state with secure accounts and a server API, without changing the UI's provider-independent design. Real music providers follow in Phase 3.
