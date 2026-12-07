@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import { validateTrack } from '@sk/api-contracts';
+import { createMusicEngine } from '../src/index.js';
+
+const engine = createMusicEngine();
+const { catalogue } = engine;
+
+describe('demo catalogue', () => {
+  it('every track satisfies the track contract', () => {
+    for (const track of catalogue.allTracks()) {
+      expect(validateTrack(track), track.id).toEqual([]);
+    }
+  });
+
+  it('never claims streaming or download rights', () => {
+    for (const track of catalogue.allTracks()) {
+      expect(track.license.streaming).toBe(false);
+      expect(track.license.download).toBe(false);
+      expect(track.playback.streamable).toBe(false);
+    }
+  });
+
+  it('has unique track ids and resolvable editorial playlists', () => {
+    const ids = catalogue.allTracks().map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const playlist of catalogue.allPlaylists()) expect(playlist.trackIds.length).toBeGreaterThan(5);
+  });
+
+  it('derives movie relationships from track credits', () => {
+    const movie = catalogue.getMovie('aashiqui-2');
+    expect(movie.trackIds).toContain('tum-hi-ho');
+    expect(movie.composerIds).toEqual(expect.arrayContaining(['mithoon', 'jeet-gannguli', 'ankit-tiwari']));
+    expect(movie.singerIds).toContain('arijit-singh');
+  });
+
+  it('covers every taxonomy language and decade', () => {
+    for (const lang of ['hindi', 'english', 'punjabi', 'marathi', 'tamil', 'telugu', 'malayalam', 'bengali', 'kannada', 'gujarati', 'international']) {
+      expect(catalogue.collectionTracks('language', lang).length, lang).toBeGreaterThan(0);
+    }
+    for (const decade of ['1950s', '1960s', '1970s', '1980s', '1990s', '2000s', '2010s', '2020s']) {
+      expect(catalogue.collectionTracks('decade', decade).length, decade).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('unified search', () => {
+  it('finds a song by title', () => {
+    expect(engine.search('Play Tum Hi Ho').trackIds[0]).toBe('tum-hi-ho');
+  });
+
+  it('understands artist queries', () => {
+    const r = engine.search('Arijit Singh songs');
+    expect(r.top).toEqual({ type: 'artist', id: 'arijit-singh' });
+    expect(r.trackIds.every((id) => catalogue.getTrack(id).artistIds.includes('arijit-singh'))).toBe(true);
+  });
+
+  it('understands movie queries', () => {
+    const r = engine.search('Songs from Aashiqui 2');
+    expect(r.parsed.movieId).toBe('aashiqui-2');
+    expect(r.trackIds.every((id) => catalogue.getTrack(id).movieId === 'aashiqui-2')).toBe(true);
+  });
+
+  it('combines artist and movie', () => {
+    const r = engine.search('Find Arijit Singh songs in Aashiqui 2');
+    expect(r.trackIds.length).toBeGreaterThan(0);
+    for (const id of r.trackIds) {
+      const t = catalogue.getTrack(id);
+      expect(t.movieId).toBe('aashiqui-2');
+      expect(t.artistIds).toContain('arijit-singh');
+    }
+  });
+
+  it('combines mood, language, decade and era filters', () => {
+    expect(engine.search('Romantic songs from the 2000s').parsed.filters).toMatchObject({ mood: 'romantic', decade: '2000s' });
+    expect(engine.search('KK sad songs').parsed).toMatchObject({ artistIds: ['kk'], filters: { mood: 'sad' } });
+    expect(engine.search('English workout music').parsed.filters).toMatchObject({ language: 'english', mood: 'workout' });
+    const old = engine.search('Old Kishore Kumar hits');
+    expect(old.trackIds.every((id) => catalogue.getTrack(id).year <= 1989)).toBe(true);
+  });
+
+  it('widens a sparse single year to its decade', () => {
+    const r = engine.search('Best Hindi songs from 1990');
+    expect(r.trackIds.length).toBeGreaterThan(3);
+    expect(r.trackIds.every((id) => catalogue.getTrack(id).language === 'hindi')).toBe(true);
+  });
+
+  it('offers did-you-mean suggestions for typos', () => {
+    const r = engine.search('zzqx kishor kumarr');
+    expect(r.total === 0 ? r.didYouMean.length : r.total).toBeGreaterThan(0);
+  });
+
+  it('suggests across categories while typing', () => {
+    const types = engine.suggest('ari').map((s) => s.type);
+    expect(types).toContain('artist');
+  });
+});
+
+describe('SK AI intent parsing', () => {
+  const cases = [
+    ['SK, play Arijit Singh.', 'play'],
+    ['SK, next song.', 'next'],
+    ['SK, previous song.', 'previous'],
+    ['SK, pause.', 'pause'],
+    ['SK, resume.', 'resume'],
+    ['SK, shuffle.', 'shuffle'],
+    ['SK, add this song to my favourites.', 'like'],
+    ['SK, create a romantic playlist.', 'createPlaylist'],
+    ['SK, play my recently played songs.', 'playRecent'],
+    ['SK, lower the volume.', 'volume'],
+    ['agla gaana', 'next'],
+    ['awaaz kam karo', 'volume'],
+    ['arijit singh ke gaane bajao', 'play'],
+    ['गाना रोको', 'pause'],
+  ];
+  it.each(cases)('%s → %s', (utterance, intent) => {
+    expect(engine.parseCommand(utterance).intent).toBe(intent);
+  });
+
+  it('extracts the repeat mode', () => {
+    expect(engine.parseCommand('SK, repeat this song.').params).toEqual({ mode: 'one' });
+  });
+
+  it('asks for clarification when several versions match', () => {
+    const r = engine.resolvePlay('Sunn Raha Hai');
+    expect(r.kind).toBe('clarify');
+    expect(r.options).toEqual(expect.arrayContaining(['sunn-raha-hai', 'sunn-raha-hai-female']));
+  });
+
+  it('resolves vibe requests to a mood mix', () => {
+    const r = engine.resolvePlay('something sad');
+    expect(r.kind).toBe('play');
+    // "sad" deliberately includes heartbreak songs.
+    expect(r.trackIds.every((id) => catalogue.getTrack(id).moods.some((m) => m === 'sad' || m === 'heartbreak'))).toBe(true);
+  });
+
+  it('asks which song when a short query matches several titles', () => {
+    expect(engine.resolvePlay('tum').kind).toBe('clarify');
+  });
+
+  it('ranks an exactly named playlist first', () => {
+    expect(engine.search('midnight drive').top).toEqual({ type: 'playlist', id: 'sk-midnight-drive' });
+  });
+
+  it('plays a movie soundtrack', () => {
+    const r = engine.resolvePlay('music from Rockstar');
+    expect(r.kind).toBe('play');
+    expect(r.trackIds.every((id) => catalogue.getTrack(id).movieId === 'rockstar')).toBe(true);
+  });
+});
+
+describe('recommendations', () => {
+  it('builds a mood mix close to the requested length', () => {
+    const mix = engine.recommend.moodMix({ mood: 'romantic', minutes: 30 });
+    expect(mix.durationSec).toBeGreaterThanOrEqual(30 * 60);
+    expect(mix.durationSec).toBeLessThan(30 * 60 + 700);
+  });
+
+  it('artist radio starts with the artist', () => {
+    const radio = engine.recommend.artistRadio('kishore-kumar');
+    expect(catalogue.getTrack(radio[0]).artistIds).toContain('kishore-kumar');
+  });
+});

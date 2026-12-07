@@ -1,0 +1,187 @@
+/*
+ * SK design tokens.
+ * Raw palette → semantic tokens → components. Components only use semantic tokens.
+ * Breakpoints (used in media queries, which cannot read custom properties):
+ *   sm 576px · md 768px · lg 1024px · xl 1280px · xxl 1440px
+ */
+:root {
+  /* Raw palette */
+  --sk-midnight-950: #05060d;
+  --sk-midnight-900: #080a14;
+  --sk-midnight-850: #0b0d1c;
+  --sk-midnight-800: #0f1224;
+  --sk-charcoal-700: #151830;
+  --sk-charcoal-600: #1c2040;
+  --sk-charcoal-500: #272c52;
+  --sk-violet-200: #ddd6fe;
+  --sk-violet-300: #c4b5fd;
+  --sk-violet-400: #a78bfa;
+  --sk-violet-500: #8b5cf6;
+  --sk-violet-600: #7c3aed;
+  --sk-indigo-500: #6366f1;
+  --sk-cyan-300: #67e8f9;
+  --sk-cyan-400: #22d3ee;
+  --sk-cyan-600: #0891b2;
+  --sk-rose-400: #fb7185;
+  --sk-emerald-400: #34d399;
+  --sk-amber-400: #fbbf24;
+  --sk-white: #f6f5ff;
+
+  /* Semantic colour — dark (default) */
+  --sk-bg: var(--sk-midnight-900);
+  --sk-bg-deep: var(--sk-midnight-950);
+  --sk-surface-solid: var(--sk-midnight-800);
+  --sk-surface-raised: var(--sk-charcoal-700);
+  --sk-surface-1: rgba(255, 255, 255, 0.035);
+  --sk-surface-2: rgba(255, 255, 255, 0.065);
+  --sk-surface-3: rgba(255, 255, 255, 0.1);
+  --sk-glass: rgba(15, 18, 36, 0.78);
+  --sk-border: rgba(255, 255, 255, 0.08);
+  --sk-border-strong: rgba(255, 255, 255, 0.16);
+  --sk-text: #f3f2ff;
+  --sk-text-muted: rgba(232, 230, 255, 0.7);
+  --sk-text-subtle: rgba(232, 230, 255, 0.52);
+  --sk-accent: var(--sk-violet-500);
+  --sk-accent-hover: #9b72ff;
+  --sk-accent-soft: rgba(139, 92, 246, 0.16);
+  --sk-accent-text: var(--sk-violet-300);
+  --sk-on-accent: #ffffff;
+  --sk-highlight: var(--sk-cyan-400);
+  --sk-highlight-soft: rgba(34, 211, 238, 0.14);
+  --sk-danger: var(--sk-rose-400);
+  --sk-success: var(--sk-emerald-400);
+  --sk-warning: var(--sk-amber-400);
+  --sk-gradient-signature: linear-gradient(135deg, #8b5cf6 0%, #6366f1 48%, #22d3ee 100%);
+  --sk-gradient-aurora: radial-gradient(120% 140% at 10% 0%, rgba(139, 92, 246, 0.35) 0%, transparent 55%),
+    radial-gradient(90% 120% at 100% 20%, rgba(34, 211, 238, 0.22) 0%, transparent 60%);
+  --sk-scrim: rgba(3, 4, 10, 0.72);
+
+  /* Typography */
+  --sk-font-display: 'Sora Variable', 'Sora', ui-sans-serif, system-ui, sans-serif;
+  --sk-font-body: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Nirmala UI', 'Noto Sans Devanagari', sans-serif;
+  --sk-font-script: 'Nirmala UI', 'Noto Sans', 'Inter Variable', system-ui, sans-serif;
+  --sk-text-2xs: 0.6875rem;
+  --sk-text-xs: 0.75rem;
+  --sk-text-sm: 0.875rem;
+  --sk-text-base: 1rem;
+  --sk-text-md: 1.125rem;
+  --sk-text-lg: clamp(1.2rem, 1.1rem + 0.4vw, 1.375rem);
+  --sk-text-xl: clamp(1.4rem, 1.2rem + 0.9vw, 1.875rem);
+  --sk-text-2xl: clamp(1.8rem, 1.35rem + 2vw, 2.75rem);
+  --sk-text-3xl: clamp(2.2rem, 1.5rem + 3.2vw, 4rem);
+  --sk-leading-tight: 1.12;
+  --sk-leading-snug: 1.3;
+  --sk-leading-normal: 1.55;
+  --sk-weight-regular: 400;
+  --sk-weight-medium: 500;
+  --sk-weight-semibold: 600;
+  --sk-weight-bold: 700;
+  --sk-tracking-tight: -0.025em;
+  --sk-tracking-wide: 0.08em;
+
+  /* Spacing (4px base) */
+  --sk-space-1: 0.25rem;
+  --sk-space-2: 0.5rem;
+  --sk-space-3: 0.75rem;
+  --sk-space-4: 1rem;
+  --sk-space-5: 1.25rem;
+  --sk-space-6: 1.5rem;
+  --sk-space-8: 2rem;
+  --sk-space-10: 2.5rem;
+  --sk-space-12: 3rem;
+  --sk-space-16: 4rem;
+  --sk-gutter: clamp(1rem, 0.6rem + 1.6vw, 2.25rem);
+
+  /* Radius */
+  --sk-radius-xs: 6px;
+  --sk-radius-sm: 10px;
+  --sk-radius-md: 14px;
+  --sk-radius-lg: 20px;
+  --sk-radius-xl: 28px;
+  --sk-radius-pill: 999px;
+
+  /* Elevation */
+  --sk-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --sk-shadow-2: 0 10px 30px -12px rgba(0, 0, 0, 0.65);
+  --sk-shadow-3: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+  --sk-glow-accent: 0 0 0 1px rgba(139, 92, 246, 0.35), 0 12px 40px -10px rgba(139, 92, 246, 0.55);
+  --sk-focus-ring: 0 0 0 2px var(--sk-bg), 0 0 0 4px var(--sk-highlight);
+
+  /* Motion */
+  --sk-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --sk-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --sk-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --sk-duration-fast: 140ms;
+  --sk-duration-base: 220ms;
+  --sk-duration-slow: 420ms;
+
+  /* Layers */
+  --sk-z-header: 30;
+  --sk-z-rail: 40;
+  --sk-z-dock: 50;
+  --sk-z-popover: 55;
+  --sk-z-drawer: 60;
+  --sk-z-overlay: 70;
+  --sk-z-modal: 80;
+  --sk-z-toast: 90;
+
+  /* Layout */
+  --sk-rail-width: 0px;
+  --sk-topbar-height: 64px;
+  --sk-tabbar-height: 64px;
+  --sk-dock-height: 76px;
+  --sk-content-max: 1560px;
+  --sk-safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --sk-bg: #f4f3fb;
+  --sk-bg-deep: #eceaf7;
+  --sk-surface-solid: #ffffff;
+  --sk-surface-raised: #ffffff;
+  --sk-surface-1: rgba(30, 22, 80, 0.035);
+  --sk-surface-2: rgba(30, 22, 80, 0.06);
+  --sk-surface-3: rgba(30, 22, 80, 0.1);
+  --sk-glass: rgba(255, 255, 255, 0.84);
+  --sk-border: rgba(30, 22, 80, 0.1);
+  --sk-border-strong: rgba(30, 22, 80, 0.2);
+  --sk-text: #15122e;
+  --sk-text-muted: rgba(21, 18, 46, 0.72);
+  --sk-text-subtle: rgba(21, 18, 46, 0.56);
+  --sk-accent: var(--sk-violet-600);
+  --sk-accent-hover: #6d28d9;
+  --sk-accent-soft: rgba(124, 58, 237, 0.12);
+  --sk-accent-text: #6d28d9;
+  --sk-highlight: var(--sk-cyan-600);
+  --sk-highlight-soft: rgba(8, 145, 178, 0.12);
+  --sk-danger: #e11d48;
+  --sk-success: #059669;
+  --sk-warning: #b45309;
+  --sk-gradient-aurora: radial-gradient(120% 140% at 10% 0%, rgba(139, 92, 246, 0.18) 0%, transparent 55%),
+    radial-gradient(90% 120% at 100% 20%, rgba(34, 211, 238, 0.14) 0%, transparent 60%);
+  --sk-scrim: rgba(20, 16, 50, 0.45);
+  --sk-shadow-2: 0 10px 30px -14px rgba(30, 22, 80, 0.3);
+  --sk-shadow-3: 0 24px 60px -24px rgba(30, 22, 80, 0.4);
+  color-scheme: light;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --sk-rail-width: 88px;
+    --sk-dock-height: 84px;
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --sk-rail-width: 240px;
+  }
+}
+
+[data-motion='reduced'] {
+  --sk-duration-fast: 1ms;
+  --sk-duration-base: 1ms;
+  --sk-duration-slow: 1ms;
+}

@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+apps/web/dist/
+*.tsbuildinfo
+
+# Test output
+coverage/
+apps/web/playwright-report/
+apps/web/test-results/
+apps/web/blob-report/
+apps/web/playwright/.cache/
+
+# Environment — never commit secrets
+.env
+.env.*
+!.env.example
+
+# Tooling / OS
+.vercel/
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea/

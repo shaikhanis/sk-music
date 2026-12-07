@@ -1,0 +1,25 @@
+{
+  "name": "sk-web",
+  "private": true,
+  "version": "0.1.0",
+  "description": "SK Music Universe — AI-first music discovery and listening platform (monorepo)",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @sk/web",
+    "build": "npm run build -w @sk/web",
+    "preview": "npm run preview -w @sk/web",
+    "lint": "npm run lint -w @sk/web",
+    "test": "npm run test --workspaces --if-present",
+    "e2e": "npm run e2e -w @sk/web"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.12"
+  }
+}

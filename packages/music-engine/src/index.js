@@ -1,0 +1,36 @@
+import { createCatalogue } from './catalogue/createCatalogue.js';
+import { loadDemoCatalogueSource } from './providers/demo/index.js';
+import { createProviderRegistry, DEMO_PROVIDER, PLANNED_PROVIDERS } from './providers/registry.js';
+import { createRecommender } from './recommend/recommend.js';
+import { createSearchEngine } from './search/searchEngine.js';
+import { parseCommand } from './assistant/intentParser.js';
+import { resolvePlayRequest } from './assistant/resolvePlay.js';
+
+export { createCatalogue, createProviderRegistry, createRecommender, createSearchEngine, parseCommand, resolvePlayRequest };
+export { DEMO_PROVIDER, PLANNED_PROVIDERS };
+export { trackSimilarity } from './recommend/recommend.js';
+
+/**
+ * Creates the SK music engine. Phase 1 registers only the demo provider; later phases
+ * register more providers and merge their normalised catalogues behind the same API.
+ */
+export function createMusicEngine() {
+  const registry = createProviderRegistry();
+  registry.register(DEMO_PROVIDER);
+  for (const planned of PLANNED_PROVIDERS) registry.register(planned);
+
+  const catalogue = createCatalogue({ provider: DEMO_PROVIDER, ...loadDemoCatalogueSource() });
+  const searchEngine = createSearchEngine(catalogue);
+  const recommender = createRecommender(catalogue);
+
+  return {
+    registry,
+    catalogue,
+    search: searchEngine.search,
+    suggest: searchEngine.suggest,
+    parseQuery: searchEngine.parse,
+    recommend: recommender,
+    parseCommand,
+    resolvePlay: (query) => resolvePlayRequest(query, { catalogue, searchEngine, recommender }),
+  };
+}
