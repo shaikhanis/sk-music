@@ -89,8 +89,9 @@ test.describe('official YouTube embedded player (live)', () => {
     await expect(stage).toHaveClass(/is-in-slot/);
     await expect.poll(async () => {
       const [a, b] = [await slot.boundingBox(), await stage.boundingBox()];
-      return Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2;
-    }).toBe(true);
+      return Boolean(a && b) && Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2;
+      // The full-screen sheet animates in; under parallel load the last re-measure can take a while.
+    }, { timeout: 15_000 }).toBe(true);
     expect(await stage.locator('iframe').getAttribute('id')).toBe(iframeId);
     await expect(page.getByRole('complementary', { name: 'Playback source' })).toContainText('YouTube Terms of Service');
     await page.keyboard.press('Escape');

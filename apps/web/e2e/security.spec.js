@@ -44,7 +44,7 @@ test('the official YouTube embed plays under the production CSP', async ({ page 
   expect(violations).toEqual([]);
 });
 
-test('no request leaves the origin unless the listener asks for a recording', async ({ page }) => {
+test('no request leaves the origin unless the listener asks for a recording, and passwords are never stored', async ({ page }) => {
   const external = [];
   page.on('request', (req) => {
     if (!req.url().startsWith('http://localhost:4173')) external.push(req.url());
@@ -54,8 +54,8 @@ test('no request leaves the origin unless the listener asks for a recording', as
   await page.goto('/login');
   await page.getByLabel(/^email$/i).fill('listener@example.com');
   await page.getByLabel(/^password$/i).fill('not-a-real-password-123');
-  await page.getByRole('button', { name: /check and continue/i }).click();
-  await expect(page.getByText(/you were not signed in/i)).toBeVisible();
+  await page.getByRole('button', { name: /^sign in$/i }).click();
+  await expect(page.getByRole('alert')).toContainText(/incorrect/i);
   expect(external).toEqual([]);
   const stored = await page.evaluate(() => JSON.stringify(window.localStorage));
   expect(stored).not.toContain('not-a-real-password-123');

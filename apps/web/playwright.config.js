@@ -12,7 +12,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  // Live video playback and Argon2 hashing are CPU-heavy; more workers make timing flaky.
+  workers: process.env.CI ? 2 : 3,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://localhost:4173',
@@ -21,7 +22,8 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...(channel ? { channel } : {}) } }],
   webServer: {
-    command: 'npm run build && npm run preview -- --strictPort',
+    // Production build + preview, with the real API on an in-memory database (e2e/serve.mjs).
+    command: 'npm run build && node e2e/serve.mjs',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
