@@ -54,12 +54,14 @@ Without `MONGODB_URI` and `JWT_ACCESS_SECRET`, the site still works for guests: 
 | Framework Preset | **Other** |
 | Root Directory | *(empty: the repository root)* |
 | Include files outside the root directory | On |
-| Install Command | `npm ci` (override on) |
+| Install Command | `npm ci --include=dev` (override on) |
 | Build Command | `npm run build` (override on) |
 | Output Directory | `apps/web/dist` (override on) |
 | Node.js Version | **22.x** |
 
 If a dashboard override still says `dist`, the build fails with `STATIC_BUILD_NO_OUT_DIR`. Change it to `apps/web/dist` and redeploy **without** the build cache.
+
+If the build fails with `Command "npm run build" exited with 1` and the log shows `vite: command not found`, development packages were not installed. That happens when `NODE_ENV=production` is set as an environment variable and the install command is plain `npm ci`. Use `npm ci --include=dev` (as `vercel.json` does), or delete the `NODE_ENV` variable. Vercel sets the right mode itself. Node.js is pinned to 22.x in `package.json`.
 
 `vercel.json` also sets the rewrites (`/api/v1/*` → the API function, everything else that is not `/api/*` → `index.html`), the function size (`1024 MB`, `15 s`), the daily cron, the security headers and long-term caching for `/assets/*`.
 

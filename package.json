@@ -22,7 +22,7 @@
     "preview:accounts": "npm run build && node apps/web/e2e/serve.mjs"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": "22.x"
   },
   "dependencies": {
     "@sk/api": "*",

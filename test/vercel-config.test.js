@@ -27,4 +27,11 @@ describe('vercel.json', () => {
     expect(config.functions['api/v1/index.js']).toBeDefined();
     expect(config.crons[0].path).toBe('/api/v1/jobs/sync-releases');
   });
+
+  it('installs the build tools even when NODE_ENV=production is set in the project', () => {
+    // Vite is a devDependency; `npm ci` alone skips it under NODE_ENV=production and the build fails.
+    expect(config.installCommand).toBe('npm ci --include=dev');
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    expect(pkg.engines.node).toBe('22.x');
+  });
 });
