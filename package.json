@@ -7,6 +7,7 @@
   "type": "module",
   "workspaces": [
     "apps/web",
+    "apps/api",
     "packages/*"
   ],
   "scripts": {
@@ -16,12 +17,15 @@
     "lint": "npm run lint -w @sk/web",
     "test": "npm run test --workspaces --if-present && npm run test:api",
     "e2e": "npm run e2e -w @sk/web",
-    "test:api": "vitest run --dir test"
+    "test:api": "vitest run --dir test",
+    "dev:api": "npm run dev -w @sk/api",
+    "preview:accounts": "npm run build && node apps/web/e2e/serve.mjs"
   },
   "engines": {
     "node": ">=20.19"
   },
   "dependencies": {
+    "@sk/api": "*",
     "@sk/api-contracts": "*",
     "@sk/music-engine": "*"
   },

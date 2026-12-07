@@ -16,12 +16,33 @@ const ROUTES = {
   '/api/youtube/oembed': 'api/youtube/oembed.js',
   '/api/jamendo/search': 'api/jamendo/search.js',
 };
-const SERVER_KEYS = ['YOUTUBE_API_KEY', 'JAMENDO_CLIENT_ID'];
+const SERVER_KEYS = ['YOUTUBE_API_KEY', 'JAMENDO_CLIENT_ID', 'MONGODB_URI', 'JWT_ACCESS_SECRET', 'ADMIN_EMAILS', 'RESEND_API_KEY', 'EMAIL_FROM', 'OPENAI_API_KEY', 'OPENAI_MODEL', 'CRON_SECRET', 'APP_ORIGINS', 'PUBLIC_APP_URL'];
+
+/** The Express API (apps/api), created once on first use. */
+let expressApp = null;
+async function apiV1(repoRoot) {
+  if (!expressApp) {
+    const mod = await import(pathToFileURL(path.join(repoRoot, 'apps/api/src/app.js')).href);
+    expressApp = mod.createApp();
+  }
+  return expressApp;
+}
 
 export function skApiPlugin({ repoRoot }) {
   const middleware = async (req, res, next) => {
     const pathname = (req.url ?? '').split('?')[0];
     if (!pathname.startsWith('/api/')) return next();
+    if (pathname.startsWith('/api/v1/')) {
+      try {
+        const app = await apiV1(repoRoot);
+        return app(req, res);
+      } catch {
+        res.statusCode = 500;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({ ok: false, error: { code: 'server_error', message: 'The API failed to start.' } }));
+        return undefined;
+      }
+    }
     const file = ROUTES[pathname];
     if (!file) {
       res.statusCode = 404;

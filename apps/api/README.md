@@ -1,13 +1,17 @@
-# apps/api — SK API (Phase 2, not built yet)
+# @sk/api — SK API
 
-This folder is intentionally empty in Phase 1: the web app runs entirely on the local demo catalogue and makes no network calls.
+The server behind accounts, the synced library, family groups, notifications, the assistant and the admin console. Routes, data model and security controls are described in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
 
-Phase 2 builds the API described in [docs/PHASE-2-PLAN.md](../../docs/PHASE-2-PLAN.md):
+- Express 5, MongoDB through Mongoose 9, Zod 4 validation
+- Argon2id passwords, 15-minute JWT access tokens, rotating refresh tokens in an httpOnly cookie
+- Every route validates its input and checks roles and ownership on the server
 
-- Fastify on Node.js, with schemas generated from `@sk/api-contracts`
-- PostgreSQL with parameterised queries and migrations
-- Accounts: Argon2id password hashing, Google OAuth (OIDC + PKCE), HttpOnly session cookies, CSRF protection, rate limiting, and MFA for admins
-- Server-side role-based access for admin, curator and listener roles and for family room roles; audit logging
-- DPDP Act flows: consent records, data export and account deletion
+## Run
 
-Secrets (database URL, OAuth client secret, provider API keys) will live **only** here, loaded from a secret manager. They never go in a `VITE_` variable and are never committed.
+```bash
+npm run dev:api                      # from the repo root: http://localhost:4000/api/v1 (needs MONGODB_URI)
+npm run dev:memory -w @sk/api        # same, on a temporary in-memory MongoDB
+npm test -w @sk/api                  # 47 tests against an in-memory MongoDB
+```
+
+In production it runs as the Vercel function `api/v1/index.js`; in `npm run dev` and `npm run preview` the Vite server mounts it at `/api/v1`. Configuration comes only from environment variables (see `.env.example`); secrets are never logged or returned.

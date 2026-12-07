@@ -1,0 +1,30 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+// The production headers and routing live in vercel.json, which local previews do not apply,
+// so they are checked here.
+const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+const header = (name) => config.headers.find((h) => h.source === '/(.*)').headers.find((h) => h.key === name)?.value ?? '';
+
+describe('vercel.json', () => {
+  it('lets this site (and only this site) use the microphone for voice input', () => {
+    expect(header('Permissions-Policy')).toContain('microphone=(self)');
+    expect(header('Permissions-Policy')).toContain('camera=()');
+  });
+
+  it('keeps a strict content security policy', () => {
+    const csp = header('Content-Security-Policy');
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toMatch(/unsafe-eval/);
+  });
+
+  it('routes the API to the function before the SPA fallback, and builds the web app', () => {
+    expect(config.rewrites[0]).toEqual({ source: '/api/v1/:path*', destination: '/api/v1' });
+    expect(config.rewrites.at(-1).source).toBe('/((?!api/).*)');
+    expect(config.outputDirectory).toBe('apps/web/dist');
+    expect(config.functions['api/v1/index.js']).toBeDefined();
+    expect(config.crons[0].path).toBe('/api/v1/jobs/sync-releases');
+  });
+});
