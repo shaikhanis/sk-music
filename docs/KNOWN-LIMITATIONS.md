@@ -5,7 +5,8 @@ These are deliberate boundaries of the current build. The app labels each of the
 ## Music and rights
 
 - **Playback depends on provider keys and availability.** See [PROVIDER_INTEGRATION.md](PROVIDER_INTEGRATION.md).
-  - Without `YOUTUBE_API_KEY`, catalogue songs cannot be looked up and show *Playback unavailable*. Pasted YouTube links still play.
+  - 163 of the 182 catalogue songs play without any key, from a verified list of official uploads ([PROVIDER_INTEGRATION.md](PROVIDER_INTEGRATION.md#curated-official-uploads-no-api-key-needed)). The other 19 need `YOUTUBE_API_KEY`, and may still be unavailable if no official upload allows embedding. Pasted YouTube links play either way.
+  - A label can remove or block a listed video at any time. The app then shows *Playback unavailable* (or searches, with a key) instead of playing something else. Run `npm run verify:videos` regularly.
   - Most catalogue songs are Bollywood or major-label recordings, so they can only resolve to official YouTube uploads. Jamendo carries independent CC music only.
   - The strict matcher prefers no result over a wrong one, so some songs that do have an official upload may still show as unavailable.
   - YouTube Data API quota (10,000 units a day by default) limits new lookups to about 95 a day before caching; each release sync uses about 101 units.

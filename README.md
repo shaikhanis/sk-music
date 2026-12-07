@@ -16,7 +16,7 @@ cp .env.example .env.local   # optional: provider keys, MONGODB_URI, JWT_ACCESS_
 npm run dev          # http://localhost:5173 (also serves /api and /api/v1)
 ```
 
-Without keys, the app still runs for guests. Catalogue songs show *Playback unavailable*, and a YouTube link pasted into Search plays in the official player. To try accounts without Atlas, run `npm run preview:accounts` (a temporary in-memory database).
+Without keys, the app still runs for guests. 163 of the 182 catalogue songs play their verified official YouTube upload in the official player; the others show *Playback unavailable* until `YOUTUBE_API_KEY` is set. A YouTube link pasted into Search also plays. To try accounts without Atlas, run `npm run preview:accounts` (a temporary in-memory database).
 
 | Command | What it does |
 | --- | --- |

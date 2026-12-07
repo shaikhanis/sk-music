@@ -1,9 +1,16 @@
-import { describe, expect, it } from 'vitest';
-import { normalizeYouTubeVideo } from '@sk/music-engine';
+import { describe, expect, it, vi } from 'vitest';
+import { normalizeYouTubeOEmbed, normalizeYouTubeVideo } from '@sk/music-engine';
 import { createAppStore } from '../../app/store.js';
 import { settingsActions } from '../../features/settings/settingsSlice.js';
 import { catalogue } from '../engine.js';
 import { createSourceResolver } from './sourceResolver.js';
+
+// One catalogue song gets a curated official upload in these tests; the real list is data.
+const CURATED = { trackId: 'tum-hi-ho', videoId: 'Cur00000001' };
+vi.mock('@sk/music-engine/playback/officialVideos', () => ({
+  OFFICIAL_VIDEOS: {},
+  officialVideoFor: (id) => (id === 'tum-hi-ho' ? 'Cur00000001' : null),
+}));
 
 // Data API response shapes for the selection logic; the fake API below is never a network call.
 const song = catalogue.getTrack('lag-ja-gale');
@@ -16,9 +23,9 @@ const video = (id, title, channelTitle) =>
     status: { embeddable: true, privacyStatus: 'public', uploadStatus: 'processed' },
   });
 
-function setup({ providers = { youtube: { search: true }, jamendo: { search: false } }, youtube = { ok: true, data: [] } } = {}) {
+function setup({ providers = { youtube: { search: true }, jamendo: { search: false } }, youtube = { ok: true, data: [] }, lookup } = {}) {
   const store = createAppStore({ persist: false });
-  const calls = { providers: 0, youtube: 0 };
+  const calls = { providers: 0, youtube: 0, lookups: [] };
   const api = {
     providers: async () => {
       calls.providers += 1;
@@ -29,6 +36,12 @@ function setup({ providers = { youtube: { search: true }, jamendo: { search: fal
       return youtube;
     },
     searchJamendo: async () => ({ ok: true, data: [] }),
+    ...(lookup && {
+      lookupYouTube: async (id) => {
+        calls.lookups.push(id);
+        return lookup(id);
+      },
+    }),
   };
   const resolver = createSourceResolver({ api, catalogue, getState: store.getState, dispatch: store.dispatch });
   return { store, resolver, calls };
@@ -66,5 +79,63 @@ describe('source resolver', () => {
     const { resolver, store } = setup({ youtube: { ok: true, data: [video('Res00000005', song.title, `${artist} - Topic`)] } });
     store.dispatch(settingsActions.updateSettings({ allowYouTube: false }));
     expect(await resolver.resolve(song.id)).toEqual({ status: 'unavailable', reason: 'youtube_disabled' });
+  });
+});
+
+describe('curated official uploads', () => {
+  const curatedSong = catalogue.getTrack(CURATED.trackId);
+  const curatedArtist = catalogue.names(curatedSong.artistIds)[0];
+  const topic = `${curatedArtist} - Topic`;
+  const noSearch = { youtube: { search: false }, jamendo: { search: false } };
+  const oembed = (title, author) => ({ ok: true, data: normalizeYouTubeOEmbed(CURATED.videoId, { title, author_name: author, thumbnail_url: 'https://i.ytimg.com/vi/x/hqdefault.jpg' }) });
+
+  it('plays the curated official upload without any search API key', async () => {
+    const { resolver, store, calls } = setup({ providers: noSearch, lookup: () => oembed(curatedSong.title, topic) });
+    const r = await resolver.resolve(CURATED.trackId);
+    expect(r.status).toBe('resolved');
+    expect(r.source.providerTrackId).toBe(CURATED.videoId);
+    expect(r.source.playbackType).toBe('youtube_embed');
+    expect(r.why).toMatch(/Topic/);
+    expect(calls.lookups).toEqual([CURATED.videoId]);
+    expect(calls.providers + calls.youtube).toBe(0);
+    expect(store.getState().streams.resolutions[CURATED.trackId]).toMatchObject({ status: 'resolved' });
+  });
+
+  it('checks the upload again: a removed or blocked video is not used', async () => {
+    const { resolver } = setup({ providers: noSearch, lookup: () => ({ ok: false, error: { code: 'not_embeddable' } }) });
+    expect(await resolver.resolve(CURATED.trackId)).toEqual({ status: 'unavailable', reason: 'not_configured' });
+  });
+
+  it('refuses the video if it is no longer official or is another version', async () => {
+    const cases = [
+      [curatedSong.title, 'Random Reuploads'],
+      [`${curatedSong.title} (Lofi Remix)`, topic],
+      ['Some Other Song', topic],
+    ];
+    for (const [title, author] of cases) {
+      const { resolver } = setup({ providers: noSearch, lookup: () => oembed(title, author) });
+      expect(await resolver.resolve(CURATED.trackId)).toEqual({ status: 'unavailable', reason: 'not_configured' });
+    }
+  });
+
+  it('falls back to search when the curated upload is gone', async () => {
+    const official = normalizeYouTubeVideo({
+      id: 'Res00000009',
+      snippet: { title: curatedSong.title, channelTitle: topic, channelId: 'UC-x', thumbnails: {} },
+      contentDetails: { duration: `PT${curatedSong.durationSec}S` },
+      status: { embeddable: true, privacyStatus: 'public', uploadStatus: 'processed' },
+    });
+    const { resolver, calls } = setup({ youtube: { ok: true, data: [official] }, lookup: () => ({ ok: false, error: { code: 'not_found' } }) });
+    const r = await resolver.resolve(CURATED.trackId);
+    expect(r.status).toBe('resolved');
+    expect(r.source.providerTrackId).toBe('Res00000009');
+    expect(calls.youtube).toBe(1);
+  });
+
+  it('respects the YouTube player being turned off', async () => {
+    const { resolver, store, calls } = setup({ providers: noSearch, lookup: () => oembed(curatedSong.title, topic) });
+    store.dispatch(settingsActions.updateSettings({ allowYouTube: false }));
+    expect(await resolver.resolve(CURATED.trackId)).toEqual({ status: 'unavailable', reason: 'youtube_disabled' });
+    expect(calls.lookups).toEqual([]);
   });
 });

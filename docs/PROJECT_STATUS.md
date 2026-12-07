@@ -7,7 +7,7 @@
 | Phase | Status | Notes |
 | --- | --- | --- |
 | 1. Frontend | **Done** | All routes, responsive from 360 to 1920 px, no dead links (34 routes smoke-tested). |
-| 2. Real music providers | **Done in code; partly verified live** | An official YouTube upload plays in the official embed (tested live). Catalogue songs need `YOUTUBE_API_KEY`; Jamendo needs `JAMENDO_CLIENT_ID` and was unreachable from this network. |
+| 2. Real music providers | **Done in code; partly verified live** | 163 of 182 catalogue songs play their verified official YouTube upload with no API key (tested live). The rest need `YOUTUBE_API_KEY`. Jamendo needs `JAMENDO_CLIENT_ID` and was unreachable from this network. |
 | 3. Backend and personal accounts | **Done; not yet deployed** | Express + MongoDB API: accounts, sessions and devices, profile, settings, library, playlists, liked songs, history, searches, password reset, data export, account deletion. Web app syncs while signed in. |
 | 4. Basic voice assistant | **Done; real speech not machine-tested** | Tap-to-talk with the Web Speech API in English and Hindi: consent, listening animation, live transcript, understanding state, reply, command history, permission and unsupported-browser handling. |
 | 5. Advanced AI | **Done in code; needs a key** | With `OPENAI_API_KEY`, the server interprets requests in a strict JSON schema. The server and then the client validate every command, and only fixed actions can run. Without a key, on-device rules are used. |
@@ -35,7 +35,7 @@
 | Item | Waiting for |
 | --- | --- |
 | Accounts, family and admin on the live site | MongoDB Atlas cluster; `MONGODB_URI`, `JWT_ACCESS_SECRET`, `PUBLIC_APP_URL`, `ADMIN_EMAILS`, `CRON_SECRET` in Vercel |
-| Catalogue songs playing through YouTube search | `YOUTUBE_API_KEY` (Google Cloud) |
+| The last 19 catalogue songs, and new releases | `YOUTUBE_API_KEY` (Google Cloud) |
 | Jamendo licensed audio | `JAMENDO_CLIENT_ID`, and a network that can reach api.jamendo.com |
 | Password-reset email delivery | `RESEND_API_KEY` and `EMAIL_FROM` on a verified domain |
 | OpenAI interpretation | `OPENAI_API_KEY` (paid) |

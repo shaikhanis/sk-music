@@ -16,12 +16,12 @@ These results come from actually running the commands at the end of this page.
 | Check | Command | Result |
 | --- | --- | --- |
 | Lint | `npm run lint` | **Pass**: 0 errors, 0 warnings |
-| Unit and integration tests | `npm test` | **Pass**: 216 tests in 21 files |
+| Unit and integration tests | `npm test` | **Pass**: 227 tests in 22 files |
 | Production build | `npm run build` | **Pass**: 2,367 modules. The entry chunk is 106 kB (34 kB gzip) |
-| End-to-end tests | `npm run e2e` | **Pass**: 72 of 72 in one run (3.5 min, 3 workers), including the 5 live-YouTube tests. Offline mode (`SK_E2E_OFFLINE=1`): 67 pass, 5 skipped |
+| End-to-end tests | `npm run e2e` | **Pass**: 73 of 73 in one run (4.5 min, 3 workers), including the 6 live-YouTube tests. Offline mode (`SK_E2E_OFFLINE=1`): 67 pass, 6 skipped |
 | Dependency audit | `npm audit` | **0 vulnerabilities** |
 
-## Unit and integration tests (216)
+## Unit and integration tests (227)
 
 | Workspace | File | Tests | What it covers |
 | --- | --- | --- | --- |
@@ -35,13 +35,13 @@ These results come from actually running the commands at the end of this page.
 | `@sk/web` | `src/app/routes.test.jsx` | 45 | Every route renders through the real router with no React console errors, including the new account, settings, notifications and shared-playlist routes. **Account flows against a stand-in API:** client validation, the server's error shown, the password never kept in state, sign-in loads the account library, the guest-import box is off by default, an external `next` link is never followed, a like is mirrored to the API, and the "accounts not available" state. **Admin gate:** guests and non-admins are refused, and the sample preview appears only without accounts. |
 | `@sk/web` | `src/features/assistant/voice.test.jsx` | 5 | Voice input with a **stand-in SpeechRecognition** (jsdom has none): the consent notice, the live transcript, a spoken command runs and is marked as voice, a blocked microphone is explained, the Hindi recogniser, and a clear message when the browser has no speech support. A Devanagari request resolves to catalogue songs. |
 | `@sk/web` | `src/services/playback/controller.test.js` | 14 | One active adapter, generation tokens, no substitution, queue rules, YouTube control sync, history consent, and the new "stop after each song" setting. |
-| `@sk/web` | `slices.test.js`, `persistence.test.js`, `sourceResolver.test.js` | 21 + 4 + 5 | Reducer rules, persistence safety, source selection. |
-| `@sk/music-engine` | `engine.test.js`, `providers.test.js`, `transliterate.test.js` | 35 + 16 + 3 | Catalogue contract, search, intents, source selection, Devanagari → Hinglish transliteration ("अरिजीत सिंह" → "arijit singh" plays Arijit Singh). |
+| `@sk/web` | `slices.test.js`, `persistence.test.js`, `sourceResolver.test.js` | 21 + 4 + 10 | Reducer rules, persistence safety, source selection. **Curated official uploads:** play with no API key, are checked again before use, are refused if removed or no longer official, fall back to search, and respect the YouTube-off setting. |
+| `@sk/music-engine` | `engine.test.js`, `providers.test.js`, `transliterate.test.js`, `officialVideos.test.js` | 35 + 19 + 3 + 2 | Catalogue contract, search, intents, source selection (**fan channels that use an artist's name, club mixes, BPM edits, re-recordings and dubs are refused; the composer's Topic channel is accepted**), the curated-upload list (real songs, valid unique ids), Devanagari → Hinglish transliteration ("अरिजीत सिंह" → "arijit singh" plays Arijit Singh). |
 | `@sk/api-contracts` | `contracts.test.js` | 8 | Track, provider and command validators. |
 | root | `test/api.test.js` | 10 | Provider lookup functions: no key revealed, validation, quota mapping, licence filtering. |
-| root | `test/vercel-config.test.js` | 3 | The production headers in `vercel.json`: **microphone allowed for this site only**, strict CSP, API rewrite before the SPA fallback, function and cron configuration. |
+| root | `test/vercel-config.test.js` | 4 | The production headers in `vercel.json`: **microphone allowed for this site only**, strict CSP, API rewrite before the SPA fallback, function and cron configuration. |
 
-## End-to-end tests (72)
+## End-to-end tests (73)
 
 They run against the **production build** (`vite preview`) with the **real API** and an in-memory MongoDB, started by `apps/web/e2e/serve.mjs`.
 
@@ -51,11 +51,11 @@ They run against the **production build** (`vite preview`) with the **real API**
 | `voice.spec.js` | 2 | Tap to talk with a **stand-in recogniser** injected into the page: consent, the listening state, a spoken "next song" runs and is answered. A browser without speech recognition gets a clear message. |
 | `smoke.spec.js` | 35 | 34 routes load with a visible `h1`, no error boundary, and **zero console errors**. A deep link survives a hard reload. |
 | `responsive.spec.js` | 10 | **No horizontal overflow** on 16 pages, including the new account, settings and notifications pages, at **360, 375, 390, 430, 768, 1024, 1280, 1366, 1440 and 1920 px**. |
-| `playback.spec.js` | 6 | Live official YouTube embed: plays, pauses, full-screen, close, provider switching, mobile layout, *Playback unavailable* without a provider. |
+| `playback.spec.js` | 7 | **"Mere Sapno Ki Rani" plays its verified official upload with no YouTube API key and no search.** Live official YouTube embed: plays, pauses, full-screen, close, provider switching, mobile layout, *Playback unavailable* without a provider. |
 | `security.spec.js` | 6 | Pages and live YouTube playback under the exact CSP from `vercel.json`. No request leaves the origin unless the listener asks for a recording. A failed sign-in shows the server's error, and the password is never stored. |
 | `player.spec.js`, `accessibility.spec.js` | 3 + 4 | Player controls, assistant, search. Skip link, focus trap, reduced motion, light theme. |
 
-`SK_E2E_OFFLINE=1` skips the 5 tests that need youtube.com. CI sets it because YouTube may challenge data-centre IPs.
+`SK_E2E_OFFLINE=1` skips the 6 tests that need youtube.com. CI sets it because YouTube may challenge data-centre IPs.
 
 ## Live deployment (2026-12-08)
 
@@ -86,6 +86,7 @@ The accounts spec was not run live, for the same reason.
 - **Real speech recognition** was not tested. Automated browsers have no microphone or speech service, so voice tests use a stand-in that fires the same events. Hindi recognition quality depends on the browser's speech service.
 - **OpenAI was not called live.** No key was available. The server path is tested with a recorded OpenAI-shaped response, plus the fallback to rules.
 - **Email sending (Resend)** was not tested live; in development the reset link is written to the server log.
+- **Curated official uploads:** `npm run verify:videos` confirmed all 163 entries (public, embeddable, accepted by the matcher) on 2026-12-08. One of them, "Mere Sapno Ki Rani", was played end to end in the browser tests; the others were checked through oEmbed, not each played.
 - **Catalogue songs through YouTube search** and **Jamendo audio** still have not been played end to end: no `YOUTUBE_API_KEY` or `JAMENDO_CLIENT_ID` was available, and this network blocks api.jamendo.com.
 - **Browsers:** only Chromium/Chrome. **Screen readers, colour contrast tools, Lighthouse:** not run.
 - **The GitHub Actions workflow** has not been observed running on GitHub.

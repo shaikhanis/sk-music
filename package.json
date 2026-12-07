@@ -19,7 +19,8 @@
     "e2e": "npm run e2e -w @sk/web",
     "test:api": "vitest run --dir test",
     "dev:api": "npm run dev -w @sk/api",
-    "preview:accounts": "npm run build && node apps/web/e2e/serve.mjs"
+    "preview:accounts": "npm run build && node apps/web/e2e/serve.mjs",
+    "verify:videos": "node scripts/verify-official-videos.mjs --check"
   },
   "engines": {
     "node": "22.x"

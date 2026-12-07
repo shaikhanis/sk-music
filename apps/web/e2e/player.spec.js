@@ -1,13 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { trackErrors } from './helpers.js';
+import { noAuthorisedSource, trackErrors } from './helpers.js';
 
-// Catalogue songs are metadata only. With no provider configured they must show
+// Catalogue songs are metadata only. With no authorised source they must show
 // "Playback unavailable" — the UI still works and nothing is substituted.
-async function providersNotConfigured(page) {
-  await page.route('**/api/providers', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: { youtube: { search: false, embed: true, links: true }, jamendo: { search: false } } }) }),
-  );
-}
+const providersNotConfigured = (page) => noAuthorisedSource(page);
 
 test('queue a soundtrack and use the dock, full-screen player and queue', async ({ page }) => {
   const errors = trackErrors(page);

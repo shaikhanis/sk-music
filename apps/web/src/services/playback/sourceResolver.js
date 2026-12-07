@@ -1,12 +1,15 @@
 import { isPlayable } from '@sk/api-contracts';
 import { selectSource, sourceQuery } from '@sk/music-engine/playback/selectSource';
+import { officialVideoFor } from '@sk/music-engine/playback/officialVideos';
 import { streamsActions, RESOLUTION_TTL_MS } from '../../features/streams/streamsSlice.js';
 
 /**
  * Finds an authorised playable version of a track.
  * - Provider tracks (YouTube/Jamendo) play as themselves when their rights allow it.
- * - Catalogue songs (metadata only) are matched against provider search results by the
- *   strict selector; with no confident authorised match the answer is "unavailable".
+ * - Catalogue songs (metadata only) first try their curated official YouTube upload, checked
+ *   again now (public, embeddable, and accepted by the same strict selector). Otherwise they are
+ *   matched against provider search results; with no confident authorised match the answer is
+ *   "unavailable".
  *   Nothing else is ever substituted.
  *
  * @returns {Promise<{status: 'resolved', source: object, why: string|null} | {status: 'unavailable', reason: string}>}
@@ -23,6 +26,33 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     if (known.length) dispatch(streamsActions.addTracks(known));
   }
 
+  const songOf = (track) => ({
+    title: track.title,
+    artistNames: catalogue.names(track.artistIds),
+    composerNames: catalogue.names(track.composerIds ?? []),
+    language: track.language ?? null,
+    movieTitle: track.movieId ? catalogue.getMovie(track.movieId)?.title ?? null : null,
+    durationSec: track.durationSec,
+  });
+
+  function adoptSource(track, candidate, why) {
+    registerSources([candidate]);
+    const source = catalogue.getTrack(candidate.id);
+    if (!source) return unavailable('unavailable');
+    dispatch(streamsActions.setResolution({ trackId: track.id, status: 'resolved', sourceId: source.id, why }));
+    return { status: 'resolved', source, why };
+  }
+
+  /** The curated official upload, if it is still public, embeddable and official. No API key needed. */
+  async function resolveCurated(track, song) {
+    const videoId = officialVideoFor(track.id);
+    if (!videoId || typeof api.lookupYouTube !== 'function') return null;
+    const res = await api.lookupYouTube(videoId).catch(() => null);
+    if (!res?.ok || !res.data) return null;
+    const result = selectSource(song, [res.data]);
+    return result.status === 'resolved' ? adoptSource(track, result.source, result.why) : null;
+  }
+
   async function resolveCatalogueSong(track) {
     const cached = getState().streams.resolutions[track.id];
     if (cached && Date.now() - cached.at < (RESOLUTION_TTL_MS[cached.status] ?? 0)) {
@@ -30,20 +60,23 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
       if (cached.status === 'resolved' && source && isPlayable(source)) {
         return allowed(source) ? { status: 'resolved', source, why: cached.why } : unavailable('youtube_disabled');
       }
-      if (cached.status === 'unavailable' && cached.reason === 'no_authorized_match') return unavailable(cached.reason);
+      if (cached.status === 'unavailable' && cached.reason === 'no_authorized_match' && !officialVideoFor(track.id)) return unavailable(cached.reason);
+    }
+
+    const song = songOf(track);
+    const youTubeAllowed = getState().settings.allowYouTube;
+    if (youTubeAllowed) {
+      const curated = await resolveCurated(track, song);
+      if (curated) return curated;
     }
 
     const providers = await api.providers();
     const useYouTube = providers.youtube?.search;
     const useJamendo = providers.jamendo?.search;
-    if (!useYouTube && !useJamendo) return unavailable(providers.error === 'network_error' ? 'network_error' : 'not_configured');
-
-    const song = {
-      title: track.title,
-      artistNames: catalogue.names(track.artistIds),
-      movieTitle: track.movieId ? catalogue.getMovie(track.movieId)?.title ?? null : null,
-      durationSec: track.durationSec,
-    };
+    if (!useYouTube && !useJamendo) {
+      if (!youTubeAllowed && officialVideoFor(track.id)) return unavailable('youtube_disabled');
+      return unavailable(providers.error === 'network_error' ? 'network_error' : 'not_configured');
+    }
     const q = sourceQuery(song);
     const [yt, jm] = await Promise.all([useYouTube ? api.searchYouTube(q, 8) : null, useJamendo ? api.searchJamendo(`${song.title} ${song.artistNames[0] ?? ''}`.trim(), 10) : null]);
     const responses = [yt, jm].filter(Boolean);
@@ -56,13 +89,7 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     // Respect the listener's choice: without the YouTube player, only licensed audio counts.
     const usable = candidates.filter(allowed);
     const result = selectSource(song, usable);
-    if (result.status === 'resolved') {
-      registerSources([result.source]);
-      const source = catalogue.getTrack(result.source.id);
-      if (!source) return unavailable('unavailable');
-      dispatch(streamsActions.setResolution({ trackId: track.id, status: 'resolved', sourceId: source.id, why: result.why }));
-      return { status: 'resolved', source, why: result.why };
-    }
+    if (result.status === 'resolved') return adoptSource(track, result.source, result.why);
     const blockedByChoice = usable.length < candidates.length && selectSource(song, candidates).status === 'resolved';
     if (blockedByChoice) return unavailable('youtube_disabled');
     dispatch(streamsActions.setResolution({ trackId: track.id, status: 'unavailable', reason: 'no_authorized_match' }));

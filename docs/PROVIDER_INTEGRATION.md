@@ -4,7 +4,7 @@ SK plays a song only from an **authorised source**:
 
 | Playback type | Provider | How it plays | Needs |
 | --- | --- | --- | --- |
-| `youtube_embed` | YouTube | YouTube's official IFrame Player API, in a visible player with YouTube's branding, controls and ads | Nothing to play a known video. `YOUTUBE_API_KEY` (server) to *find* videos for catalogue songs |
+| `youtube_embed` | YouTube | YouTube's official IFrame Player API, in a visible player with YouTube's branding, controls and ads | Nothing for the 163 catalogue songs with a verified official upload, or for a pasted link. `YOUTUBE_API_KEY` (server) to *find* videos for the rest and for new releases |
 | `direct_audio` | Jamendo | One `HTMLAudioElement` streaming the provider's own Creative Commons file | `JAMENDO_CLIENT_ID` (server) |
 | `none` | SK catalogue | Not playable by itself. Resolved to one of the above, or shown as **Playback unavailable** | — |
 
@@ -44,16 +44,26 @@ Redux `playback` slice (status, provider, reason, message) → dock, full-screen
 `packages/music-engine/src/playback/selectSource.js` accepts a candidate only if all of the following hold:
 
 1. **Same song.** Every significant title word matches. Hinglish spelling variants (`to`/`toh`, `hai`/`hain`) are tolerated.
-2. **Not another version.** Covers, karaoke, remixes, lo-fi, slowed, sped-up, reverb and 8D edits, instrumentals, unplugged, live and reprise versions, jukeboxes, mashups, medleys, reactions and shorts are rejected. They are accepted only if the catalogue title itself says so. Official lyric videos are accepted.
+2. **Not another version.** Covers, karaoke, remixes, club mixes, BPM/fitness edits, lo-fi, slowed, sped-up, reverb and 8D edits, instrumentals, unplugged, live, reprise, sad and "Taylor's Version" re-recordings, 1-minute clips, jukeboxes, mashups, medleys, reactions and shorts are rejected, and so is a version labelled in brackets with a different language than the song's (a dub). They are accepted only if the catalogue title itself says so. Official lyric videos are accepted.
 3. **Official evidence.** One of:
-   - a YouTube auto-generated "*Artist* - Topic" channel;
-   - VEVO;
-   - the artist's own channel;
+   - a YouTube auto-generated "*Artist* - Topic" channel, or the composer's "- Topic" channel (label-distributed soundtracks);
+   - the artist's VEVO channel;
+   - the artist's own channel: the channel name must **be** the artist's name ("Adele", "Arijit Singh Official"). Channels that only contain the name, such as "Arijit Singh Hits" or "Kishore Kumar fans", are not accepted;
    - a known label channel (T-Series, Sony Music India, Zee Music, Saregama and others) *and* the artist or film named in the title;
    - a Jamendo upload by the same artist.
 4. **Plausible length.** The duration is within 0.5×–2.2× of the catalogue duration, which rejects shorts and compilations. Closer durations score higher.
 
 Ties go to licensed direct audio. If nothing passes, the answer is `unavailable / no_authorized_match`. Results are cached in the browser: resolved for 7 days, unavailable for 1 day.
+
+## Curated official uploads (no API key needed)
+
+`packages/music-engine/src/playback/officialVideos.js` maps **163 of the 182** catalogue songs to an official, embeddable YouTube upload of that exact recording: mostly the label-distributed "*Artist* - Topic" upload, otherwise the artist's own channel or a record label's channel.
+
+- **How the list was made.** Candidate videos came from web searches. `scripts/verify-official-videos.mjs` kept only videos that YouTube's public oEmbed endpoint reports as public and embeddable *and* that pass `selectSource` above for the song. Every pick was then reviewed by hand; two that passed the rules but were the wrong song or album version are rejected in the script.
+- **At play time** the resolver checks the entry again through `/api/youtube/oembed` and the same matcher. If the video was removed, made private, blocked from embedding or moved to an unofficial channel, it is not used: SK falls back to search (with a key) or shows *Playback unavailable*.
+- **Re-check the list** with `npm run verify:videos` (exits 1 if any entry fails). Labels sometimes delete or re-upload videos, so run it before a release and periodically.
+- **Not covered (19 songs):** no official upload that allows embedding was found, or the search budget ran out before they were searched: Mere Khwabon Mein, Ajeeb Dastan Hai Yeh, Gun Guna Rahe Hain Bhanware, Ae Mere Humsafar, Mile Sur Mera Tumhara, Badtameez Dil, London Thumakda, Tumi Jaake Bhalobasho, Srivalli, Chaleya, Satranga, Chinna Chinna Aasai, Uyire Uyire, Shree Hanuman Chalisa, Love Story, Fix You, Someone Like You, Titanium, Bohemian Rhapsody. With `YOUTUBE_API_KEY` they are looked up by search; otherwise they show *Playback unavailable*.
+- Many labels block embedding of their "video song" uploads, so those can never play on another website; the Topic uploads usually allow it.
 
 ## Server functions (`api/`)
 

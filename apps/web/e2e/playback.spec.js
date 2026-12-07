@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { isExpectedVideoLookupMiss, noAuthorisedSource } from './helpers.js';
 
 /**
  * Hybrid playback end to end.
@@ -7,8 +8,8 @@ import { expect, test } from '@playwright/test';
  * SK's /api/youtube/oembed function and played in YouTube's official IFrame player. They need
  * internet access to youtube.com (set SK_E2E_OFFLINE=1 to skip them).
  *
- * "Unavailable" tests simulate a deployment with no provider credentials by answering
- * /api/providers; no audio is faked anywhere.
+ * "Unavailable" tests simulate a deployment with no authorised source by answering
+ * /api/providers and the curated-video lookups; no audio is faked anywhere.
  */
 const OFFICIAL_VIDEO = { id: 'dQw4w9WgXcQ', title: /^Play Rick Astley - Never Gonna Give You Up/ };
 const linkSearch = (id) => `/search?q=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`;
@@ -20,17 +21,14 @@ function trackOwnErrors(page) {
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
     const url = msg.location()?.url ?? '';
+    if (isExpectedVideoLookupMiss(msg)) return;
     if (!url || url.startsWith('http://localhost')) errors.push(msg.text());
   });
   page.on('pageerror', (err) => errors.push(err.message));
   return errors;
 }
 
-async function providersNotConfigured(page) {
-  await page.route('**/api/providers', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: { youtube: { search: false, embed: true, links: true }, jamendo: { search: false } } }) }),
-  );
-}
+const providersNotConfigured = (page) => noAuthorisedSource(page, { allowIds: [OFFICIAL_VIDEO.id, 'xxxxxxxxxxx'] });
 
 const ytState = (page) => page.locator('.sk-yt-stage__frame').getAttribute('data-yt-state');
 
@@ -54,6 +52,31 @@ const positionText = (page) => page.getByRole('region', { name: 'Player' }).loca
 test.describe('official YouTube embedded player (live)', () => {
   test.skip(!live, 'needs internet access to youtube.com');
   test.setTimeout(120_000);
+
+  test('a catalogue song plays its verified official upload with no YouTube API key', async ({ page }) => {
+    const errors = trackOwnErrors(page);
+    // No search key on the server: only the curated, re-verified official upload can play.
+    await page.route('**/api/providers', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: { youtube: { search: false, embed: true, links: true }, jamendo: { search: false } } }) }),
+    );
+    let searched = false;
+    await page.route('**/api/youtube/search?*', (route) => {
+      searched = true;
+      return route.abort();
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/search?q=mere%20sapno%20ki%20rani');
+    await page.getByRole('list', { name: 'Song results' }).getByRole('button', { name: /^Play Mere Sapno Ki Rani/ }).first().click();
+    const stage = page.getByTestId('youtube-stage');
+    await expect(stage).toBeVisible();
+    await expect.poll(() => ytState(page), { timeout: 60_000, intervals: [500] }).toBe('1');
+    // The embed is the official Kishore Kumar recording, and the dock says where it comes from.
+    await expect(stage.locator('iframe')).toHaveAttribute('title', /Mere Sapnon Ki Rani/i, { timeout: 20_000 });
+    const dock = page.getByRole('region', { name: 'Player' });
+    await expect(dock.getByText('Playback unavailable')).toHaveCount(0);
+    expect(searched).toBe(false);
+    expect(errors).toEqual([]);
+  });
 
   test('plays a real official upload in the visible embed and is controlled by SK', async ({ page }) => {
     const errors = trackOwnErrors(page);

@@ -8,7 +8,8 @@
     ".": "./src/index.js",
     "./providers/youtube": "./src/providers/youtube.js",
     "./providers/jamendo": "./src/providers/jamendo.js",
-    "./playback/selectSource": "./src/playback/selectSource.js"
+    "./playback/selectSource": "./src/playback/selectSource.js",
+    "./playback/officialVideos": "./src/playback/officialVideos.js"
   },
   "scripts": {
     "test": "vitest run"

@@ -1,8 +1,25 @@
-/** Collects console errors and uncaught page errors so each test can assert there were none. */
+/**
+ * Collects console errors and uncaught page errors so each test can assert there were none.
+ * Messages logged inside YouTube's embedded player (its own iframe) are YouTube's, not SK's.
+ */
+const THIRD_PARTY = /^https:\/\/([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com|ytimg\.com|google\.com|googlevideo\.com|doubleclick\.net)\//;
+
+/**
+ * Chrome logs every 4xx response. A curated video that YouTube no longer serves answers 404/422
+ * from SK's own /api/youtube/oembed (the app then shows "Playback unavailable"); that line alone
+ * is expected. Any other failed request still counts.
+ */
+export function isExpectedVideoLookupMiss(msg) {
+  return /Failed to load resource: the server responded with a status of 4(04|22)/.test(msg.text()) && /\/api\/youtube\/oembed\?/.test(msg.location()?.url ?? '');
+}
+
 export function trackErrors(page) {
   const errors = [];
   page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
+    if (msg.type() !== 'error') return;
+    if (THIRD_PARTY.test(msg.location()?.url ?? '')) return;
+    if (isExpectedVideoLookupMiss(msg)) return;
+    errors.push(`console: ${msg.text()}`);
   });
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
   return errors;
@@ -75,4 +92,20 @@ export async function signInViaUi(page, { email, password = TEST_PASSWORD, next 
   await page.getByLabel(/^password$/i).fill(password);
   await page.getByRole('button', { name: /^sign in$/i }).click();
   await page.waitForURL((url) => url.pathname === next);
+}
+
+/**
+ * Simulates a deployment with no authorised source for catalogue songs: no provider search
+ * (no API keys) and the curated official uploads unavailable (as if removed from YouTube).
+ * Links the listener pastes (`allowIds`) are still looked up for real.
+ */
+export async function noAuthorisedSource(page, { allowIds = [] } = {}) {
+  await page.route('**/api/providers', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: { youtube: { search: false, embed: true, links: true }, jamendo: { search: false } } }) }),
+  );
+  await page.route('**/api/youtube/oembed?*', (route) => {
+    const id = new URL(route.request().url()).searchParams.get('id');
+    if (allowIds.includes(id)) return route.fallback();
+    return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ ok: false, error: { code: 'not_found', message: 'This video is private, removed or does not exist.' } }) });
+  });
 }
