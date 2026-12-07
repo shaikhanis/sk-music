@@ -11,6 +11,7 @@ export { DEMO_PROVIDER, PLANNED_PROVIDERS, STREAMING_PROVIDERS };
 export * from './providers/youtube.js';
 export * from './providers/jamendo.js';
 export * from './playback/selectSource.js';
+export { hasDevanagari, transliterate } from './assistant/transliterate.js';
 export { trackSimilarity } from './recommend/recommend.js';
 
 /**
