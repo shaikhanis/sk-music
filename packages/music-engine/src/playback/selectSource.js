@@ -19,7 +19,10 @@ export const OFFICIAL_LABEL_CHANNELS = [
 ];
 
 /** Words that mark a different rendition. Allowed only when the catalogue title has them too. */
-const OTHER_VERSION = ['cover', 'karaoke', 'instrumental', 'remix', 'lofi', 'lo fi', 'slowed', 'reverb', '8d', 'reprise', 'unplugged', 'mashup', 'ringtone', 'status', 'flute', 'piano version', 'guitar', 'live', 'jukebox', 'nonstop', 'non stop', 'medley', 'sped up', 'female version', 'male version', 'tutorial', 'reaction', 'shorts'];
+const OTHER_VERSION = ['cover', 'karaoke', 'instrumental', 'remix', 'lofi', 'lo fi', 'slowed', 'reverb', '8d', 'reprise', 'unplugged', 'mashup', 'ringtone', 'status', 'flute', 'piano version', 'guitar', 'live', 'jukebox', 'nonstop', 'non stop', 'medley', 'sped up', 'female version', 'male version', 'tutorial', 'reaction', 'shorts', 'club mix', 'dj mix', 'sad version', 'trending version', '1 min', 'taylor s version', 'taylors version', 'bpm', 're recorded', 'rerecorded', 'dubbed'];
+
+/** A language named in brackets ("(Malayalam)") marks a dubbed version unless it is the song's own language. */
+const LANGUAGES = ['hindi', 'tamil', 'telugu', 'malayalam', 'kannada', 'marathi', 'bengali', 'punjabi', 'gujarati', 'english'];
 
 /** Decorations that labels add to video titles and that say nothing about the song. */
 const NOISE = /\b(official|music|lyric(al)?|lyrics|video|audio|song|full|hd|4k|hq|with|from|movie|film|feat|ft|the|a)\b/g;
@@ -49,23 +52,39 @@ const containsPhrase = (haystack, phrase, cleaner = clean) => {
 };
 
 /** Checks the whole title, brackets included: "(Cover)" and "[Remix]" count. */
-export function isOtherVersion(songTitle, candidateTitle) {
-  return OTHER_VERSION.some((w) => containsPhrase(candidateTitle, w, flat) && !containsPhrase(songTitle, w, flat));
+export function isOtherVersion(songTitle, candidateTitle, songLanguage = null) {
+  if (OTHER_VERSION.some((w) => containsPhrase(candidateTitle, w, flat) && !containsPhrase(songTitle, w, flat))) return true;
+  if (!songLanguage) return false;
+  const bracketed = [...String(candidateTitle).matchAll(/[([]([^)\]]*)[)\]]/g)].map((m) => flat(m[1]));
+  return bracketed.some((part) => LANGUAGES.some((l) => l !== songLanguage && ` ${part} `.includes(` ${l} `)));
 }
+
+/** Name forms that count as the same artist: "The Dave Brubeck Quartet" ↔ "Dave Brubeck Quartet". */
+const nameForms = (name) => {
+  const c = clean(name);
+  return c ? [...new Set([c, c.replace(/^the /, '')])] : [];
+};
+const squash = (s) => s.replace(/\s+/g, '');
 
 /**
  * Scores one candidate. Returns { score, why } or null when the candidate must not be used.
- * @param {{title: string, artistNames: string[], movieTitle?: string|null, durationSec?: number}} song
+ * @param {{title: string, artistNames: string[], composerNames?: string[], movieTitle?: string|null, durationSec?: number, language?: string|null}} song
  */
 export function scoreCandidate(song, candidate) {
   if (!isPlayable(candidate)) return null;
   if (!titleMatches(song.title, candidate.title)) return null;
-  if (isOtherVersion(song.title, candidate.title)) return null;
+  if (isOtherVersion(song.title, candidate.title, song.language ?? null)) return null;
 
   const channel = candidate.sourceMeta?.channelTitle ?? candidate.artist ?? '';
   const channelClean = clean(channel);
-  const artists = song.artistNames.map(clean).filter(Boolean);
-  const artistInChannel = artists.some((a) => channelClean === a || channelClean === `${a} topic` || containsPhrase(channel, a));
+  const artists = song.artistNames.flatMap(nameForms);
+  const composers = (song.composerNames ?? []).flatMap(nameForms);
+  // The channel must BE the artist's: "Arijit Singh", "Arijit Singh Official", "ArijitSinghVEVO".
+  // A channel that merely contains the name ("Arijit Singh Hits", "Arijit Singh fans") is not.
+  const ownChannel = artists.some((a) => channelClean === a || channelClean === `${a} official` || squash(channelClean) === squash(a));
+  const artistTopic = artists.some((a) => channelClean === `${a} topic`);
+  const composerTopic = composers.some((a) => channelClean === `${a} topic`);
+  const artistInChannel = ownChannel || artistTopic;
   const artistInTitle = artists.some((a) => containsPhrase(candidate.title, a));
   const movieInTitle = song.movieTitle ? containsPhrase(candidate.title, song.movieTitle) : false;
 
@@ -83,16 +102,21 @@ export function scoreCandidate(song, candidate) {
     score += 90;
     why.push('artist’s own recording on Jamendo (Creative Commons)');
   } else if (candidate.provider === 'youtube') {
-    const isTopic = /\s-\s*topic$/i.test(channel) && artistInChannel;
+    const isTopic = /\s-\s*topic$/i.test(channel) && artistTopic;
+    const isComposerTopic = /\s-\s*topic$/i.test(channel) && composerTopic;
     const isLabel = OFFICIAL_LABEL_CHANNELS.map(clean).some((l) => channelClean === l || channelClean.startsWith(`${l} `));
-    const isVevo = /vevo$/i.test(channel.replace(/\s/g, '')) && artistInChannel;
+    const vevo = squash(channelClean);
+    const isVevo = vevo.endsWith('vevo') && artists.some((a) => vevo === `${squash(a)}vevo`);
     if (isTopic) {
       score += 90;
       why.push('official “Topic” channel (label-distributed original recording)');
+    } else if (isComposerTopic) {
+      score += 88;
+      why.push('composer’s official “Topic” channel (label-distributed soundtrack recording)');
     } else if (isVevo) {
       score += 85;
       why.push('artist’s official VEVO channel');
-    } else if (artistInChannel) {
+    } else if (ownChannel) {
       score += 80;
       why.push('artist’s own channel');
     } else if (isLabel && (artistInTitle || movieInTitle)) {

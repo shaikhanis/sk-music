@@ -139,6 +139,33 @@ describe('smart source selection', () => {
     expect(r).toMatchObject({ status: 'unavailable', reason: 'no_authorized_match', considered: 6 });
   });
 
+  it('treats only the artist’s own channel as theirs, never fan channels that use the name', () => {
+    for (const channelTitle of ['Arijit Singh Hits', 'Arijit Singh fans', 'Best Of Arijit Singh', 'Arijit Singh Songs']) {
+      expect(selectSource(song, [yt({ id: 'FanChan0001', snippet: { title: 'Tum Hi Ho', channelTitle } })]).status).toBe('unavailable');
+    }
+    for (const channelTitle of ['Arijit Singh', 'Arijit Singh Official', 'ArijitSinghVEVO']) {
+      expect(selectSource(song, [yt({ id: 'OwnChan0001', snippet: { title: 'Tum Hi Ho', channelTitle } })]).status).toBe('resolved');
+    }
+  });
+
+  it('accepts the composer’s Topic channel and ignores a leading "The" in names', () => {
+    const soundtrack = { title: 'Barso Re', artistNames: ['Shreya Ghoshal', 'Uday Mazumdar'], composerNames: ['A. R. Rahman'], movieTitle: 'Guru', durationSec: 0 };
+    const r = selectSource(soundtrack, [yt({ id: 'Compose0001', snippet: { title: 'Barso Re (From "Guru")', channelTitle: 'A. R. Rahman - Topic' } })]);
+    expect(r.status).toBe('resolved');
+    expect(r.why).toMatch(/composer/);
+    const jazz = { title: 'Take Five', artistNames: ['The Dave Brubeck Quartet'], movieTitle: null, durationSec: 0 };
+    expect(selectSource(jazz, [yt({ id: 'TheBand0001', snippet: { title: 'Take Five', channelTitle: 'Dave Brubeck Quartet - Topic' } })]).status).toBe('resolved');
+  });
+
+  it('refuses club mixes, sad versions, re-recordings, clips and dubs into another language', () => {
+    const telugu = { title: 'Srivalli', artistNames: ['Sid Sriram'], movieTitle: 'Pushpa', durationSec: 0, language: 'telugu' };
+    expect(selectSource(telugu, [yt({ id: 'Dubbed00001', snippet: { title: 'Srivalli (Malayalam) | Pushpa', channelTitle: 'Aditya Music' } })]).status).toBe('unavailable');
+    expect(selectSource(telugu, [yt({ id: 'Telugu00001', snippet: { title: 'Srivalli (Telugu) | Pushpa', channelTitle: 'Aditya Music' } })]).status).toBe('resolved');
+    for (const title of ['Tum Hi Ho (Club Mix)', 'Tum Hi Ho (Sad Version)', "Tum Hi Ho (Arijit Singh's Version)".replace('Arijit Singh', 'Taylor'), 'Tum Hi Ho | Trending Version | 1 Min Music Video', 'Tum Hi Ho (132 BPM)']) {
+      expect(selectSource(song, [yt({ id: 'Version0001', snippet: { title, channelTitle: 'Arijit Singh - Topic' } })]).status).toBe('unavailable');
+    }
+  });
+
   it('skips sources that cannot be played here', () => {
     const r = selectSource(song, [yt({ id: 'NoEmbed0001', status: { embeddable: false } })]);
     expect(r.status).toBe('unavailable');
