@@ -34,7 +34,7 @@ export function buildResolution(query, tracks) {
 export async function resolveQuery({ q, region = 'IN', key, quota = youtubeQuota, store = resolveStore, search = searchYouTube, allowSearch = () => true }) {
   const query = normalizeSongQuery(q);
   if (!query) return { error: ['invalid_query', 400, 'Say or type a song name.'] };
-  const cacheKey = `${region}|${query}`;
+  const cacheKey = `v3|${region}|${query}`; // v3: exact title, no mixes, view counts
   const cached = await store.get(cacheKey);
   if (cached) return cached.ok ? { data: cached.value, cached: true } : { error: ['no_match', 404, `No playable YouTube upload was found for “${query}”.`] };
   if (!key) return { error: ['provider_not_configured', 503, 'Finding songs on YouTube needs YOUTUBE_API_KEY on the server (free). Pasted YouTube links still work.'] };

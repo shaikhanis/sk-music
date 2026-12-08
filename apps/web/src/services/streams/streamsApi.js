@@ -22,7 +22,7 @@ const qs = (params) => new URLSearchParams(params).toString();
  * YouTube quota again on this device: found answers for 30 days, "not found" for 30 minutes.
  * Holds only public video ids and titles (no personal data). Bounded to 300 entries.
  */
-const RESOLVE_KEY = 'sk-yt-resolve-v1';
+const RESOLVE_KEY = 'sk-yt-resolve-v3'; // bumped when the server's ranking changes
 const RESOLVE_TTL = { ok: 30 * 24 * 3600_000, miss: 30 * 60_000 };
 export function createResolveCache({ storage = globalThis.localStorage, now = () => Date.now(), max = 300 } = {}) {
   const read = () => {

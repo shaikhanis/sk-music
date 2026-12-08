@@ -21,7 +21,9 @@ describe('YouTube resolve (any song by name)', () => {
   it('returns the best embeddable video and ranked alternates', async () => {
     const d = deps();
     const out = await resolveQuery({ q: 'Kesariya chalao', ...d });
-    expect(out.data).toMatchObject({ query: 'kesariya', videoId: 'Topic000001', alternates: ['Label000001', 'Label000002'], channel: 'Arijit Singh - Topic' });
+    expect(out.data).toMatchObject({ query: 'kesariya', videoId: 'Label000001', channel: 'Sony Music India' });
+    expect(out.data.alternates).toEqual(expect.arrayContaining(['Topic000001', 'Label000002']));
+    expect(out.data.alternates).not.toContain('Cover000001');
     expect(out.data.tracks).toHaveLength(3);
     expect(out.data.resolvedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(d.search).toHaveBeenCalledWith(expect.objectContaining({ q: 'kesariya', limit: 8 }));
@@ -31,7 +33,7 @@ describe('YouTube resolve (any song by name)', () => {
     const d = deps();
     await resolveQuery({ q: 'Kesariya chalao', ...d });
     const again = await resolveQuery({ q: 'play kesariya please', ...d });
-    expect(again).toMatchObject({ cached: true, data: { videoId: 'Topic000001' } });
+    expect(again).toMatchObject({ cached: true, data: { videoId: 'Label000001' } });
     expect(d.search).toHaveBeenCalledTimes(1);
     expect(await d.quota.used()).toBe(101);
   });
@@ -53,7 +55,7 @@ describe('YouTube resolve (any song by name)', () => {
     const d = deps();
     await resolveQuery({ q: 'kesariya', ...d });
     await d.quota.add(dailyLimit());
-    expect((await resolveQuery({ q: 'kesariya', ...d })).data.videoId).toBe('Topic000001');
+    expect((await resolveQuery({ q: 'kesariya', ...d })).data.videoId).toBe('Label000001');
     const fresh = await resolveQuery({ q: 'tum hi ho', ...d });
     expect(fresh.error).toEqual(['quota_low', 503, expect.stringContaining('tomorrow')]);
     expect(d.search).toHaveBeenCalledTimes(1);

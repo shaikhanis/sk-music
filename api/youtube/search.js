@@ -29,7 +29,7 @@ export async function searchYouTube({ q, limit, region, key, fetchImpl }) {
   if (!ids.length) return [];
 
   const videosUrl = new URL(`${API}/videos`);
-  videosUrl.search = new URLSearchParams({ part: 'snippet,contentDetails,status', id: ids.join(','), maxResults: String(ids.length), key }).toString();
+  videosUrl.search = new URLSearchParams({ part: 'snippet,contentDetails,status,statistics', id: ids.join(','), maxResults: String(ids.length), key }).toString();
   const videos = await fetchJson(videosUrl, { fetchImpl });
   if (videos.status !== 200) throw mapGoogleError(videos.status, videos.body);
   const byId = new Map((videos.body?.items ?? []).map((v) => [v.id, v]));
