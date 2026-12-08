@@ -27,6 +27,12 @@ export const COMMAND_INTENTS = {
   discover: { params: ['query', 'region', 'sort'] }, // "find new Pakistani songs": live search beyond the catalogue
   similar: { params: [] }, // "play something like this"
   playPlaylist: { params: ['name'] }, // "play my playlist" / "play my Evening Chai playlist"
+  // Library and queue editing by voice, mood conversations and recommendations.
+  addToPlaylist: { params: ['name'] }, // "add this song to Road Trip" (the song that is playing)
+  removeFromPlaylist: { params: ['name'] }, // "remove this song from Road Trip"
+  queue: { params: ['query'] }, // "add Kesariya to the queue"
+  recommend: { params: [] }, // "recommend something": SK's on-device recommender
+  mood: { params: ['mood'] }, // "mood thoda sad hai": SK asks what kind of music would help
   help: { params: [] },
   unknown: { params: ['reason'] },
 };
@@ -61,6 +67,7 @@ export function validateCommand(command) {
     errors.push('playlist name must be a string up to 80 characters');
   }
   if (params.index !== undefined && !(Number.isInteger(params.index) && params.index >= 0 && params.index < 50)) errors.push('index must be an integer from 0 to 49');
+  if (params.mood !== undefined && !(typeof params.mood === 'string' && /^[a-z-]{2,20}$/.test(params.mood))) errors.push('mood is invalid');
   if (params.region !== undefined && !DISCOVER_REGIONS.includes(params.region)) errors.push('region is invalid');
   if (params.sort !== undefined && !['recent', 'relevance'].includes(params.sort)) errors.push('sort is invalid');
   if (params.filters !== undefined) {

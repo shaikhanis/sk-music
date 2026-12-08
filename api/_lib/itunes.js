@@ -1,4 +1,4 @@
-import { normalizeItunesAlbum, normalizeItunesArtist, normalizeItunesSong } from '@sk/music-engine/providers/itunes';
+import { chartIdsFromFeed, normalizeItunesAlbum, normalizeItunesArtist, normalizeItunesSong } from '@sk/music-engine/providers/itunes';
 import { createCache, fetchJson, UpstreamError } from './http.js';
 
 /**
@@ -71,4 +71,28 @@ export async function itunesLookup({ id, entity = 'song', country = 'IN', limit 
   const value = normalizeAll(check(status, body), country);
   cache.set(key, value);
   return value;
+}
+
+const chartCache = createCache({ ttlMs: 3 * 3600_000, max: 20 });
+
+/**
+ * The iTunes Store top-songs chart for one country, as normalised songs in chart order.
+ * Apple's public RSS feed gives the ids; one Lookup call gives the songs.
+ */
+export async function itunesChart({ country = 'IN', limit = 50 }, { fetchImpl } = {}) {
+  const key = `${country}|${limit}`;
+  const hit = chartCache.get(key);
+  if (hit) return hit;
+  const { status, body } = await fetchJson(`${BASE}/${country.toLowerCase()}/rss/topsongs/limit=${limit}/json`, { fetchImpl, timeoutMs: 9000 });
+  if (status !== 200 || !body?.feed) throw new UpstreamError('upstream_error', 502, 'Apple’s chart did not answer.');
+  const ids = chartIdsFromFeed(body, { limit });
+  if (!ids.length) return [];
+  const url = new URL(`${BASE}/lookup`);
+  url.search = new URLSearchParams({ id: ids.join(','), country, entity: 'song' }).toString();
+  const res = await fetchJson(url, { fetchImpl, timeoutMs: 9000 });
+  const { songs } = normalizeAll(check(res.status, res.body), country);
+  const byId = new Map(songs.map((s) => [s.providerTrackId, s]));
+  const ordered = ids.map((id) => byId.get(id)).filter(Boolean);
+  chartCache.set(key, ordered);
+  return ordered;
 }

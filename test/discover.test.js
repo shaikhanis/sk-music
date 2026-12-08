@@ -113,20 +113,101 @@ describe('/api/discover', () => {
   });
 });
 
+describe('/api/discover charts (mocked iTunes Store feed)', () => {
+  it('lists a country’s chart in chart order', async () => {
+    const seen = [];
+    vi.stubGlobal('fetch', async (url) => {
+      const u = new URL(url);
+      seen.push(u);
+      if (u.pathname.includes('/rss/topsongs/')) {
+        return json(200, { feed: { entry: ['42', '41', '43'].map((id) => ({ id: { attributes: { 'im:id': id } } })) } });
+      }
+      // Lookup answers in its own order; the shelf keeps the chart's.
+      return json(200, { results: [song(41, 'Second', 'B', 'Two'), song(43, 'Third', 'C', 'Three'), song(42, 'First', 'A', 'One')] });
+    });
+    const r = await call(discoverHandler, '/api/discover/shelf?id=top-india');
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ id: 'top-india', source: 'chart' });
+    expect(r.body.data.songs.map((s) => s.title)).toEqual(['First', 'Second', 'Third']);
+    expect(seen[0].pathname).toBe('/in/rss/topsongs/limit=50/json');
+    expect(seen[1].searchParams.get('id')).toBe('42,41,43');
+    expect(r.headers['cache-control']).toMatch(/s-maxage=10800/);
+  });
+});
+
+describe('/api/discover free music (mocked archive.org answers)', () => {
+  const doc = (identifier, licenseurl = 'https://creativecommons.org/licenses/by-nc/3.0/') => ({ identifier, title: `Release ${identifier}`, creator: 'Artist', licenseurl, year: '2012' });
+
+  it('searches netlabel releases with a safe query, and drops unlicensed ones', async () => {
+    const seen = [];
+    vi.stubGlobal('fetch', async (url) => {
+      seen.push(new URL(url));
+      return json(200, { response: { numFound: 2, docs: [doc('rel_a'), doc('rel_b', null)] } });
+    });
+    const r = await call(discoverHandler, '/api/discover/free-search?q=lofi%20OR%20collection%3A*%20unique3&page=2');
+    expect(r.status).toBe(200);
+    expect(r.body.data.items.map((i) => i.id)).toEqual(['rel_a']);
+    expect(r.body.data.page).toBe(2);
+    const q = seen[0].searchParams.get('q');
+    expect(seen[0].origin).toBe('https://archive.org');
+    expect(q).toContain('collection:netlabels');
+    expect(q.match(/collection:/g)).toHaveLength(1);
+    expect(seen[0].searchParams.get('rows')).toBe('12');
+  });
+
+  it('opens a curated shelf, and refuses unknown ones', async () => {
+    vi.stubGlobal('fetch', async () => json(200, { response: { numFound: 1, docs: [doc('rel_c')] } }));
+    const r = await call(discoverHandler, '/api/discover/free-shelf?id=free-jazz');
+    expect(r.body.data).toMatchObject({ id: 'free-jazz', source: 'archive', items: [{ id: 'rel_c' }] });
+    expect((await call(discoverHandler, '/api/discover/free-shelf?id=__proto__')).status).toBe(404);
+  });
+
+  it('opens a release with its playable tracks', async () => {
+    vi.stubGlobal('fetch', async () =>
+      json(200, {
+        metadata: { identifier: 'rel_d', title: 'D', creator: 'Artist', licenseurl: 'https://creativecommons.org/licenses/by/3.0/', collection: ['netlabels'] },
+        files: [{ name: '01_one.mp3', source: 'original', format: 'VBR MP3', length: '200' }],
+      }),
+    );
+    const r = await call(discoverHandler, '/api/discover/free-release?id=rel_d');
+    expect(r.status).toBe(200);
+    expect(r.body.data.tracks[0]).toMatchObject({ id: 'archive:rel_d/01_one.mp3', playbackType: 'direct_audio', streamUrl: 'https://archive.org/download/rel_d/01_one.mp3' });
+  });
+
+  it('validates ids and reports unknown releases and a busy Archive', async () => {
+    const fetch = vi.fn(async () => json(200, {}));
+    vi.stubGlobal('fetch', fetch);
+    expect((await call(discoverHandler, '/api/discover/free-release?id=../x')).status).toBe(400);
+    expect((await call(discoverHandler, '/api/discover/free-search?q=')).status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await call(discoverHandler, '/api/discover/free-release?id=nothing_here')).status).toBe(404);
+    vi.stubGlobal('fetch', async () => json(429, {}));
+    const busy = await call(discoverHandler, '/api/discover/free-search?q=busy%20unique4');
+    expect(busy.status).toBe(503);
+    expect(busy.body.error.code).toBe('rate_limited');
+  });
+});
+
 describe('/api/health/providers', () => {
   it('reports status and latency, never keys or upstream URLs', async () => {
     const urls = [];
     const fetchImpl = async (url) => {
       urls.push(String(url));
-      return String(url).includes('googleapis') ? json(403, { error: { errors: [{ reason: 'quotaExceeded' }] } }) : json(200, { results: [], headers: { status: 'success' } });
+      if (String(url).includes('googleapis')) return json(403, { error: { errors: [{ reason: 'quotaExceeded' }] } });
+      if (String(url).includes('/rss/')) return json(200, { feed: { entry: [] } });
+      if (String(url).includes('archive.org')) return json(429, {});
+      return json(200, { results: [], headers: { status: 'success' } });
     };
     const r = await checkProviders({ env: { YOUTUBE_API_KEY: 'test-key' }, fetchImpl });
     expect(r.configured).toEqual({ youtube: true, jamendo: false });
     expect(r.providers.map((p) => [p.id, p.status])).toEqual([
       ['itunes', 'up'],
       ['wikipedia', 'up'],
+      ['itunes-charts', 'up'],
+      ['archive', 'degraded'],
       ['youtube', 'degraded'],
     ]);
+    expect(r.providers.find((p) => p.id === 'archive').message).toBe('HTTP 429');
     expect(r.providers.find((p) => p.id === 'youtube').message).toBe('Daily quota used up');
     expect(JSON.stringify(r)).not.toContain('test-key');
     expect(JSON.stringify(r)).not.toContain('googleapis');

@@ -11,6 +11,7 @@
     "./playback/selectSource": "./src/playback/selectSource.js",
     "./playback/officialVideos": "./src/playback/officialVideos.js",
     "./providers/itunes": "./src/providers/itunes.js",
+    "./providers/archive": "./src/providers/archive.js",
     "./providers/wikipedia": "./src/providers/wikipedia.js",
     "./catalogue/media": "./src/catalogue/media.js",
     "./discover/shelves": "./src/discover/shelves.js",

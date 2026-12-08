@@ -2,11 +2,12 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { skApiPlugin } from './vite/apiPlugin.js';
+import { skPwaPlugin } from './vite/pwaPlugin.js';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 export default defineConfig({
-  plugins: [react(), skApiPlugin({ repoRoot })],
+  plugins: [react(), skApiPlugin({ repoRoot }), skPwaPlugin()],
   server: { port: 5173 },
   preview: { port: 4173 },
   build: {

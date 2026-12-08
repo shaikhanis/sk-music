@@ -52,18 +52,19 @@ function ShelfSkeleton() {
 }
 
 /**
- * An editorial shelf: the topic is chosen by SK (see discover/shelves.js) and filled live from
- * Apple's catalogue when it scrolls into view.
+ * An editorial shelf (the topic is chosen by SK, see discover/shelves.js) or an iTunes Store
+ * chart, filled live from Apple's catalogue when it scrolls into view.
  */
-export function DiscoverShelf({ shelfId, eyebrow = 'Editorial · from Apple’s catalogue' }) {
+export function DiscoverShelf({ shelfId, eyebrow }) {
   const def = SHELVES[shelfId];
+  const label = eyebrow ?? (def?.chart ? 'Chart · iTunes Store' : 'Editorial · from Apple’s catalogue');
   const [ref, seen] = useInView();
   const [attempt, setAttempt] = useState(0);
   const { status, ids, error } = useDiscover(seen && def ? `shelf:${shelfId}:${attempt}` : null, () => discoverApi.shelf(shelfId));
   if (!def) return null;
   return (
     <div ref={ref} className="sk-shelf">
-      <Section id={`shelf-${shelfId}`} eyebrow={eyebrow} title={def.title} description={def.subtitle}>
+      <Section id={`shelf-${shelfId}`} eyebrow={label} title={def.title} description={def.subtitle}>
         {status === 'ready' && ids.length > 0 && <SongCarousel ids={ids} context={{ type: 'shelf', id: shelfId, label: def.title }} label={def.title} />}
         {status === 'ready' && ids.length === 0 && <p className="sk-subtle">Nothing on this shelf right now.</p>}
         {status === 'error' && (

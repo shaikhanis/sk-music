@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 import { useDispatch } from 'react-redux';
 import { playerActions } from '../features/player/playerSlice.js';
+import { uiActions } from '../features/ui/uiSlice.js';
 import { previousOrRestart } from '../services/playback/playbackService.js';
 
 const isTyping = (el) => el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
 const isInteractive = (el) => el && ['BUTTON', 'A', 'SUMMARY'].includes(el.tagName);
 
 /**
- * Space play/pause · Shift+→ next · Shift+← previous · M mute · / search (in CommandBar).
+ * Space play/pause · Shift+→ next · Shift+← previous · M mute · K talk to SK · / search (in CommandBar).
  * Ignored while typing, and Space is left to buttons/links that have focus.
  */
 export function useGlobalShortcuts() {
@@ -27,6 +28,10 @@ export function useGlobalShortcuts() {
         previousOrRestart();
       } else if (e.key === 'm' || e.key === 'M') {
         dispatch(playerActions.setMuted());
+      } else if (e.key === 'k' || e.key === 'K') {
+        // Keyboard way to wake SK: opens the assistant with its text box focused.
+        e.preventDefault();
+        dispatch(uiActions.setAssistantOpen(true));
       }
     };
     window.addEventListener('keydown', onKey);

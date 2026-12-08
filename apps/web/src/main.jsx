@@ -19,10 +19,12 @@ import { createAppStore } from './app/store.js';
 import { createRouter } from './app/router.jsx';
 import { initPlayback } from './services/playback/playbackService.js';
 import { setupAccountSync } from './features/auth/accountSync.js';
+import { initPwa } from './services/pwa.js';
 
 const store = createAppStore();
 initPlayback(store);
 setupAccountSync(store);
+initPwa();
 const router = createRouter();
 
 createRoot(document.getElementById('root')).render(

@@ -36,11 +36,17 @@ export function pickOption(text, options, nameOf = (o) => o) {
     [2, /(^|\s)(third|3rd|three|teesra|tisra|3)(\s|$)/u],
     [3, /(^|\s)(fourth|4th|four|chautha|4)(\s|$)/u],
   ];
+  // A name said in full wins, so "road trip 2" is the playlist of that name, not option 2.
+  const exact = options.find((o) => normalize(nameOf(o)) === t);
+  if (exact) return exact;
   for (const [i, re] of ordinals) if (re.test(t) && options[i]) return options[i];
-  const byName = options.find((o) => {
-    const n = normalize(nameOf(o));
-    return n && (t.includes(n) || (t.length >= 3 && n.includes(t)));
-  });
+  // Otherwise the longest name the answer contains ("Road Trip 2" before "Road Trip").
+  const byName = options
+    .filter((o) => {
+      const n = normalize(nameOf(o));
+      return n && (t.includes(n) || (t.length >= 3 && n.includes(t)));
+    })
+    .sort((a, b) => normalize(nameOf(b)).length - normalize(nameOf(a)).length)[0];
   return byName ?? null;
 }
 
@@ -54,7 +60,14 @@ export function createDialogue({ ttlMs = PENDING_TTL_MS, now = () => Date.now() 
 
   return {
     getPending: live,
-    /** @param {null | {kind: 'artist-refine', artist: {id: string|null, name: string}} | {kind: 'playlist-theme'} | {kind: 'pick-playlist', options: {id: string, name: string}[]}} p */
+    /**
+     * @param {null
+     *   | {kind: 'artist-refine', artist: {id: string|null, name: string}}
+     *   | {kind: 'playlist-theme'}
+     *   | {kind: 'pick-playlist', options: {id: string, name: string}[]}
+     *   | {kind: 'pick-playlist-add', options: {id: string, name: string}[], trackId: string}
+     *   | {kind: 'mood-refine', options: {label: string, query?: string, shelf?: string, free?: string}[]}} p
+     */
     setPending(p) {
       pending = p ? { ...p, at: now() } : null;
     },
@@ -103,6 +116,21 @@ export function createDialogue({ ttlMs = PENDING_TTL_MS, now = () => Date.now() 
         const choice = pickOption(text, p.options, (o) => o.name);
         pending = null;
         return choice ? { kind: 'pick-playlist', playlist: choice } : null;
+      }
+      if (p.kind === 'pick-playlist-add') {
+        const choice = pickOption(text, p.options, (o) => o.name);
+        pending = null;
+        return choice ? { kind: 'pick-playlist-add', playlist: choice, trackId: p.trackId } : null;
+      }
+      if (p.kind === 'mood-refine') {
+        // "Peaceful", "the second one", "ghazals sunao", or a yes to the first offer.
+        const t = normalize(text);
+        const choice =
+          pickOption(text, p.options, (o) => o.label) ??
+          p.options.find((o) => normalize(o.label).split(' ').some((w) => w.length > 3 && t.includes(w))) ??
+          (/^(yes|yeah|haan|han|ha|ok|okay|sure|theek hai|thik hai|chalo)$/u.test(t) ? p.options[0] : null);
+        pending = null;
+        return choice ? { kind: 'mood-refine', option: choice } : null;
       }
       pending = null;
       return null;

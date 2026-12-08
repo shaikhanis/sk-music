@@ -19,6 +19,7 @@ import { artSeed } from '../../utils/media.js';
 import { parseYouTubeUrl } from '@sk/music-engine/providers/youtube';
 import { StreamingResults } from './StreamingResults.jsx';
 import { AppleResults } from './AppleResults.jsx';
+import { FreeResults } from '../../components/discover/FreeMusic.jsx';
 
 const CATEGORIES = [
   { id: 'all', label: 'All' },
@@ -176,6 +177,7 @@ function Results({ query }) {
         )}
       </EmptyState>
       <AppleResults query={query} showAll />
+      <FreeResults query={query} />
       <StreamingResults query={query} autoRun />
       </>
     );
@@ -314,6 +316,7 @@ function Results({ query }) {
       )}
       {category !== 'all' && counts[category] === 0 && <EmptyState title={`No ${CATEGORIES.find((c) => c.id === category).label.toLowerCase()} for this search`}>Try “All” to see every match.</EmptyState>}
       {(category === 'all' || category === 'songs') && <AppleResults query={query} catalogueTrackIds={result.trackIds} />}
+      {(category === 'all' || category === 'songs') && <FreeResults query={query} />}
       {(category === 'all' || category === 'songs') && <StreamingResults query={query} />}
     </>
   );

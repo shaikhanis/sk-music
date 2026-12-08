@@ -1,7 +1,8 @@
 import { assembleShelf, SHELVES } from '@sk/music-engine/discover/shelves';
 import { dedupeSongs } from '@sk/music-engine/providers/itunes';
 import { cleanQuery, fail, handleError, intParam, ok, queryOf, rejectRequest, UpstreamError } from '../_lib/http.js';
-import { itunesLookup, itunesSearch } from '../_lib/itunes.js';
+import { archiveItem, archiveSearch, archiveShelf } from '../_lib/archive.js';
+import { itunesChart, itunesLookup, itunesSearch } from '../_lib/itunes.js';
 import { fetchArtistInfo } from '../_lib/wikipedia.js';
 
 /**
@@ -12,9 +13,13 @@ import { fetchArtistInfo } from '../_lib/wikipedia.js';
  *   GET /api/discover/album?id=<Apple collection id>                 album and its songs
  *   GET /api/discover/artist?id=<Apple artist id>                    artist, albums, songs, Wikipedia
  *   GET /api/discover/artist-info?name=…                             Wikipedia article and free photo
+ *   GET /api/discover/free-search?q=…&page=1-20                      Internet Archive netlabel releases
+ *   GET /api/discover/free-shelf?id=<free shelf id>                  a curated shelf of those releases
+ *   GET /api/discover/free-release?id=<archive.org identifier>       one release and its tracks
  *
- * Every answer is metadata. Songs carry `playbackType: 'none'`; only Apple's labelled
- * 30-second preview or a separately resolved authorised source can ever play.
+ * Apple answers are metadata. Songs carry `playbackType: 'none'`; only Apple's labelled
+ * 30-second preview or a separately resolved authorised source can ever play. Internet Archive
+ * netlabel tracks are full-length direct audio under the Creative Commons licence each shows.
  */
 const COUNTRIES = new Set(['IN', 'PK', 'US', 'GB', 'AE']);
 const APPLE_ID = /^\d{1,12}$/;
@@ -53,6 +58,10 @@ async function shelf(params) {
   const id = params.get('id') ?? '';
   const def = Object.hasOwn(SHELVES, id) ? SHELVES[id] : null;
   if (!def) throw new UpstreamError('not_found', 404, 'Unknown shelf.');
+  if (def.chart) {
+    const songs = await itunesChart({ country: def.chart, limit: 50 });
+    return { id, title: def.title, subtitle: def.subtitle, source: 'chart', songs: songs.slice(0, 40) };
+  }
   const lists = await Promise.all(
     def.terms.map((term) =>
       itunesSearch({ term, entity: 'song', country: def.country, limit: def.sort === 'recent' ? 40 : 20, attribute: def.by === 'artist' ? 'artistTerm' : null })
@@ -103,7 +112,17 @@ async function artistInfo(params) {
   return { info: await fetchArtistInfo(name) };
 }
 
-const OPS = { search, shelf, album, artist, 'artist-info': artistInfo };
+async function freeSearch(params) {
+  const q = cleanQuery(params.get('q'));
+  if (!q) throw new UpstreamError('invalid_query', 400, 'Provide a search text of 1–120 characters.');
+  const page = intParam(params.get('page'), { min: 1, max: 20, fallback: 1 });
+  return { query: q, ...(await archiveSearch({ words: q, rows: 12, page })) };
+}
+
+const freeShelf = (params) => archiveShelf(params.get('id') ?? '');
+const freeRelease = (params) => archiveItem(params.get('id') ?? '');
+
+const OPS = { search, shelf, album, artist, 'artist-info': artistInfo, 'free-search': freeSearch, 'free-shelf': freeShelf, 'free-release': freeRelease };
 
 export default async function handler(req, res) {
   if (rejectRequest(req, res)) return;
@@ -113,7 +132,8 @@ export default async function handler(req, res) {
   if (!run) return fail(res, 404, 'not_found', 'Unknown discovery operation.');
   try {
     const data = await run(queryOf(req));
-    return ok(res, data, { cacheSeconds: op === 'search' ? DAY / 4 : DAY / 2 });
+    const cacheSeconds = op === 'search' || op === 'free-search' ? DAY / 4 : op === 'shelf' && data.source === 'chart' ? 3 * 3600 : DAY / 2;
+    return ok(res, data, { cacheSeconds });
   } catch (err) {
     return handleError(res, err);
   }

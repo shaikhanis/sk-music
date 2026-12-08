@@ -5,6 +5,7 @@ import { Chip, DemoNotice, Switch } from '../../components/ui/Primitives.jsx';
 import { settingsActions } from '../../features/settings/settingsSlice.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { catalogue } from '../../services/engine.js';
+import { InstallCard } from '../../components/layout/Pwa.jsx';
 
 const SHORTCUTS = [
   ['Space', 'Play or pause'],
@@ -12,6 +13,7 @@ const SHORTCUTS = [
   ['Shift + ←', 'Previous song / restart'],
   ['M', 'Mute or unmute'],
   ['/', 'Focus search'],
+  ['K', 'Talk to SK (opens the assistant, ready to type)'],
   ['Esc', 'Close dialogs and the full-screen player'],
 ];
 
@@ -57,9 +59,14 @@ export default function SettingsPage() {
         </dl>
       </Section>
 
+      <Section id="set-install" title="Install the app">
+        <InstallCard />
+        <p className="sk-subtle">Installed or not, SK needs a connection to play music. Offline, it opens with your library and settings.</p>
+      </Section>
+
       <Section id="set-about" title="About SK">
         <DemoNotice title="Catalogue and rights">
-          The catalogue holds {stats.tracks} songs from {stats.movies} films and {stats.artists} artists as metadata only: SK holds no recording rights, artwork is generated, and credits that could not be verified are left blank instead of guessed. Recordings play only from authorised providers: official uploads in the YouTube embedded player, or Creative Commons audio from Jamendo.
+          The catalogue holds {stats.tracks} songs from {stats.movies} films and {stats.artists} artists as metadata only: SK holds no recording rights, and credits that could not be verified are left blank instead of guessed. Cover art comes from Apple and artist photos from Wikimedia Commons, with credits. Recordings play only from authorised sources: official uploads in the YouTube embedded player, Apple’s 30-second previews (always labelled), and free Creative Commons releases from the Internet Archive or Jamendo.
         </DemoNotice>
       </Section>
     </>

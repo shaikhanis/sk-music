@@ -286,3 +286,19 @@ export function dedupeSongs(tracks = []) {
   }
   return out;
 }
+
+/**
+ * Apple's public iTunes Store chart feed (`/<country>/rss/topsongs/limit=N/json`) → song ids
+ * in chart order. Only ids are taken from the feed; the songs are then looked up, so they go
+ * through the same normalisation (and the same preview rules) as every other Apple song.
+ */
+export function chartIdsFromFeed(json, { limit = 50 } = {}) {
+  const entries = [].concat(json?.feed?.entry ?? []);
+  const ids = [];
+  for (const e of entries) {
+    const id = e?.id?.attributes?.['im:id'];
+    if (typeof id === 'string' && /^\d{1,12}$/.test(id) && !ids.includes(id)) ids.push(id);
+    if (ids.length >= limit) break;
+  }
+  return ids;
+}
