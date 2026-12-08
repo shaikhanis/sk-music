@@ -29,6 +29,16 @@ These are deliberate boundaries of the current build. The app labels each of the
 - **Film pages exist only for the 93 SK films.** Apple's catalogue has no "film" entity, so soundtracks found online appear as albums.
 - **Not integrated:** Audius, Free Music Archive and MusicBrainz. See [PROVIDER_CAPABILITIES.md](PROVIDER_CAPABILITIES.md).
 
+### YouTube fallback and free sources (December 2026)
+
+- **YouTube ads cannot be removed.** Songs that play through YouTube's official player may show YouTube's ads. SK never blocks, skips or hides them. Free licensed sources (Jamendo, Audius, Internet Archive) play ad-free and are labelled "Ad-free".
+- **YouTube may stop with the screen off.** Embedded YouTube pauses when a phone locks or the tab is hidden; SK shows a note on phones. Ad-free audio keeps playing in the background.
+- **About 99 YouTube searches a day** on the free quota (10,000 units). SK caches every answer (30 days when found), so each song costs one search once; near the limit only cached songs play and SK says so. Google can raise the quota on request.
+- **Without `YOUTUBE_API_KEY`**, songs that are only on YouTube show the "add YOUTUBE_API_KEY" hint; the catalogue's curated uploads, free sources and pasted links still work.
+- **Free-text YouTube requests** prefer official channels, but if no official upload matches, the best remaining result (never a cover, remix, karaoke or other version unless asked for) can play. Catalogue songs still accept official channels only.
+- **Audius** could not be reached from the development network (TLS blocked), so its live answers are untested here; its response shape follows Audius's documentation and is covered by mocked tests. Audius streams may be redirected to content nodes outside `*.audius.co`, which the Content Security Policy blocks; then SK tries the next source.
+- Without `MONGODB_URI`, the resolve cache and the quota counter live in each server instance's memory, so separate Vercel instances count separately.
+
 ## Accounts and data
 
 - **Accounts are off on the live site** until MongoDB Atlas and the environment variables are set. The site runs in guest mode until then. Accounts work locally and in tests against a real (in-memory) MongoDB.
@@ -58,6 +68,8 @@ These are deliberate boundaries of the current build. The app labels each of the
 - **Personal uploads are not available.** They need object storage, scanning and a copyright process.
 
 ## Platform
+
+- The wake word works only while SK's tab is open and on screen, never with the screen off or the browser closed.
 
 - **Offline: the app opens, music does not play.** After one visit, the installed app or the browser opens SK's pages offline with your library, playlists and settings, and a notice says songs need a connection. No audio, artwork or API answer is ever stored by the service worker. Tested in Chromium's simulated offline mode only.
 - **Installing (PWA)** works where the browser offers it: Chrome, Edge and Samsung Internet show an *Install* button in Settings; on iPhone, use Share › Add to Home Screen. Whether JioSphere offers installation was not tested; installing from Chrome works on Android.

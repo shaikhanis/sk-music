@@ -6,9 +6,32 @@ SK plays a song only from an **authorised source**:
 | --- | --- | --- | --- |
 | `youtube_embed` | YouTube | YouTube's official IFrame Player API, in a visible player with YouTube's branding, controls and ads | Nothing for the 163 catalogue songs with a verified official upload, or for a pasted link. `YOUTUBE_API_KEY` (server) to *find* videos for the rest and for new releases |
 | `direct_audio` | Jamendo | One `HTMLAudioElement` streaming the provider's own Creative Commons file | `JAMENDO_CLIENT_ID` (server) |
+| `direct_audio` | Audius | The same audio element, streaming Audius's own stream endpoint for tracks the artist made streamable | Nothing (requests name the app: `app_name=SKMusic`) |
+| `direct_audio` | Internet Archive | Free netlabel releases (Creative Commons), on the Free Music pages | Nothing |
 | `none` | SK catalogue | Not playable by itself. Resolved to one of the above, or shown as **Playback unavailable** | — |
 
 SK never extracts or downloads YouTube audio, never creates media URLs for YouTube, never hides the YouTube player while it plays, never bypasses DRM, and **never plays a different recording in place of the one chosen**.
+
+## Resolution order: `resolveTrack`
+
+`packages/music-engine/src/playback/resolveTrack.js` fixes one order for every song, used by the web player (`apps/web/src/services/playback/sourceResolver.js`):
+
+1. **catalogue** — a source already verified for this song: the curated official YouTube upload, or a track that carries its own licensed audio.
+2. **free** — the artist's own full-length recording from a free licensed provider: Jamendo (with `JAMENDO_CLIENT_ID`) or Audius (verified artist account only). Internet Archive netlabel releases play as themselves from the Free Music pages. Shown with an **Ad-free** badge and the licence.
+3. **youtube** — YouTube's official IFrame player: the official video Wikidata records (no key), then a YouTube Data API search through `selectSource`, then the same results ranked by `rankYouTubeResults` (official channels only for catalogue songs). Up to three ranked **alternates** come with the choice; if YouTube refuses the embed (`onError` 101/150), the player tries the next one in the same page. Shown with a **Plays with ads (YouTube)** badge.
+4. Otherwise Apple's labelled **30s preview** is offered, or *Playback unavailable* with an **Open on YouTube** link as the last resort.
+
+The first tier that resolves wins, so free audio never spends YouTube quota. When nothing resolves, the most useful reason is reported: `quota_low` / `quota_exceeded`, `youtube_disabled`, `not_configured` (shows the "add `YOUTUBE_API_KEY`" hint), `network_error`, `no_authorized_match`.
+
+### Any song by name (`/api/youtube/resolve`)
+
+For a request that no catalogue knows ("Zqx chalao", by voice or typed to SK), `GET /api/youtube/resolve?q=` returns `{videoId, alternates, title, channel, resolvedAt, tracks}`:
+
+- **Normalised query** (`normalizeSongQuery`): lower case, filler and Hinglish play verbs removed (`play`, `chalao`, `baja do`, `laga do`, `sunao`, `play kar do`, `gaana`…). "Kesariya chalao" and "play kesariya please" share one cache entry.
+- **Search:** `search.list` with `type=video`, `videoEmbeddable=true`, `videoCategoryId=10` (Music), `maxResults=8`, then `videos.list` for duration and embeddability.
+- **Ranking** (`rankYouTubeResults`): official channels first (Topic, VEVO, T-Series, Sony Music India, Zee Music, Saregama, Tips, Think Music, Coke Studio and other labels, or the artist's own channel named in the request); every word of the request should appear; covers, remixes, karaoke, lyric re-uploads, reactions, slowed/8D/lo-fi edits, status clips and shorts are pushed out unless the request names them; anything under 1.5 or over 12 minutes is dropped. An unverified channel can still win for a free-text request when no official upload matches, after every penalty.
+- **Quota guard:** answers are cached on the server (MongoDB collection `yt_resolutions` when `MONGODB_URI` is set, otherwise a bounded in-memory cache) for **30 days when found, 30 minutes when not**, and in the browser's `localStorage` with the same lifetimes. A daily counter (`yt_quota` in MongoDB, or per instance) adds 101 units per search; at **90 %** of `YOUTUBE_DAILY_QUOTA` (default 10,000) only cached answers are served, with the message "SK has used today's free YouTube searches…". Each client may start **10 new searches a minute**. YouTube is searched only on submit or a voice command, never per keystroke.
+- **No key:** `503 provider_not_configured` with the hint to add `YOUTUBE_API_KEY`. The catalogue, free sources and pasted YouTube links keep working.
 
 ## How a song is played
 
@@ -50,7 +73,8 @@ Redux `playback` slice (status, provider, reason, message) → dock, full-screen
    - the artist's VEVO channel;
    - the artist's own channel: the channel name must **be** the artist's name ("Adele", "Arijit Singh Official"). Channels that only contain the name, such as "Arijit Singh Hits" or "Kishore Kumar fans", are not accepted;
    - a known label channel (T-Series, Sony Music India, Zee Music, Saregama and others) *and* the artist or film named in the title;
-   - a Jamendo upload by the same artist.
+   - a Jamendo upload by the same artist;
+   - an Audius upload by the same artist from an account Audius has **verified**.
 4. **Plausible length.** The duration is within 0.5×–2.2× of the catalogue duration, which rejects shorts and compilations. Closer durations score higher.
 
 Ties go to licensed direct audio. If nothing passes, the answer is `unavailable / no_authorized_match`. Results are cached in the browser: resolved for 7 days, unavailable for 1 day.
@@ -85,6 +109,9 @@ Vercel deploys them as serverless functions. The Vite dev and preview servers mo
 | --- | --- | --- |
 | `GET /api/providers` | Which providers are configured (booleans only) | — |
 | `GET /api/youtube/search?q=&limit=` | Data API `search.list` (embeddable, music category, region IN) plus `videos.list` | `YOUTUBE_API_KEY` |
+| `GET /api/youtube/resolve?q=&region=` | Any song by name → best embeddable video + ranked alternates (cached, quota-guarded, 10 new searches/min per client) | `YOUTUBE_API_KEY` |
+| `GET /api/youtube/official?title=` | Official video Wikidata records for a title, checked through oEmbed | none |
+| `GET /api/audius/search?q=&limit=` | Streamable, ungated Audius tracks | none |
 | `GET /api/youtube/oembed?id=` | Details for a pasted YouTube link (public oEmbed) | none |
 | `GET /api/jamendo/search?q=&limit=` | CC tracks with licence information; only tracks with a licence and an https stream | `JAMENDO_CLIENT_ID` |
 | `GET /api/discover/search?q=&country=&limit=` | Apple catalogue songs, artists and albums (metadata only; `playbackType: 'none'`) | none |
@@ -103,12 +130,14 @@ Security controls in the functions:
 
 ## Environment variables
 
-Both are **server-side only**. Never prefix them with `VITE_`.
+All are **server-side only**. Never prefix them with `VITE_`. See the README's "How to get free API keys".
 
 | Name | Where to get it | Used by |
 | --- | --- | --- |
 | `YOUTUBE_API_KEY` | Google Cloud Console → enable **YouTube Data API v3** → Credentials → API key. Restrict it to that API. | `/api/youtube/search` |
 | `JAMENDO_CLIENT_ID` | https://devportal.jamendo.com → create an app | `/api/jamendo/search` |
+| `YOUTUBE_DAILY_QUOTA` (optional) | Your project's daily quota if Google raised it (default 10000) | quota guard |
+| `MONGODB_URI` (optional) | MongoDB Atlas free tier | shared resolve cache and quota counter (also accounts) |
 
 - **Locally:** create `.env.local` in the repository root (git-ignored). Use the names from `.env.example`.
 - **On Vercel:** Project → Settings → Environment Variables. Add both for Production and Preview, then redeploy.
@@ -165,6 +194,8 @@ Every provider result is normalised into one contract (`packages/api-contracts/s
 The validator rejects a track that claims to stream without a streaming right, and any YouTube track that carries a media URL.
 
 ## Catalogue automation
+
+`npm run seed:catalogue -- --dry-run` plans, and `npm run seed:catalogue -- --terms "Arijit Singh,bollywood 2015"` runs, `scripts/build-catalogue-seed.mjs`: Apple metadata (3.2 s between calls), then one YouTube search per new song through the strict matcher, at most `--max-searches` (default 90) per run, saved after every batch and resumable. It writes metadata and video ids to `data/catalogue-seed.json` and never stores audio or preview clips.
 
 - **New-release sync** (`apps/api/src/jobs/syncReleases.js`): once a day (Vercel Cron, `30 3 * * *` UTC) or on demand from Admin → Providers & sync. It searches YouTube for recent music uploads in India, keeps only uploads from official channels (Topic, VEVO or known labels), and stores them as `pending`. Each run costs about 101 Data API units. Runs are recorded and shown in the admin console.
 - **Review:** admins approve or reject pending tracks in Admin → Catalogue review. Only approved tracks are featured.

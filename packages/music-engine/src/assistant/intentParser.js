@@ -172,8 +172,9 @@ function playQuery(text) {
   for (const w of words) {
     q = q.replace(new RegExp(`\\s${normalize(w)}\\s`, 'gu'), ' ');
   }
-  // "kuch sad sa lagao" → "sad"; "kesariya gaana bajao" → "kesariya".
-  q = q.replace(/\s(sa|si|se wala|wala|waala|vala|gaana|gana|geet|song|track)(?=\s)/gu, ' ');
+  // "kuch sad sa lagao" → "sad"; "kesariya gaana bajao" → "kesariya". English "song" stays:
+  // it is part of many titles ("Love Song").
+  q = q.replace(/\s(sa|si|se wala|wala|waala|vala)(?=\s)/gu, ' ').replace(/\s(gaana|gana|geet)\s*$/u, ' ');
   // "Atif Aslam ke songs" → "Atif Aslam songs".
   q = q.replace(/\s(ke|ki|ka|wale|waale)\s(?=(songs?|gaane|gane|gaana|gana|hits)\s)/gu, ' ');
   return q.replace(/\s+/g, ' ').trim();

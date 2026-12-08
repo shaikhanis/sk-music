@@ -4,7 +4,7 @@
 
 SK is an AI-first music discovery and listening platform for Hindi, Bollywood, regional Indian and international listeners. This repository contains the React web app, the SK API (accounts, library, family groups, admin) and a provider-independent music engine. Status by phase: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
-> **This is a prototype.** The catalogue is metadata only, and accounts work only where the API has a database configured. Songs play **only from authorised sources**: official uploads in YouTube's embedded player, or Creative Commons audio from Jamendo. If no authorised recording is found, the song shows *Playback unavailable*; nothing is ever substituted. See [docs/PROVIDER_INTEGRATION.md](docs/PROVIDER_INTEGRATION.md) and [docs/KNOWN-LIMITATIONS.md](docs/KNOWN-LIMITATIONS.md).
+> **This is a prototype.** The catalogue is metadata only, and accounts work only where the API has a database configured. Songs play **only from authorised sources**, in this order: a verified catalogue source, free licensed full-length audio (Internet Archive netlabels, Jamendo, Audius; labelled **Ad-free**), then YouTube's official embedded player on the same page (labelled **Plays with ads (YouTube)**). If no authorised recording is found, the song shows *Playback unavailable*; nothing is ever substituted. See [docs/PROVIDER_INTEGRATION.md](docs/PROVIDER_INTEGRATION.md) and [docs/KNOWN-LIMITATIONS.md](docs/KNOWN-LIMITATIONS.md).
 
 ## Quick start
 
@@ -16,7 +16,7 @@ cp .env.example .env.local   # optional: provider keys, MONGODB_URI, JWT_ACCESS_
 npm run dev          # http://localhost:5173 (also serves /api and /api/v1)
 ```
 
-Without keys, the app still runs for guests. 163 of the 182 catalogue songs play their verified official YouTube upload in the official player; the others show *Playback unavailable* until `YOUTUBE_API_KEY` is set. A YouTube link pasted into Search also plays. To try accounts without Atlas, run `npm run preview:accounts` (a temporary in-memory database).
+Without keys, the app still runs for guests. 163 of the 182 catalogue songs play their verified official YouTube upload in the official player, free sources (Internet Archive, Audius) play ad-free, and a YouTube link pasted into Search also plays. Any other song needs `YOUTUBE_API_KEY`; until then SK shows a clear "add YOUTUBE_API_KEY" hint. To try accounts without Atlas, run `npm run preview:accounts` (a temporary in-memory database).
 
 | Command | What it does |
 | --- | --- |
@@ -28,18 +28,47 @@ Without keys, the app still runs for guests. 163 of the 182 catalogue songs play
 | `npm run e2e` | Playwright end-to-end tests: production build + real API on an in-memory MongoDB |
 | `npm run preview:accounts` | Production build with accounts on a temporary in-memory database |
 | `npm run dev:api` | The API alone on http://localhost:4000 (needs `MONGODB_URI`) |
+| `npm run seed:catalogue -- --dry-run` | Plans a catalogue expansion (Apple metadata + offline YouTube verification); drop `--dry-run` to run it |
 
 The first time you run end-to-end tests without Google Chrome installed, run `npx playwright install chromium` inside `apps/web` and set `PW_CHANNEL=` (empty) to use the bundled browser.
+
+## Environment variables
+
+All are server-side only (`.env.local` in the repository root, or Vercel → Settings → Environment Variables). Never put a secret in a `VITE_` variable. Full list: [.env.example](.env.example).
+
+| Name | Needed for | Without it |
+| --- | --- | --- |
+| `YOUTUBE_API_KEY` | Finding any song on YouTube (search and the "play anything" fallback) | Catalogue, free sources and pasted links still play; YouTube-only songs show the hint |
+| `JAMENDO_CLIENT_ID` | Creative Commons songs from Jamendo (ad-free) | Jamendo is skipped |
+| `MONGODB_URI` (optional) | Accounts; also the shared YouTube lookup cache and daily quota counter | Guest mode; caches stay in each server's memory |
+| `YOUTUBE_DAILY_QUOTA` (optional) | Your daily YouTube quota if Google raised it | 10,000 units (about 99 searches a day) |
+
+Audius and the Internet Archive need no key.
+
+## How to get free API keys
+
+None of these needs a card or costs anything.
+
+1. **YouTube Data API key** (10,000 units a day, about 99 new song searches; every found song is cached for 30 days):
+   1. Open https://console.cloud.google.com/ and create a project.
+   2. *APIs & Services → Library →* **YouTube Data API v3** → *Enable*.
+   3. *Credentials → Create credentials → API key*. Then *Edit API key → API restrictions → Restrict key →* YouTube Data API v3.
+   4. Put it in `.env.local` as `YOUTUBE_API_KEY=…` and restart `npm run dev`; on Vercel add it for Production and Preview, then redeploy.
+2. **Jamendo client ID** (non-commercial use): sign in at https://devportal.jamendo.com, create an app, and copy the *Client ID* into `JAMENDO_CLIENT_ID`.
+3. **MongoDB (optional):** create a free M0 cluster at https://www.mongodb.com/atlas, add a database user with access to this database only, and copy the connection string into `MONGODB_URI`.
+
+Never paste a key into a chat, an issue or a commit. Settings → Audio shows which providers are connected (yes/no only).
 
 ## What's in it
 
 - **Listening and discovery:** Home with 14 sections, natural-language **Search** (English, Hindi, Hinglish), Explore, Singer Universe, Movie Music, albums, editorial and personal playlists, Made For You mixes and the Smart Mood Engine.
+- **Browse:** Singers, Movies, Heroes & heroines, Moods, Bollywood Best of Year (2000–2026), Romantic, Party, Punjabi, Pakistani, South hits, Old classics, Ghazals and Devotional (Explore → Browse). Every song row shows where it plays from: **Ad-free**, **Plays with ads (YouTube)** or **30s preview**.
 - **Free Music:** full-length Creative Commons releases from Internet Archive netlabels, which play as audio files and so can keep playing with the screen off. Each one shows its licence.
 - **Charts and world music:** iTunes Store top songs for India, UAE, UK and US, plus shelves for Pakistani, Indian indie, ghazals, devotional, classical, party, K-pop, J-pop, Arabic and Latin music (Apple metadata and 30-second previews).
 - **Player:** one controller over the official YouTube embed and licensed direct audio, with a mini player, full-screen player, queue, Media Session and keyboard shortcuts. Only authorised recordings play; otherwise the song shows *Playback unavailable*.
 - **Accounts (when the deployment has a database):** register, sign in, password reset, devices, profile, account, audio and privacy settings, data export and account deletion. While signed in, likes, follows, playlists, history, searches and settings sync across devices. Guests keep everything on their device.
 - **Family groups:** invitations by code or email, notifications, accept or decline, owner/admin/member roles, shared and collaborative playlists, activity feed, and read-only public playlist links.
-- **SK AI:** tap-to-talk **voice input** in English or Hindi, typing, or the **K** key. On-device rules understand English, Hindi and Hinglish without any paid AI (moods, playlists, queue, recommendations, search, "who sings this"). OpenAI is optional and paid, so it is off in the zero-budget build. Every command is validated against a fixed schema before it runs.
+- **SK AI:** an Alexa-style voice assistant: tap to talk, or optional hands-free "Hey SK" / "SK suno" while the tab is open, with spoken replies and a "SK heard" transcript chip. It plays, pauses, seeks, restarts, queues, navigates and answers "who sings this", in English, Hindi and Hinglish ("Kesariya chalao", "awaaz kam karo"); misheard names get a "Did you say …?" check. Typing and the **K** key always work. On-device rules understand English, Hindi and Hinglish without any paid AI (moods, playlists, queue, recommendations, search, "who sings this"). OpenAI is optional and paid, so it is off in the zero-budget build. Every command is validated against a fixed schema before it runs.
 - **Admin console** (admins only, enforced by the server): live analytics, users, providers and sync runs, catalogue review, audit log and feature flags.
 - **Installable web app (PWA):** manifest, icons, and a service worker that opens the app shell offline. It never stores music, artwork or API answers.
 - Dark and light themes, responsive from 360 to 1920 px, and route-level code splitting.

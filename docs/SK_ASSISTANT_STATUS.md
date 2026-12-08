@@ -35,6 +35,16 @@ Status labels follow the final implementation report.
 | Explain the current song | "what song is this", "who sings this", "kisne gaaya", "which movie is this from" | COMPLETED AND VERIFIED. Title, artists, film or album, year, and where it plays from. |
 | Similar songs | "play something similar" | COMPLETED AND VERIFIED |
 | New releases by region | "find new Pakistani songs" | COMPLETED AND VERIFIED |
+| Any song by name, beyond every catalogue | "Zqx chalao", "play <any song>" | COMPLETED AND VERIFIED (e2e with recorded API answers). Found on YouTube through `/api/youtube/resolve` and played in this page's official player (YouTube ads may play). Without `YOUTUBE_API_KEY`, SK says how to add it. |
+| Seek | "forward 30 seconds", "rewind 10 seconds", "10 second peeche karo", "thoda aage" | COMPLETED AND VERIFIED (unit tests) |
+| Restart / play again | "restart", "play it again", "shuru se bajao", "dobara bajao", "फिर से बजाओ" | COMPLETED AND VERIFIED (unit tests) |
+| Play next, clear queue | "play Kesariya next", "kesariya iske baad bajao", "clear queue", "queue khali karo" | COMPLETED AND VERIFIED (unit tests) |
+| Same singer | "next song by the same singer", "isi singer ka aur gaana" | COMPLETED AND VERIFIED (unit tests) |
+| Navigation | "open settings", "settings kholo", "show my playlists", "Arijit Singh ka page kholo", "go to search" | COMPLETED AND VERIFIED (unit tests) |
+| Hero / heroine songs, years, genres | "Shah Rukh Khan ke gaane", "2010 hits", "Punjabi hits", "ghazals sunao", "old classics", "sleep songs" | COMPLETED AND VERIFIED (unit tests) |
+| "Did you say …?" | A misheard name ("kesaria", "arjit singh") is matched by fuzzy similarity; a likely match is confirmed by voice ("haan" / "nahi") or the Yes/No buttons | COMPLETED AND VERIFIED (unit tests) |
+
+**Hinglish and Hindi synonyms** the parser knows include: chalao / laga do / baja do / bajao / sunao / play kar do / start karo (play); agla / next / aage (next); pichla / peeche (previous); roko / ruko / pause (pause); band karo (stop); awaaz badhao / zyada karo (louder); awaaz kam karo / dheere karo (quieter); gaana / geet / song. Devanagari and romanised input both work.
 
 All parser outputs are checked against the shared command schema (`packages/api-contracts/src/command.js`), so the parser can only produce known intents with valid parameters.
 
@@ -46,6 +56,8 @@ All parser outputs are checked against the shared command schema (`packages/api-
 | Keyboard | COMPLETED AND VERIFIED | Press **K** anywhere (outside a text box) to open SK with its text box ready, or use the SK AI page. Every command works typed. |
 | Spoken replies | IMPLEMENTED BUT NOT REAL-DEVICE VERIFIED | Device voices (`speechSynthesis`). The Hindi voice depends on the phone. |
 | Listening indicator | COMPLETED AND VERIFIED | Top bar shows Listening, Awake, Speaking or Paused, and one tap turns hands-free off. |
+| "SK heard" chip | COMPLETED AND VERIFIED (build and lint; component behaviour by e2e) | After a spoken command the top bar shows what SK heard and what it did, for 8 seconds. |
+| Wake phrases | COMPLETED AND VERIFIED (unit tests) | "Hey SK", "OK SK", "SK suno", "हे एसके सुनो". |
 | Hindi and Hinglish recognition accuracy | IMPLEMENTED BUT NOT REAL-DEVICE VERIFIED | Needs real speech on a real phone. |
 
 ## The "Hey SK" wake word: honest assessment
@@ -63,6 +75,8 @@ All parser outputs are checked against the shared command schema (`packages/api-
 
 ## Tests
 
+- `packages/music-engine/test/voice.test.js`: a 108-phrase phrasebook in English, Hindi and Hinglish (each must parse and pass the schema), schema rejections, fuzzy matching of misheard names, and the "Did you say …?" confirmation.
+- `apps/web/e2e/youtube-fallback.spec.js`: a request for a song no catalogue knows plays from YouTube in the same page (no new tab); free audio shows "Ad-free"; no key shows the hint.
 - `packages/music-engine/test/assistant.test.js`: wake phrase, every intent above, the brief's conversation, follow-up questions (mood choice, playlist choice), and schema validity. Rules only; no AI service.
 - `packages/music-engine/test/engine.test.js`: "Arijit Singh old songs" plays his earliest songs and says that nothing matched exactly.
 - `apps/web/src/app/routes.test.jsx`, `apps/web/src/features/assistant/voice.test.jsx`: commands through the real UI, with a mocked speech recogniser.
@@ -70,6 +84,8 @@ All parser outputs are checked against the shared command schema (`packages/api-
 
 ## Known gaps
 
-- Names spelled very differently from the catalogue ("arjit", "atif aslum") may not match. Search falls back to Apple's catalogue, which tolerates some misspellings.
+- Fuzzy matching covers the SK catalogue's songs, singers, films and actors. A name heard very differently from any of them falls back to Apple's catalogue, then YouTube search.
+- The browser's recogniser listens in one language at a time (Settings: en-IN or hi-IN). en-IN handles most Hinglish; switch to hi-IN for Devanagari.
+- Safari and iOS speech recognition is weaker and may need a tap every time; typing always works.
 - A mood said together with a play word ("sad songs bajao") plays directly instead of asking a follow-up question. This is deliberate: a direct request is answered directly.
 - Pakistan has no iTunes chart. When a listener in Pakistan asks for the charts, SK says so and plays the India chart.
