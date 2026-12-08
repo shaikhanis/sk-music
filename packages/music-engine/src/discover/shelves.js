@@ -62,6 +62,7 @@ export const SHELF_IDS = Object.keys(SHELVES);
 export const REGION_PAGES = {
   indian: { title: 'Indian Music', subtitle: 'Bollywood, classics, indie and India’s charts', shelves: ['top-india', 'bollywood-new', 'bollywood-romance', 'nineties-bollywood', 'retro-bollywood', 'indian-indie', 'ghazals', 'devotional', 'indian-classical', 'party-hits', 'punjabi-new'] },
   pakistani: { title: 'Pakistani Music', subtitle: 'Coke Studio, pop, sufi, rock and the new wave', shelves: ['coke-studio-pakistan', 'pakistani-pop', 'pakistani-new-wave', 'sufi-qawwali', 'ghazals', 'pakistani-classics', 'pakistani-rock', 'psl'] },
+  south: { title: 'South Hits', subtitle: 'Tamil, Telugu, Malayalam and Kannada hits', shelves: ['tamil', 'telugu', 'malayalam', 'kannada'] },
   regional: { title: 'Regional Music', subtitle: 'Songs in India’s many languages', shelves: ['punjabi-new', 'marathi', 'tamil', 'telugu', 'malayalam', 'kannada', 'bengali', 'gujarati', 'bhojpuri'] },
   international: { title: 'International', subtitle: 'Charts, pop, K-pop, Arabic, soundtracks and more', shelves: ['top-us', 'top-uk', 'global-pop', 'k-pop', 'j-pop', 'arabic', 'latin', 'hollywood-scores', 'rock', 'hip-hop', 'rnb', 'electronic', 'classical', 'top-uae'] },
   new: { title: 'New Releases', subtitle: 'Today’s charts and the newest songs from artists across SK', shelves: ['top-india', 'bollywood-new', 'punjabi-new', 'pakistani-pop', 'pakistani-new-wave', 'tamil', 'telugu', 'top-us', 'global-pop', 'k-pop', 'hip-hop'] },

@@ -7,6 +7,23 @@ import { Section } from '../../components/ui/Section.jsx';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { catalogue } from '../../services/engine.js';
 
+/** Every way into the music, in one row (each opens a page that plays). */
+const BROWSE = [
+  { to: '/artists', label: 'Singers' },
+  { to: '/movies', label: 'Movies' },
+  { to: '/actors', label: 'Heroes & heroines' },
+  { to: '/mood', label: 'Moods' },
+  { to: '/best-of/2026', label: 'Bollywood Best of Year' },
+  { to: '/explore/mood/romantic', label: 'Romantic' },
+  { to: '/explore/mood/party', label: 'Party' },
+  { to: '/explore/language/punjabi', label: 'Punjabi' },
+  { to: '/music/pakistani', label: 'Pakistani' },
+  { to: '/music/south', label: 'South hits' },
+  { to: '/explore/decade/1960s', label: 'Old classics' },
+  { to: '/explore/genre/ghazal', label: 'Ghazals' },
+  { to: '/explore/mood/devotional', label: 'Devotional' },
+];
+
 const DOORS = [
   { to: '/artists', icon: MicVocal, title: 'Singer Universe', text: 'Legends and new voices, with timelines and collaborations.' },
   { to: '/movies', icon: Clapperboard, title: 'Movie Music Universe', text: 'Soundtracks by film, year, composer and cast.' },
@@ -37,6 +54,16 @@ export default function ExplorePage() {
           </Link>
         ))}
       </div>
+
+      <Section id="ex-browse" title="Browse">
+        <nav className="sk-chip-row" aria-label="Browse sections">
+          {BROWSE.map((b) => (
+            <Link key={b.to} to={b.to} className="sk-chip">
+              {b.label}
+            </Link>
+          ))}
+        </nav>
+      </Section>
 
       <Section id="ex-moods" title="Moods">
         <div className="sk-moods">

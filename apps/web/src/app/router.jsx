@@ -12,6 +12,9 @@ const ArtistsPage = lazy(() => import('../pages/artist/ArtistsPage.jsx'));
 const ArtistPage = lazy(() => import('../pages/artist/ArtistPage.jsx'));
 const MoviesPage = lazy(() => import('../pages/movie/MoviesPage.jsx'));
 const MoviePage = lazy(() => import('../pages/movie/MoviePage.jsx'));
+const ActorsPage = lazy(() => import('../pages/actor/ActorsPage.jsx'));
+const ActorPage = lazy(() => import('../pages/actor/ActorPage.jsx'));
+const BestOfYearPage = lazy(() => import('../pages/discover/BestOfYearPage.jsx'));
 const AlbumPage = lazy(() => import('../pages/album/AlbumPage.jsx'));
 const PlaylistPage = lazy(() => import('../pages/playlist/PlaylistPage.jsx'));
 const MixPage = lazy(() => import('../pages/playlist/MixPage.jsx'));
@@ -66,6 +69,10 @@ export const routes = [
       { path: 'artist/:id', element: <ArtistPage /> },
       { path: 'movies', element: <MoviesPage /> },
       { path: 'movie/:id', element: <MoviePage /> },
+      { path: 'actors', element: <ActorsPage /> },
+      { path: 'actor/:id', element: <ActorPage /> },
+      { path: 'best-of', element: <BestOfYearPage /> },
+      { path: 'best-of/:year', element: <BestOfYearPage /> },
       { path: 'album/:id', element: <AlbumPage /> },
       { path: 'playlist/:id', element: <PlaylistPage /> },
       { path: 'mix/:id', element: <MixPage /> },

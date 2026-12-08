@@ -20,7 +20,8 @@
     "test:api": "vitest run --dir test",
     "dev:api": "npm run dev -w @sk/api",
     "preview:accounts": "npm run build && node apps/web/e2e/serve.mjs",
-    "verify:videos": "node scripts/verify-official-videos.mjs --check"
+    "verify:videos": "node scripts/verify-official-videos.mjs --check",
+    "seed:catalogue": "node scripts/build-catalogue-seed.mjs"
   },
   "engines": {
     "node": "22.x"
