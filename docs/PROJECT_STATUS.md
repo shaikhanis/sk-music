@@ -15,7 +15,7 @@
 | 7. Admin and catalogue automation | **Mostly done** | Server-enforced admin role: analytics, users (masked), providers and sync runs, catalogue review, audit log. Feature flags are browser-local and labelled. **Moderation and complaints are blocked** on uploads (see below). |
 | 8. Hardening | **Done for this scope** | See the security table in [ARCHITECTURE.md](ARCHITECTURE.md). Two real defects were found and fixed this round (reset-link poisoning; microphone blocked by the production header). `npm audit`: 0 vulnerabilities. |
 | 9. Deployment | **Live in guest mode** | <https://sk-music-plum.vercel.app> (Vercel project `sk-music`, repository root, deploys on every push to `main`). Pages, security headers and the API function are verified live. Accounts wait on MongoDB Atlas and the environment variables ([DEPLOYMENT.md](DEPLOYMENT.md)). |
-| 10. Mobile foundation | **Documented only** | [apps/mobile/README.md](../apps/mobile/README.md). No mobile code yet. |
+| 10. Mobile foundation | **Mobile web improved; native app documented only** | The web app was reworked for phones: a Back button on inner pages, Ask SK full width with Close on screen, the SK AI message box above the tab bar, and *Tap ▶ on the video* on iPhone-style browsers (tested on an emulated Pixel 7). Not yet tested on a real phone. Background and lock-screen play of YouTube is not possible ([KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md)). Native app: [apps/mobile/README.md](../apps/mobile/README.md), no code yet. |
 
 ## Working now (tested)
 
@@ -35,7 +35,7 @@
 | Item | Waiting for |
 | --- | --- |
 | Accounts, family and admin on the live site | MongoDB Atlas cluster; `MONGODB_URI`, `JWT_ACCESS_SECRET`, `PUBLIC_APP_URL`, `ADMIN_EMAILS`, `CRON_SECRET` in Vercel |
-| The last 19 catalogue songs, and new releases | `YOUTUBE_API_KEY` (Google Cloud) |
+| Any song outside the catalogue (new releases, Punjabi, old songs) and the last 19 catalogue songs | `YOUTUBE_API_KEY` (Google Cloud). The search UI is built and tested with recorded results |
 | Jamendo licensed audio | `JAMENDO_CLIENT_ID`, and a network that can reach api.jamendo.com |
 | Password-reset email delivery | `RESEND_API_KEY` and `EMAIL_FROM` on a verified domain |
 | OpenAI interpretation | `OPENAI_API_KEY` (paid) |

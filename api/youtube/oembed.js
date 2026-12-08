@@ -20,7 +20,8 @@ export default async function handler(req, res) {
       url.search = new URLSearchParams({ url: `https://www.youtube.com/watch?v=${id}`, format: 'json' }).toString();
       const { status, body } = await fetchJson(url);
       if (status === 401 || status === 403) return fail(res, 422, 'not_embeddable', 'The owner of this video does not allow it to be played on other sites.');
-      if (status !== 200) return fail(res, 404, 'not_found', 'This video is private, removed or does not exist.');
+      if (status === 400 || status === 404) return fail(res, 404, 'not_found', 'This video is private, removed or does not exist.');
+      if (status !== 200) return fail(res, 502, 'upstream_error', 'YouTube did not answer. Try again shortly.');
       track = normalizeYouTubeOEmbed(id, body);
       if (!track) return fail(res, 404, 'not_found', 'YouTube returned no details for this video.');
       cache.set(id, track);

@@ -12,7 +12,9 @@ These are deliberate boundaries of the current build. The app labels each of the
   - YouTube Data API quota (10,000 units a day by default) limits new lookups to about 95 a day before caching; each release sync uses about 101 units.
   - Jamendo's free API is for non-commercial use only.
   - Video owners can block embedding, and region restrictions apply.
-- **YouTube player must stay visible.** It cannot play in the background or with the screen locked. That is a YouTube policy, not a bug.
+- **YouTube player must stay visible.** It cannot play in the background, when you switch apps, or with the screen locked. YouTube's terms forbid it for embedded players, and phone browsers pause the video themselves. SK will not work around this. Background play needs YouTube's own app (YouTube Premium) or a licensed audio provider; the lock-screen controls in `mediaSession.js` already work for licensed audio (Jamendo).
+- **iPhone (and other strict browsers) need one tap on the video** the first time. The app says *Tap ▶ on the video*; after that, later songs start on their own. Android Chrome usually starts without it.
+- **"Every song, new or old" needs `YOUTUBE_API_KEY`.** Without it, only the 163 curated catalogue songs and pasted YouTube links play. With it, any song can be searched (official uploads only), within YouTube's daily quota: about 95 searches a day before caching, unless Google grants more.
 - **Jamendo was not tested live**: this network blocks api.jamendo.com.
 - **Small, hand-entered catalogue** (182 tracks, 93 films). Unverifiable credits are left blank. It must be replaced by a licensed metadata source before a public launch.
 - **Generated artwork only.** No official covers, posters or artist photos.

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isPlayable, validateTrack } from '@sk/api-contracts';
 import {
   createMusicEngine,
+  isOfficialUpload,
   licenseNameFromUrl,
   normalizeJamendoTrack,
   normalizeYouTubeOEmbed,
@@ -177,6 +178,21 @@ describe('smart source selection', () => {
     expect(selectSource(indie, [jam]).source.playbackType).toBe('direct_audio');
     const stranger = normalizeJamendoTrack(jmItem({ artist_name: 'Someone Else' }));
     expect(selectSource(indie, [stranger]).status).toBe('unavailable');
+  });
+
+  it('open search keeps only official uploads of ordinary song length', () => {
+    const up = (channelTitle, title = 'Lover', duration = 'PT3M30S') => yt({ id: 'Open0000001', snippet: { title, channelTitle }, contentDetails: { duration } });
+    for (const ch of ['Diljit Dosanjh - Topic', 'TaylorSwiftVEVO', 'Speed Records', 'T-Series Apna Punjab', 'Geet MP3', 'Saregama Music']) {
+      expect(isOfficialUpload(up(ch), 'lover diljit'), ch).toBe(true);
+    }
+    for (const ch of ['Diljit Dosanjh Fans', 'Punjabi Hits 2026', 'Lyrics Vibes', '']) {
+      expect(isOfficialUpload(up(ch), 'lover diljit'), ch).toBe(false);
+    }
+    expect(isOfficialUpload(up('Speed Records', 'Lover (Slowed + Reverb)'), 'lover')).toBe(false);
+    expect(isOfficialUpload(up('Speed Records', 'Lover (Slowed + Reverb)'), 'lover slowed reverb')).toBe(true);
+    expect(isOfficialUpload(up('Speed Records', 'Lover', 'PT45S'), 'lover')).toBe(false); // a short
+    expect(isOfficialUpload(up('Speed Records', 'Top Punjabi Songs', 'PT1H2M'), 'punjabi')).toBe(false); // a jukebox
+    expect(isOfficialUpload(yt({ id: 'NoEmbed0002', snippet: { channelTitle: 'Speed Records' }, status: { embeddable: false } }), 'x')).toBe(false);
   });
 
   it('builds a focused search query', () => {

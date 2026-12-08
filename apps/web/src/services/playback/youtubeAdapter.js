@@ -8,7 +8,9 @@
  */
 const API_SRC = 'https://www.youtube.com/iframe_api';
 const PLAYER_HOST = 'https://www.youtube-nocookie.com';
-const BLOCKED_AFTER_MS = 6000;
+// A video that has not even started buffering after this long was blocked by the browser's
+// autoplay rules (iPhone Safari and others need one tap on the video itself).
+const BLOCKED_AFTER_MS = 3000;
 
 let apiPromise = null;
 /** Loads the IFrame Player API script once. */

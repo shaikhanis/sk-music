@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import providersHandler from '../api/providers.js';
 import youtubeSearchHandler, { searchYouTube } from '../api/youtube/search.js';
 import oembedHandler from '../api/youtube/oembed.js';
@@ -85,6 +85,21 @@ describe('/api/youtube/oembed', () => {
   it('rejects anything that is not a video id', async () => {
     const r = await call(oembedHandler, '/api/youtube/oembed?id=../../etc', { ip: '10.0.0.4' });
     expect(r.status).toBe(400);
+  });
+
+  it('tells a busy YouTube apart from a removed video', async () => {
+    const answers = { busyVideo0A: 429, goneVideo0A: 404, privVideo0A: 401 };
+    vi.stubGlobal('fetch', async (url) => ({ status: answers[new URL(url).searchParams.get('url').split('v=')[1]], json: async () => ({}) }));
+    try {
+      const codes = {};
+      for (const id of Object.keys(answers)) {
+        const r = await call(oembedHandler, `/api/youtube/oembed?id=${id}`, { ip: '10.0.0.14' });
+        codes[id] = [r.status, r.body?.error?.code];
+      }
+      expect(codes).toEqual({ busyVideo0A: [502, 'upstream_error'], goneVideo0A: [404, 'not_found'], privVideo0A: [422, 'not_embeddable'] });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

@@ -1,6 +1,6 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Bell, LogIn, LogOut, Mic, Moon, Settings, Shield, Sun, User, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, Bell, LogIn, LogOut, Mic, Moon, Settings, Shield, Sun, User, UserPlus, Users } from 'lucide-react';
 import { Logo } from '../brand/Logo.jsx';
 import { CommandBar } from '../search/CommandBar.jsx';
 import { IconButton } from '../ui/Button.jsx';
@@ -63,6 +63,18 @@ function NotificationBell() {
   );
 }
 
+/** The tab-bar destinations: everything else gets a Back button on phones and tablets. */
+const TAB_ROOTS = new Set(['/', '/search', '/assistant', '/explore', '/library']);
+
+function BackButton() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  if (TAB_ROOTS.has(pathname)) return null;
+  // React Router numbers history entries; with nothing to go back to (a shared link), go home.
+  const canGoBack = (window.history.state?.idx ?? 0) > 0;
+  return <IconButton icon={ArrowLeft} label="Back" className="sk-topbar__back" onClick={() => (canGoBack ? navigate(-1) : navigate('/'))} />;
+}
+
 export function TopBar() {
   const dispatch = useDispatch();
   const theme = useSelector((s) => s.settings.theme);
@@ -70,6 +82,7 @@ export function TopBar() {
   const isDark = theme !== 'light';
   return (
     <header className="sk-topbar">
+      <BackButton />
       <Link to="/" className="sk-topbar__brand" aria-label="SK Music Universe home">
         <Logo compact />
       </Link>

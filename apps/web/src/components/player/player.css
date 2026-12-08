@@ -647,6 +647,28 @@
 .sk-yt-stage[hidden] {
   display: none;
 }
+.sk-yt-stage__tap {
+  margin: 0;
+  padding: 6px var(--sk-space-3);
+  font-size: var(--sk-text-sm);
+  font-weight: var(--sk-weight-semibold);
+  color: var(--sk-text);
+  background: var(--sk-accent-soft);
+}
+.sk-yt-stage.needs-tap {
+  box-shadow: 0 0 0 2px var(--sk-highlight), var(--sk-shadow-3);
+  animation: sk-tap-pulse 1.6s ease-in-out infinite;
+}
+@keyframes sk-tap-pulse {
+  50% {
+    box-shadow: 0 0 0 6px var(--sk-highlight-soft), var(--sk-shadow-3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-yt-stage.needs-tap {
+    animation: none;
+  }
+}
 .sk-yt-stage__head {
   display: flex;
   align-items: center;

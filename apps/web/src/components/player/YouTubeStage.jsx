@@ -45,6 +45,8 @@ export function YouTubeStage() {
   const inSlot = Boolean(fullscreen && slot);
   const rect = useSlotRect(inSlot ? slot : null);
   const visible = playback.playbackType === 'youtube_embed' && VISIBLE.has(playback.status);
+  // The browser blocked autoplay (iPhone Safari and others): only a tap on YouTube's own player starts it.
+  const needsTap = visible && playback.needsGesture;
 
   const setHost = useCallback((el) => {
     hostRef.current = el;
@@ -59,7 +61,7 @@ export function YouTubeStage() {
   const style = inSlot && rect ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height } : undefined;
 
   return (
-    <section className={`sk-yt-stage ${inSlot ? 'is-in-slot' : ''}`} hidden={!visible} style={style} aria-label="Official YouTube video" data-testid="youtube-stage">
+    <section className={`sk-yt-stage ${inSlot ? 'is-in-slot' : ''} ${needsTap ? 'needs-tap' : ''}`} hidden={!visible} style={style} aria-label="Official YouTube video" data-testid="youtube-stage">
       {!inSlot && (
         <header className="sk-yt-stage__head">
           <span className="sk-source-badge sk-source-badge--youtube_embed">
@@ -69,6 +71,11 @@ export function YouTubeStage() {
             <X size={16} aria-hidden="true" />
           </button>
         </header>
+      )}
+      {needsTap && (
+        <p className="sk-yt-stage__tap" role="status">
+          Tap ▶ on the video once to start. Your browser needs one tap on YouTube&apos;s player; after that, songs start on their own.
+        </p>
       )}
       <div className="sk-yt-stage__frame" ref={setHost} />
     </section>

@@ -14,6 +14,41 @@ import { streamsActions, RESOLUTION_TTL_MS } from '../../features/streams/stream
  *
  * @returns {Promise<{status: 'resolved', source: object, why: string|null} | {status: 'unavailable', reason: string}>}
  */
+// Answers that mean the curated video really is gone or blocked (anything else is a failed check).
+const CURATED_GONE = new Set(['not_found', 'not_embeddable', 'invalid_id']);
+
+function curatedSource(videoId, song) {
+  const artist = song.artistNames.join(', ') || 'YouTube';
+  return {
+    id: `youtube:${videoId}`,
+    title: song.title,
+    artist,
+    artistIds: [],
+    album: null,
+    artwork: null,
+    duration: song.durationSec ?? 0,
+    durationSec: song.durationSec ?? 0,
+    year: null,
+    genres: [],
+    moods: [],
+    provider: 'youtube',
+    providerTrackId: videoId,
+    playbackType: 'youtube_embed',
+    playbackAvailability: 'available',
+    streamUrl: null,
+    rights: {
+      streaming: true,
+      download: false,
+      commercialUse: false,
+      license: 'YouTube Terms of Service (official embedded player)',
+      licenseUrl: 'https://www.youtube.com/t/terms',
+      attribution: 'Official upload on YouTube',
+      sourceUrl: `https://www.youtube.com/watch?v=${videoId}`,
+    },
+    sourceMeta: { channelTitle: null, channelId: null, licensedContent: true },
+  };
+}
+
 export function createSourceResolver({ api, catalogue, getState, dispatch }) {
   const inFlight = new Map();
 
@@ -43,14 +78,21 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     return { status: 'resolved', source, why };
   }
 
-  /** The curated official upload, if it is still public, embeddable and official. No API key needed. */
+  /**
+   * The curated official upload, if it is still public, embeddable and official. No API key needed.
+   * When the check itself cannot run right now (offline, rate limited, YouTube busy), the upload
+   * verified when it was curated is used as is: YouTube's own player reports a removed video.
+   */
   async function resolveCurated(track, song) {
     const videoId = officialVideoFor(track.id);
     if (!videoId || typeof api.lookupYouTube !== 'function') return null;
     const res = await api.lookupYouTube(videoId).catch(() => null);
-    if (!res?.ok || !res.data) return null;
-    const result = selectSource(song, [res.data]);
-    return result.status === 'resolved' ? adoptSource(track, result.source, result.why) : null;
+    if (res?.ok && res.data) {
+      const result = selectSource(song, [res.data]);
+      return result.status === 'resolved' ? adoptSource(track, result.source, result.why) : null;
+    }
+    if (CURATED_GONE.has(res?.error?.code)) return null;
+    return adoptSource(track, curatedSource(videoId, song), 'the official upload chosen for this song');
   }
 
   async function resolveCatalogueSong(track) {

@@ -106,6 +106,17 @@ describe('curated official uploads', () => {
     expect(await resolver.resolve(CURATED.trackId)).toEqual({ status: 'unavailable', reason: 'not_configured' });
   });
 
+  it('still plays the verified upload when the check cannot run right now', async () => {
+    for (const lookup of [() => ({ ok: false, error: { code: 'rate_limited' } }), () => ({ ok: false, error: { code: 'network_error' } }), () => Promise.reject(new Error('offline'))]) {
+      const { resolver } = setup({ providers: noSearch, lookup });
+      const r = await resolver.resolve(CURATED.trackId);
+      expect(r.status).toBe('resolved');
+      expect(r.source.providerTrackId).toBe(CURATED.videoId);
+      expect(r.source.playbackType).toBe('youtube_embed');
+      expect(r.source.title).toBe(curatedSong.title);
+    }
+  });
+
   it('refuses the video if it is no longer official or is another version', async () => {
     const cases = [
       [curatedSong.title, 'Random Reuploads'],

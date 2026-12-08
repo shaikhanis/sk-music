@@ -112,6 +112,28 @@
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
+}
+.sk-convo,
+.sk-convo__suggest {
+  min-width: 0;
+}
+
+/* Phones: the message box stays in view above the tab bar (and the mini-player when one shows). */
+@media (max-width: 767.98px) {
+  .sk-assistant-page .sk-convo__list {
+    min-height: 140px;
+    max-height: 46dvh;
+  }
+  .sk-assistant-page .sk-convo__form {
+    position: sticky;
+    bottom: calc(var(--sk-tabbar-height) + var(--sk-safe-bottom) + 8px);
+    z-index: 2;
+    background: var(--sk-surface-raised);
+  }
+  html:has(.sk-dock:not(.sk-dock--idle)) .sk-assistant-page .sk-convo__form {
+    bottom: calc(var(--sk-tabbar-height) + var(--sk-safe-bottom) + 64px + 16px);
+  }
 }
 .sk-convo__msg {
   display: flex;

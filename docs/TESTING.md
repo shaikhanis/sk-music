@@ -1,6 +1,6 @@
 # Testing
 
-**Last full run:** 2026-12-08, on the final code of the Phase 3–7 work.
+**Last full run:** 2026-12-08, after the mobile round (Back buttons, phone layout, tap-to-start, YouTube search for any song).
 
 | | |
 | --- | --- |
@@ -16,12 +16,12 @@ These results come from actually running the commands at the end of this page.
 | Check | Command | Result |
 | --- | --- | --- |
 | Lint | `npm run lint` | **Pass**: 0 errors, 0 warnings |
-| Unit and integration tests | `npm test` | **Pass**: 227 tests in 22 files |
+| Unit and integration tests | `npm test` | **Pass**: 230 tests in 22 files |
 | Production build | `npm run build` | **Pass**: 2,367 modules. The entry chunk is 106 kB (34 kB gzip) |
-| End-to-end tests | `npm run e2e` | **Pass**: 73 of 73 in one run (4.5 min, 3 workers), including the 6 live-YouTube tests. Offline mode (`SK_E2E_OFFLINE=1`): 67 pass, 6 skipped |
+| End-to-end tests | `npm run e2e` | **Pass**: 79 of 79 in one run (4.1 min), including the 7 live-YouTube tests. Offline mode (`SK_E2E_OFFLINE=1`) was not re-run this round |
 | Dependency audit | `npm audit` | **0 vulnerabilities** |
 
-## Unit and integration tests (227)
+## Unit and integration tests (230)
 
 | Workspace | File | Tests | What it covers |
 | --- | --- | --- | --- |
@@ -35,13 +35,13 @@ These results come from actually running the commands at the end of this page.
 | `@sk/web` | `src/app/routes.test.jsx` | 45 | Every route renders through the real router with no React console errors, including the new account, settings, notifications and shared-playlist routes. **Account flows against a stand-in API:** client validation, the server's error shown, the password never kept in state, sign-in loads the account library, the guest-import box is off by default, an external `next` link is never followed, a like is mirrored to the API, and the "accounts not available" state. **Admin gate:** guests and non-admins are refused, and the sample preview appears only without accounts. |
 | `@sk/web` | `src/features/assistant/voice.test.jsx` | 5 | Voice input with a **stand-in SpeechRecognition** (jsdom has none): the consent notice, the live transcript, a spoken command runs and is marked as voice, a blocked microphone is explained, the Hindi recogniser, and a clear message when the browser has no speech support. A Devanagari request resolves to catalogue songs. |
 | `@sk/web` | `src/services/playback/controller.test.js` | 14 | One active adapter, generation tokens, no substitution, queue rules, YouTube control sync, history consent, and the new "stop after each song" setting. |
-| `@sk/web` | `slices.test.js`, `persistence.test.js`, `sourceResolver.test.js` | 21 + 4 + 10 | Reducer rules, persistence safety, source selection. **Curated official uploads:** play with no API key, are checked again before use, are refused if removed or no longer official, fall back to search, and respect the YouTube-off setting. |
-| `@sk/music-engine` | `engine.test.js`, `providers.test.js`, `transliterate.test.js`, `officialVideos.test.js` | 35 + 19 + 3 + 2 | Catalogue contract, search, intents, source selection (**fan channels that use an artist's name, club mixes, BPM edits, re-recordings and dubs are refused; the composer's Topic channel is accepted**), the curated-upload list (real songs, valid unique ids), Devanagari → Hinglish transliteration ("अरिजीत सिंह" → "arijit singh" plays Arijit Singh). |
+| `@sk/web` | `slices.test.js`, `persistence.test.js`, `sourceResolver.test.js` | 21 + 4 + 11 | Reducer rules, persistence safety, source selection. **Curated official uploads:** play with no API key, are checked again before use, are refused if removed or no longer official, fall back to search, respect the YouTube-off setting, and **still play when the check itself fails (offline, rate limited, YouTube busy)**. |
+| `@sk/music-engine` | `engine.test.js`, `providers.test.js`, `transliterate.test.js`, `officialVideos.test.js` | 35 + 20 + 3 + 2 | Catalogue contract, search, intents, source selection (**fan channels that use an artist's name, club mixes, BPM edits, re-recordings and dubs are refused; the composer's Topic channel is accepted**; open YouTube search keeps only Topic, VEVO and label uploads of song length), the curated-upload list (real songs, valid unique ids), Devanagari → Hinglish transliteration ("अरिजीत सिंह" → "arijit singh" plays Arijit Singh). |
 | `@sk/api-contracts` | `contracts.test.js` | 8 | Track, provider and command validators. |
-| root | `test/api.test.js` | 10 | Provider lookup functions: no key revealed, validation, quota mapping, licence filtering. |
+| root | `test/api.test.js` | 11 | Provider lookup functions: no key revealed, validation, quota mapping, licence filtering. oEmbed tells a busy YouTube (502) apart from a removed (404) or blocked (422) video. |
 | root | `test/vercel-config.test.js` | 4 | The production headers in `vercel.json`: **microphone allowed for this site only**, strict CSP, API rewrite before the SPA fallback, function and cron configuration. |
 
-## End-to-end tests (73)
+## End-to-end tests (79)
 
 They run against the **production build** (`vite preview`) with the **real API** and an in-memory MongoDB, started by `apps/web/e2e/serve.mjs`.
 
@@ -54,8 +54,10 @@ They run against the **production build** (`vite preview`) with the **real API**
 | `playback.spec.js` | 7 | **"Mere Sapno Ki Rani" plays its verified official upload with no YouTube API key and no search.** Live official YouTube embed: plays, pauses, full-screen, close, provider switching, mobile layout, *Playback unavailable* without a provider. |
 | `security.spec.js` | 6 | Pages and live YouTube playback under the exact CSP from `vercel.json`. No request leaves the origin unless the listener asks for a recording. A failed sign-in shows the server's error, and the password is never stored. |
 | `player.spec.js`, `accessibility.spec.js` | 3 + 4 | Player controls, assistant, search. Skip link, focus trap, reduced motion, light theme. |
+| `mobile.spec.js` | 5 | On a **Pixel 7** (touch, 412 px): Ask SK opens full width with its Close button on screen and closes. The SK AI message box stays above the tab bar. **Inner pages have a Back button** (a deep link with no history goes home; otherwise back to the previous page); tab pages have none. **YouTube search for a song outside the catalogue keeps only official uploads** (lyric channels, slowed/reverb and shorts are left out and counted). Without a key, the page says what is needed. |
+| `mobile-autoplay.spec.js` | 1 (live) | A phone browser that only lets video start from a tap inside the player (`--autoplay-policy=user-gesture-required`, as on iPhone): the app says *Tap ▶ on the video*, one tap starts it, and the next song then starts by itself. |
 
-`SK_E2E_OFFLINE=1` skips the 6 tests that need youtube.com. CI sets it because YouTube may challenge data-centre IPs.
+`SK_E2E_OFFLINE=1` skips the 7 tests that need youtube.com. CI sets it because YouTube may challenge data-centre IPs.
 
 ## Live deployment (2026-12-08)
 
@@ -72,7 +74,13 @@ Against <https://sk-music-plum.vercel.app>, guest mode (no database or keys conf
 
 The accounts spec was not run live, for the same reason.
 
-## Defects found by these tests and fixed (this round)
+## Defects found in the mobile round and fixed
+
+1. **A verified song showed *Playback unavailable* when the check failed.** The oEmbed endpoint reported every non-200 answer from YouTube (including 429 and 5xx) as "not found", and the player then gave up. A busy YouTube now answers 502, and a failed check falls back to the verified upload; YouTube's own player still reports a removed video.
+2. **No way back on phones.** Inner pages (film, artist, album, playlist, settings…) had no Back button on mobile. Added to the top bar below 1024 px.
+3. **iPhone-style browsers looked stuck on "Buffering…" for 6 s**, then said "Press play", which did nothing because only a tap on YouTube's player counts. The app now says *Tap ▶ on the video* after 3 s and highlights the video.
+
+## Defects found by these tests and fixed (earlier round)
 
 1. **Password-reset poisoning.** The reset link used the request's `Host` header when `PUBLIC_APP_URL` was missing, so an attacker could make SK email a link to their own site. It now uses configuration only, and a test sends a forged `Host` header.
 2. **Microphone blocked in production.** `vercel.json` sent `Permissions-Policy: microphone=()`, which would have disabled voice input on Vercel. Local previews do not send that header, so it would not have shown up in testing. It is now `microphone=(self)`, guarded by a test.

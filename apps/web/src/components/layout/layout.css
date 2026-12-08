@@ -246,6 +246,22 @@
     display: none;
   }
 }
+.sk-topbar__back {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: calc(var(--sk-space-2) * -1);
+}
+@media (min-width: 1024px) {
+  .sk-topbar__back {
+    display: none;
+  }
+}
+@media (max-width: 767.98px) {
+  .sk-topbar {
+    background: color-mix(in srgb, var(--sk-bg) 96%, transparent);
+  }
+}
 .sk-topbar__search {
   flex: 1;
   min-width: 0;

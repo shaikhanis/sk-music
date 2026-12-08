@@ -60,10 +60,20 @@ Ties go to licensed direct audio. If nothing passes, the answer is `unavailable 
 `packages/music-engine/src/playback/officialVideos.js` maps **163 of the 182** catalogue songs to an official, embeddable YouTube upload of that exact recording: mostly the label-distributed "*Artist* - Topic" upload, otherwise the artist's own channel or a record label's channel.
 
 - **How the list was made.** Candidate videos came from web searches. `scripts/verify-official-videos.mjs` kept only videos that YouTube's public oEmbed endpoint reports as public and embeddable *and* that pass `selectSource` above for the song. Every pick was then reviewed by hand; two that passed the rules but were the wrong song or album version are rejected in the script.
-- **At play time** the resolver checks the entry again through `/api/youtube/oembed` and the same matcher. If the video was removed, made private, blocked from embedding or moved to an unofficial channel, it is not used: SK falls back to search (with a key) or shows *Playback unavailable*.
+- **At play time** the resolver checks the entry again through `/api/youtube/oembed` and the same matcher. If the video was removed, made private, blocked from embedding or moved to an unofficial channel, it is not used: SK falls back to search (with a key) or shows *Playback unavailable*. If the check itself cannot run (offline, SK's rate limit, YouTube answering 429 or 5xx), the verified ID is used as is; YouTube's own player reports a removed video.
 - **Re-check the list** with `npm run verify:videos` (exits 1 if any entry fails). Labels sometimes delete or re-upload videos, so run it before a release and periodically.
 - **Not covered (19 songs):** no official upload that allows embedding was found, or the search budget ran out before they were searched: Mere Khwabon Mein, Ajeeb Dastan Hai Yeh, Gun Guna Rahe Hain Bhanware, Ae Mere Humsafar, Mile Sur Mera Tumhara, Badtameez Dil, London Thumakda, Tumi Jaake Bhalobasho, Srivalli, Chaleya, Satranga, Chinna Chinna Aasai, Uyire Uyire, Shree Hanuman Chalisa, Love Story, Fix You, Someone Like You, Titanium, Bohemian Rhapsody. With `YOUTUBE_API_KEY` they are looked up by search; otherwise they show *Playback unavailable*.
 - Many labels block embedding of their "video song" uploads, so those can never play on another website; the Topic uploads usually allow it.
+
+## Any other song: YouTube search (needs `YOUTUBE_API_KEY`)
+
+On the Search page, **Search YouTube for "…"** (below the catalogue results) asks `/api/youtube/search` for up to 10 videos. When the catalogue has no match, it runs by itself. Only **official uploads** are shown (`isOfficialUpload` in `selectSource.js`):
+
+- the artist's "- Topic" channel, a VEVO channel, or a known label channel (T-Series, Saregama, Zee Music, Sony Music India, Speed Records, White Hill, Geet MP3, Saga Music, Jass Records, Humble Music, Tips Punjabi and others);
+- not a cover, remix, slowed/reverb, lyric video, short, jukebox or other version;
+- between 1 and 15 minutes long.
+
+The page says how many uploads were left out. Each search costs 100 of the default 10,000 daily quota units, about 95 searches a day; results are cached for 24 hours. Google can grant more quota on request.
 
 ## Server functions (`api/`)
 

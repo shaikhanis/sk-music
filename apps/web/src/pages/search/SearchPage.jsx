@@ -174,7 +174,7 @@ function Results({ query }) {
           </span>
         )}
       </EmptyState>
-      <StreamingResults query={query} />
+      <StreamingResults query={query} autoRun />
       </>
     );
   }
@@ -328,7 +328,7 @@ export default function SearchPage() {
         <div className="sk-search-mobile">
           <CommandBar />
         </div>
-        <DemoNotice compact>Catalogue results come from the SK demo catalogue ({catalogue.stats().tracks} songs). Each song plays only if an authorised recording is found; paste a YouTube link to play it in the official player.</DemoNotice>
+        <DemoNotice compact>Results come first from the SK catalogue ({catalogue.stats().tracks} songs). For any other song, new or old, use “Search YouTube” below the results: it finds official uploads only. A pasted YouTube link also plays.</DemoNotice>
       </header>
       {isLink ? <StreamingResults key={query} query={query} /> : query ? <Results key={query} query={query} /> : <SearchHome />}
     </div>

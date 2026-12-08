@@ -282,6 +282,8 @@
   inset: 0;
   z-index: var(--sk-z-modal);
   display: grid;
+  /* One column that never grows past the screen, so wide content cannot push the close button off it. */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: var(--sk-space-4);
 }
@@ -296,6 +298,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
   width: min(100%, 480px);
   max-height: min(86dvh, 720px);
   background: var(--sk-surface-raised);
@@ -375,6 +379,14 @@
   .sk-modal--drawer .sk-modal__panel {
     border-radius: 0;
     width: 100%;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: var(--sk-safe-bottom);
+  }
+  /* A large, always-visible close button on phones. */
+  .sk-modal__header .sk-icon-btn {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 @keyframes sk-fade {

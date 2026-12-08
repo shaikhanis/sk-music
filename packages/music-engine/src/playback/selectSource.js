@@ -16,6 +16,8 @@ export const OFFICIAL_LABEL_CHANNELS = [
   'white hill music', 'desi melodies', 'dharma productions', 'excel entertainment', 'zee music marathi', 'everest marathi',
   'sony music entertainment', 'warner music india', 'atlantic records', 'republic records', 'columbia records',
   'interscope records', 'island records', 'capitol records', 'rca records', 'def jam recordings', 'hybe labels',
+  // Punjabi labels
+  'geet mp3', 'saga music', 'jass records', 'humble music', 'tips punjabi',
 ];
 
 /** Words that mark a different rendition. Allowed only when the catalogue title has them too. */
@@ -153,4 +155,25 @@ export function selectSource(song, candidates = []) {
 /** Builds the search query used to look for official versions of a catalogue song. */
 export function sourceQuery(song) {
   return [song.title.replace(/\(.*?\)/g, '').trim(), song.artistNames[0], song.movieTitle].filter(Boolean).join(' ').slice(0, 120);
+}
+
+/** Open searches are limited to tracks of ordinary song length: no shorts, no jukeboxes or full albums. */
+const SONG_LENGTH = { min: 60, max: 15 * 60 };
+
+/**
+ * For an open search ("all songs", not a catalogue song): keeps only uploads that are official
+ * by their channel alone and are not another version of what was asked for. Accepted: YouTube's
+ * auto-generated "<Artist> - Topic" channels (label-distributed recordings), VEVO channels, and
+ * known record-label channels. Fan, lyric, cover and re-upload channels are left out.
+ */
+export function isOfficialUpload(candidate, query = '') {
+  if (!candidate || candidate.provider !== 'youtube' || !isPlayable(candidate)) return false;
+  if (isOtherVersion(query, candidate.title)) return false;
+  if (candidate.duration > 0 && (candidate.duration < SONG_LENGTH.min || candidate.duration > SONG_LENGTH.max)) return false;
+  const channel = candidate.sourceMeta?.channelTitle ?? '';
+  const channelClean = clean(channel);
+  if (!channelClean) return false;
+  if (/\s-\s*topic$/i.test(channel)) return true;
+  if (squash(channelClean).endsWith('vevo')) return true;
+  return OFFICIAL_LABEL_CHANNELS.map(clean).some((l) => channelClean === l || channelClean.startsWith(`${l} `));
 }

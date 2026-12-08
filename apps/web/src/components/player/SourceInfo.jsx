@@ -29,7 +29,7 @@ const STATUS_TEXT = {
 
 /** One line describing what the player is doing when it is not simply playing. */
 export function PlaybackStatusLine({ compact = false, className = '' }) {
-  const { status, message, needsGesture } = usePlaybackStatus();
+  const { status, message, needsGesture, playbackType } = usePlaybackStatus();
   let content = null;
   if (status === 'unavailable') {
     content = (
@@ -42,7 +42,7 @@ export function PlaybackStatusLine({ compact = false, className = '' }) {
       </>
     );
   } else if (needsGesture) {
-    content = <span className="sk-truncate">Press play to start the recording.</span>;
+    content = <span className="sk-truncate">{playbackType === 'youtube_embed' ? 'Tap ▶ on the video to start' : 'Press play to start the recording.'}</span>;
   } else if (STATUS_TEXT[status]) {
     content = (
       <>
