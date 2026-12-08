@@ -15,7 +15,12 @@ process.env.ADMIN_EMAILS = 'admin@example.test';
 // "test" turns off rate limits (every e2e request comes from one address) and the Secure cookie flag (http://localhost).
 process.env.NODE_ENV = 'test';
 
-const server = await preview({ configFile: fileURLToPath(new URL('../vite.config.js', import.meta.url)), preview: { port: 4173, strictPort: true } });
+// `root` is explicit so this also works when started from the repository root (npm run preview:accounts).
+const server = await preview({
+  root: fileURLToPath(new URL('..', import.meta.url)),
+  configFile: fileURLToPath(new URL('../vite.config.js', import.meta.url)),
+  preview: { port: 4173, strictPort: true },
+});
 server.printUrls();
 
 async function stop() {
