@@ -53,9 +53,16 @@ export default function AudioSettingsPage() {
         </div>
         <Switch
           label="Play 30-second previews when the full song is unavailable"
-          description="If SK finds no authorised full-length source, it plays Apple’s 30-second preview of the same recording, labelled “Preview · 30 s”. Off: the song shows “Playback unavailable” instead."
+          description="If SK finds no authorised full-length source, it offers Apple’s 30-second preview of the same recording, labelled “Preview · 30 s”. Off: the song shows “Playback unavailable” instead."
           checked={s.allowPreviews !== false}
-          onChange={(v) => set({ allowPreviews: v, ...(v ? {} : { preferBackgroundAudio: false }) })}
+          onChange={(v) => set({ allowPreviews: v, ...(v ? {} : { preferBackgroundAudio: false, autoPreview: false }) })}
+        />
+        <Switch
+          label="Play those previews without asking"
+          disabled={s.allowPreviews === false}
+          description="Off: when the full song can’t be found, SK asks “Full song playback unavailable. Play 30-second preview?” and waits. On: the preview plays straight away, still labelled “Preview · 30 s”."
+          checked={Boolean(s.autoPreview)}
+          onChange={(v) => set({ autoPreview: v })}
         />
         <Switch
           label="Prefer audio that keeps playing with the screen off"

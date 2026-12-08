@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { normalizeYouTubeOEmbed, normalizeYouTubeVideo } from '@sk/music-engine';
+import { normalizeJamendoTrack, normalizeYouTubeOEmbed, normalizeYouTubeVideo } from '@sk/music-engine';
 import { createAppStore } from '../../app/store.js';
 import { settingsActions } from '../../features/settings/settingsSlice.js';
 import { catalogue } from '../engine.js';
@@ -23,9 +23,12 @@ const video = (id, title, channelTitle) =>
     status: { embeddable: true, privacyStatus: 'public', uploadStatus: 'processed' },
   });
 
-function setup({ providers = { youtube: { search: true }, jamendo: { search: false } }, youtube = { ok: true, data: [] }, lookup } = {}) {
+// autoPreview: these tests check the order of fallbacks, so a found preview plays at once. The
+// "Play 30-second preview?" offer has its own tests below.
+function setup({ providers = { youtube: { search: true }, jamendo: { search: false } }, youtube = { ok: true, data: [] }, jamendo = { ok: true, data: [] }, lookup, official, autoPreview = true } = {}) {
   const store = createAppStore({ persist: false });
-  const calls = { providers: 0, youtube: 0, lookups: [] };
+  store.dispatch(settingsActions.updateSettings({ autoPreview }));
+  const calls = { providers: 0, youtube: 0, lookups: [], official: [] };
   const api = {
     providers: async () => {
       calls.providers += 1;
@@ -35,7 +38,13 @@ function setup({ providers = { youtube: { search: true }, jamendo: { search: fal
       calls.youtube += 1;
       return youtube;
     },
-    searchJamendo: async () => ({ ok: true, data: [] }),
+    searchJamendo: async () => jamendo,
+    ...(official && {
+      officialYouTube: async (title) => {
+        calls.official.push(title);
+        return official(title);
+      },
+    }),
     ...(lookup && {
       lookupYouTube: async (id) => {
         calls.lookups.push(id);
@@ -185,5 +194,55 @@ describe('curated official uploads', () => {
     store.dispatch(settingsActions.updateSettings({ allowYouTube: false }));
     expect(await resolver.resolve(CURATED.trackId)).toEqual(previewOf(curatedSong, 'youtube_disabled'));
     expect(calls.lookups).toEqual([]);
+  });
+});
+
+// The keyless lookup's answers (Wikidata-recorded ids, checked by oEmbed): recorded shapes, mocked.
+const oembed = (id, title, author) => normalizeYouTubeOEmbed(id, { title, author_name: author, thumbnail_url: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` });
+
+describe('full songs before previews', () => {
+  it('plays an official upload that Wikidata records, without a YouTube API key', async () => {
+    const official = () => ({ ok: true, data: [oembed('Wiki0000001', `${song.title} (Official Audio)`, `${artist} - Topic`)] });
+    const { resolver, calls } = setup({ providers: noProviders, official });
+    const r = await resolver.resolve(song.id);
+    expect(r).toMatchObject({ status: 'resolved', source: { id: 'youtube:Wiki0000001', playbackType: 'youtube_embed' } });
+    expect(r.why).toMatch(/topic/i);
+    expect(calls.official).toEqual([song.title]);
+  });
+
+  it('refuses a fan upload or a cover found that way, and offers the preview instead', async () => {
+    const official = () => ({ ok: true, data: [oembed('Fan00000001', `${song.title} | ${artist}`, 'Old Songs Forever'), oembed('Cov00000001', `${song.title} cover`, `${artist} - Topic`)] });
+    const { resolver } = setup({ providers: noProviders, official, autoPreview: false });
+    expect(await resolver.resolve(song.id)).toMatchObject({ status: 'unavailable', reason: 'preview_offer' });
+  });
+
+  it('plays a full-length Jamendo recording by the same artist (licensed audio)', async () => {
+    const track = normalizeJamendoTrack({
+      id: 555,
+      name: song.title,
+      artist_name: artist,
+      duration: song.durationSec,
+      audio: 'https://prod-1.storage.jamendo.com/?trackid=555&format=mp31',
+      license_ccurl: 'https://creativecommons.org/licenses/by-nc-sa/3.0/',
+    });
+    expect(track).toBeTruthy();
+    const { resolver } = setup({ providers: { youtube: { search: false }, jamendo: { search: true } }, jamendo: { ok: true, data: [track] } });
+    const r = await resolver.resolve(song.id);
+    expect(r).toMatchObject({ status: 'resolved', source: { provider: 'jamendo', playbackType: 'direct_audio' } });
+    expect(r.source.isPreview).toBeFalsy();
+  });
+
+  it('asks before playing a preview: "Full song playback unavailable. Play 30-second preview?"', async () => {
+    const { resolver } = setup({ providers: noProviders, autoPreview: false });
+    const offer = await resolver.resolve(song.id);
+    expect(offer).toMatchObject({ status: 'unavailable', reason: 'preview_offer', fullReason: 'not_configured', preview: { isPreview: true, title: song.title } });
+    // The listener says yes: the labelled preview plays.
+    resolver.acceptPreview(song.id);
+    expect(await resolver.resolve(song.id)).toEqual(previewOf(song, 'not_configured'));
+  });
+
+  it('a song with neither a full source nor a preview is simply unavailable', async () => {
+    const { resolver } = setup({ providers: noProviders, autoPreview: false });
+    expect(await resolver.resolve(bare.id)).toEqual({ status: 'unavailable', reason: 'not_configured' });
   });
 });

@@ -20,6 +20,15 @@ export const OFFICIAL_LABEL_CHANNELS = [
   'geet mp3', 'saga music', 'jass records', 'humble music', 'tips punjabi',
 ];
 
+/**
+ * Official channels accepted by their EXACT name only (no "starts with"), because fan channels
+ * often borrow these names ("Coke Studio Hits"). Coke Studio produces and owns its recordings.
+ */
+export const OFFICIAL_EXACT_CHANNELS = ['coke studio pakistan', 'coke studio bharat', 'coke studio'];
+
+const isLabelChannel = (channelClean) =>
+  OFFICIAL_EXACT_CHANNELS.includes(channelClean) || OFFICIAL_LABEL_CHANNELS.map(clean).some((l) => channelClean === l || channelClean.startsWith(`${l} `));
+
 /** Words that mark a different rendition. Allowed only when the catalogue title has them too. */
 const OTHER_VERSION = ['cover', 'karaoke', 'instrumental', 'remix', 'lofi', 'lo fi', 'slowed', 'reverb', '8d', 'reprise', 'unplugged', 'mashup', 'ringtone', 'status', 'flute', 'piano version', 'guitar', 'live', 'jukebox', 'nonstop', 'non stop', 'medley', 'sped up', 'female version', 'male version', 'tutorial', 'reaction', 'shorts', 'club mix', 'dj mix', 'sad version', 'trending version', '1 min', 'taylor s version', 'taylors version', 'bpm', 're recorded', 'rerecorded', 'dubbed'];
 
@@ -106,7 +115,7 @@ export function scoreCandidate(song, candidate) {
   } else if (candidate.provider === 'youtube') {
     const isTopic = /\s-\s*topic$/i.test(channel) && artistTopic;
     const isComposerTopic = /\s-\s*topic$/i.test(channel) && composerTopic;
-    const isLabel = OFFICIAL_LABEL_CHANNELS.map(clean).some((l) => channelClean === l || channelClean.startsWith(`${l} `));
+    const isLabel = isLabelChannel(channelClean);
     const vevo = squash(channelClean);
     const isVevo = vevo.endsWith('vevo') && artists.some((a) => vevo === `${squash(a)}vevo`);
     if (isTopic) {
@@ -175,5 +184,5 @@ export function isOfficialUpload(candidate, query = '') {
   if (!channelClean) return false;
   if (/\s-\s*topic$/i.test(channel)) return true;
   if (squash(channelClean).endsWith('vevo')) return true;
-  return OFFICIAL_LABEL_CHANNELS.map(clean).some((l) => channelClean === l || channelClean.startsWith(`${l} `));
+  return isLabelChannel(channelClean);
 }

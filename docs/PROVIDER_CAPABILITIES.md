@@ -13,7 +13,8 @@ Limits are those the providers published at the time of writing (December 2026).
 | Apple iTunes Store RSS charts | Yes (top songs per country) | IDs only, details via Search API | Via Search API | Previews only | Yes (previews) | Yes, new |
 | Internet Archive, netlabels collection | Yes | Yes | Yes (release image on archive.org) | **Full length**, Creative Commons | Yes, MP3 files | Yes, new |
 | YouTube IFrame player | No | No | Thumbnails only in the player | Official uploads, in YouTube's visible player | **No** (YouTube terms) | Yes |
-| YouTube Data API v3 | Yes, quota-limited | Yes | Thumbnails | Finds official uploads to embed | No | Yes, when `YOUTUBE_API_KEY` is set |
+| Wikidata (P1651) + YouTube oEmbed | No | Official video id | No | Points to official uploads, verified by oEmbed and the matcher | No | Yes, new: keyless |
+| YouTube Data API v3 | Yes, quota-limited | Yes | Thumbnails | Finds official uploads to embed | No | Yes, when `YOUTUBE_API_KEY` is set. **Not set on production (checked 2026-12-08).** |
 | Jamendo API | Yes | Yes | Yes | Full length, Creative Commons | Yes, audio files | Code present; needs a free client ID; not reachable from the dev network |
 | Wikipedia / Wikimedia Commons | Artist pages | Artist summaries | Artist photos with licence and credit | No | n/a | Yes |
 | Audius API | Yes | Yes | Yes | Full length, where the artist allows streaming | Yes, audio files | **Not integrated** (see below) |
@@ -59,6 +60,14 @@ What this means for listeners:
 - **Usage permission:** YouTube's API Services terms. SK shows **official uploads only**, in YouTube's own player, kept visible.
 - **What SK never does** (all forbidden by YouTube's terms): extract or convert audio, hide the player, skip or block ads, or keep an embedded video playing in the background.
 - **Background:** phone browsers pause embedded video when the screen goes off. SK does not work around this. When the listener returns, a song the browser paused carries on by itself.
+
+### Wikidata (keyless pointer to official videos)
+
+- **Free?** Yes. No key, no account, no card. Data is CC0.
+- **Used for:** finding *which* YouTube video is a song's official upload, for songs outside SK's curated list (for example Apple search results), when there is no `YOUTUBE_API_KEY`. Wikidata records official music videos as property P1651.
+- **Never trusted alone:** each video is checked through YouTube's public oEmbed (it must be public and embeddable), and the player accepts it only if the strict matcher agrees: same title, no cover, remix or other version, and an official channel (the artist's Topic or own channel, VEVO, or a record label naming the artist or film).
+- **Limits:** no fixed quota. Wikimedia asks for a descriptive User-Agent and modest rates. SK sends a generic client name and caches each answer for a day on the server and at the CDN. When Wikidata is busy (429), SK skips this step and goes on to the next one.
+- **Coverage (checked live 2026-12-08):** 7 of 30 songs that previously played only previews now play in full, including Munni Badnaam Hui (Dabangg, T-Series), Pasoori and Afreen Afreen (Coke Studio Pakistan), Fix You, Someone Like You, Titanium and Bohemian Rhapsody. The other 23 have no official video recorded there, among them Kesariya, Tere Mast Mast Do Nain, Chaleya, Satranga and Srivalli. **Those need `YOUTUBE_API_KEY`.**
 
 ### YouTube Data API v3 (optional)
 

@@ -107,6 +107,13 @@ export function createPlaybackController({
     setStatus({ status: 'unavailable', trackId, sourceId: null, provider: null, playbackType: null, reason, message, why: null, needsGesture: false });
     media?.setState('none');
     const { queue, index } = store.getState().player;
+    // A preview on offer waits for the listener's answer: no skipping past it, nothing plays.
+    if (reason === 'preview_offer') {
+      autoAdvance = false;
+      autoSkips = 0;
+      dispatchLater(playerActions.pause());
+      return;
+    }
     // During continuous play, step over songs that cannot be played (once round the queue at most).
     if (autoAdvance && autoSkips < Math.min(queue.length, 20) && index < queue.length - 1) {
       autoSkips += 1;

@@ -9,13 +9,20 @@ import { streamsActions, RESOLUTION_TTL_MS } from '../../features/streams/stream
  * - Provider tracks (YouTube/Jamendo) play as themselves when their rights allow it.
  * - Songs that are metadata only (the SK catalogue, Apple search results) are resolved in order:
  *     1. the curated official YouTube upload, checked again now (public, embeddable, official);
- *     2. a confident match among authorised provider search results (official YouTube, Jamendo);
- *     3. Apple's 30-second preview of the SAME recording, always labelled as a preview.
+ *     2. the official video that Wikidata records for the song, checked through YouTube's oEmbed
+ *        and the strict matcher (no API key needed);
+ *     3. a confident match among authorised provider search results (official YouTube with
+ *        YOUTUBE_API_KEY, Jamendo with JAMENDO_CLIENT_ID);
+ *     4. Apple's 30-second preview of the SAME recording, always labelled as a preview. It is
+ *        OFFERED, not played: the listener sees "Full song playback unavailable. Play 30-second
+ *        preview?" unless they accepted previews for that song or turned on automatic previews.
  *   With "background-friendly audio" on, the preview (an audio file that keeps playing with the
- *   screen off) is tried first.
+ *   screen off) is tried first, because the listener asked for it.
  *   Nothing else is ever substituted: with none of these, the answer is "unavailable".
  *
- * @returns {Promise<{status: 'resolved', source: object, why: string|null} | {status: 'unavailable', reason: string}>}
+ * @returns {Promise<{status: 'resolved', source: object, why: string|null}
+ *   | {status: 'unavailable', reason: string}
+ *   | {status: 'unavailable', reason: 'preview_offer', fullReason: string, preview: object, why: string}>}
  */
 // Answers that mean the curated video really is gone or blocked (anything else is a failed check).
 const CURATED_GONE = new Set(['not_found', 'not_embeddable', 'invalid_id']);
@@ -70,6 +77,8 @@ const splitArtists = (artist = '') =>
 
 export function createSourceResolver({ api, catalogue, getState, dispatch }) {
   const inFlight = new Map();
+  // Songs whose preview the listener chose to hear this session ("Play 30-second preview").
+  const acceptedPreviews = new Set();
 
   const unavailable = (reason) => ({ status: 'unavailable', reason });
   const allowed = (source) => source.playbackType !== 'youtube_embed' || getState().settings.allowYouTube;
@@ -111,7 +120,25 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     return { status: 'resolved', source, why: PREVIEW_WHY[reason] ?? PREVIEW_WHY.no_authorized_match };
   }
 
-  const orPreview = (track, reason) => previewFor(track, reason) ?? unavailable(reason);
+  /** No full-length source: offer the preview (or play it, if the listener already said yes). */
+  function orPreview(track, reason) {
+    const preview = previewFor(track, reason);
+    if (!preview) return unavailable(reason);
+    if (getState().settings.autoPreview || acceptedPreviews.has(track.id)) return preview;
+    return { status: 'unavailable', reason: 'preview_offer', fullReason: reason, preview: preview.source, why: preview.why };
+  }
+
+  /**
+   * The official video Wikidata records for this title, if oEmbed says it is public and
+   * embeddable and the strict matcher accepts its channel and title. No API key needed.
+   */
+  async function resolveKnownOfficial(track, song) {
+    if (typeof api.officialYouTube !== 'function') return null;
+    const res = await api.officialYouTube(song.title).catch(() => null);
+    if (!res?.ok || !Array.isArray(res.data) || !res.data.length) return null;
+    const result = selectSource(song, res.data);
+    return result.status === 'resolved' ? adoptSource(track, result.source, result.why) : null;
+  }
 
   /**
    * The curated official upload, if it is still public, embeddable and official. No API key needed.
@@ -151,6 +178,8 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     if (youTubeAllowed) {
       const curated = await resolveCurated(track, song);
       if (curated) return curated;
+      const known = await resolveKnownOfficial(track, song);
+      if (known) return known;
     }
 
     const providers = await api.providers();
@@ -186,8 +215,9 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
       if (!isPlayable(track)) return unavailable(track.playbackAvailability === 'available' ? 'unavailable' : track.playbackAvailability);
       return allowed(track) ? { status: 'resolved', source: track, why: null } : unavailable('youtube_disabled');
     }
-    const { preferBackgroundAudio, allowPreviews } = getState().settings;
-    const key = `${trackId}|${preferBackgroundAudio ? 'audio' : 'full'}|${allowPreviews === false ? 'no-preview' : 'preview'}`;
+    const { preferBackgroundAudio, allowPreviews, autoPreview } = getState().settings;
+    const previewMode = allowPreviews === false ? 'no-preview' : autoPreview || acceptedPreviews.has(trackId) ? 'preview' : 'offer';
+    const key = `${trackId}|${preferBackgroundAudio ? 'audio' : 'full'}|${previewMode}`;
     if (!inFlight.has(key)) {
       inFlight.set(
         key,
@@ -197,5 +227,8 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     return inFlight.get(key);
   }
 
-  return { resolve, registerSources };
+  /** The listener chose "Play 30-second preview" for this song. */
+  const acceptPreview = (trackId) => acceptedPreviews.add(trackId);
+
+  return { resolve, registerSources, acceptPreview };
 }

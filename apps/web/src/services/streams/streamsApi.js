@@ -29,6 +29,8 @@ export function createStreamsApi({ fetchImpl } = {}) {
     searchYouTube: (q, limit = 8) => getJson(`/api/youtube/search?${qs({ q, limit })}`, { fetchImpl }),
     searchJamendo: (q, limit = 10) => getJson(`/api/jamendo/search?${qs({ q, limit })}`, { fetchImpl }),
     lookupYouTube: (id) => getJson(`/api/youtube/oembed?${qs({ id })}`, { fetchImpl }),
+    // Keyless: official uploads that Wikidata records for this title, checked through oEmbed.
+    officialYouTube: (title) => getJson(`/api/youtube/official?${qs({ title })}`, { fetchImpl, timeoutMs: 15_000 }),
   };
 }
 

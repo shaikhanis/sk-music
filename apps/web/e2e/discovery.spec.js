@@ -56,9 +56,11 @@ test.beforeEach(async ({ page }) => {
     route.fulfill(ok({ query: 'pasoori', country: 'IN', songs: SONGS.slice(0, 1), albums: [], artists: [{ id: '900', name: 'Ali Sethi', genre: 'Pop', sourceUrl: null }] })),
   );
   await page.route('https://audio-ssl.itunes.apple.com/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav() }));
+  // No official upload is recorded for these songs (mocked keyless lookup).
+  await page.route('**/api/youtube/official?*', (route) => route.fulfill(ok([])));
 });
 
-test('the Pakistani page fills its shelves and plays Apple’s preview, labelled as a preview', async ({ page }) => {
+test('with no full-length source, SK asks before playing Apple’s preview, then labels it', async ({ page }) => {
   const errors = trackErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/music/pakistani');
@@ -70,7 +72,13 @@ test('the Pakistani page fills its shelves and plays Apple’s preview, labelled
 
   const dock = page.getByRole('region', { name: 'Player', exact: true });
   await expect(dock.getByRole('button', { name: 'Open full-screen player for Pasoori' })).toBeVisible();
+  // The question, not a preview playing by itself.
+  await expect(dock.getByText('Full song playback unavailable.').filter({ visible: true }).first()).toBeVisible();
+  await expect(dock.locator('.sk-source-badge--preview').filter({ visible: true })).toHaveCount(0);
+  await expect(dock.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await dock.getByRole('button', { name: 'Play 30-second preview' }).filter({ visible: true }).first().click();
   await expect(dock.locator('.sk-source-badge--preview').filter({ visible: true })).toBeVisible();
+  await expect(dock.getByRole('button', { name: 'Pause' })).toBeVisible();
   await expect(dock.getByText('Playback unavailable')).toHaveCount(0);
 
   // Wide screens show the Now Playing panel with the source and an honest lyrics note.

@@ -565,6 +565,39 @@
 .sk-playback-status.is-unavailable {
   color: var(--sk-warning);
 }
+/* "Full song playback unavailable. Play 30-second preview?" */
+.sk-preview-offer {
+  gap: var(--sk-space-2);
+}
+.sk-preview-offer > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.sk-preview-offer__button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 var(--sk-space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--sk-radius-pill);
+  background: transparent;
+  color: var(--sk-text);
+  font: inherit;
+  font-weight: var(--sk-weight-semibold);
+  cursor: pointer;
+}
+.sk-preview-offer__button:hover {
+  background: var(--sk-surface-2);
+}
+.sk-source-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sk-space-2);
+}
 .sk-spin {
   animation: sk-spin 0.9s linear infinite;
   flex: none;
