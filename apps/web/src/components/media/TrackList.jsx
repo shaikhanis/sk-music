@@ -12,6 +12,17 @@ import { catalogue } from '../../services/engine.js';
 import { artSeed, sourceOf, trackArtwork } from '../../utils/media.js';
 import { SourceBadge } from '../player/SourceInfo.jsx';
 
+/**
+ * Where this song's sound comes from: its own source, or the one SK resolved for it this session
+ * ("Ad-free", "Plays with ads (YouTube)", "30s preview"). Unresolved catalogue songs show nothing.
+ */
+function TrackSourceBadge({ track }) {
+  const resolvedId = useSelector((state) => (state.streams.resolutions[track.id]?.status === 'resolved' ? state.streams.resolutions[track.id].sourceId : null));
+  const source = track.playbackType && track.playbackType !== 'none' ? track : resolvedId ? catalogue.getTrack(resolvedId) : null;
+  if (!source || source.playbackType === 'none') return null;
+  return <SourceBadge playbackType={source.playbackType} preview={Boolean(source.isPreview)} className="sk-track__badge" />;
+}
+
 export function Equalizer({ playing }) {
   return (
     <span className={`sk-eq ${playing ? 'is-playing' : ''}`} aria-hidden="true">
@@ -49,7 +60,7 @@ const TrackRow = memo(function TrackRow({ track, position, isCurrent, isPlaying,
             )}
           </span>
           <span className="sk-track__artists sk-truncate">
-            {track.playbackType && track.playbackType !== 'none' && <SourceBadge playbackType={track.playbackType} className="sk-track__badge" />} <ArtistLinks ids={track.artistIds} fallback={track.artist} />
+            <TrackSourceBadge track={track} /> <ArtistLinks ids={track.artistIds} fallback={track.artist} />
           </span>
         </div>
       </div>

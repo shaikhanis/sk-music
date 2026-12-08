@@ -1,11 +1,14 @@
 import { normalizeYouTubeVideo } from '@sk/music-engine/providers/youtube';
-import { cleanQuery, createCache, fail, fetchJson, handleError, intParam, ok, queryOf, rejectRequest, UpstreamError } from '../_lib/http.js';
+import { cleanQuery, createCache, fail, fetchJson, handleError, intParam, ok, queryOf, rateLimited, rejectRequest, UpstreamError } from '../_lib/http.js';
+import { SEARCH_COST, youtubeQuota } from '../_lib/youtubeQuota.js';
 
 /**
  * GET /api/youtube/search?q=…&limit=1-10&region=IN
  * Music discovery through the YouTube Data API v3 (search.list + videos.list).
  * Returns SK tracks for EMBEDDABLE videos only; playback happens in the official IFrame player.
- * Quota: search.list costs 100 units and videos.list 1 unit (default 10,000 units/day).
+ * Quota: search.list costs 100 units and videos.list 1 unit (default 10,000 units/day). Answers
+ * are cached; close to the daily limit only cached answers are served (see _lib/youtubeQuota.js),
+ * and each client may start at most 10 new searches a minute.
  */
 const API = 'https://www.googleapis.com/youtube/v3';
 const cache = createCache();
@@ -47,6 +50,12 @@ export default async function handler(req, res) {
   try {
     let tracks = cache.get(cacheKey);
     if (!tracks) {
+      if (await youtubeQuota.nearLimit()) return fail(res, 503, 'quota_low', 'SK has used today’s free YouTube searches. Songs found before still play; new searches work again tomorrow.');
+      if (rateLimited(req, { bucket: 'youtube-search', limit: 10 })) {
+        res.setHeader('Retry-After', '60');
+        return fail(res, 429, 'rate_limited', 'Too many new song searches. Try again in a minute.');
+      }
+      await youtubeQuota.add(SEARCH_COST);
       tracks = await searchYouTube({ q, limit, region, key });
       cache.set(cacheKey, tracks);
     }

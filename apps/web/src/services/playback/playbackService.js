@@ -69,6 +69,19 @@ export function playPreviewInstead() {
 }
 export const getActiveSource = () => controller?.activeSource() ?? null;
 
+/**
+ * Finds any song by name on YouTube (SK's cached, quota-guarded server search) and plays it in
+ * this page's official YouTube player. Used after the catalogue and Apple's catalogue had nothing.
+ * @returns {Promise<{status: 'resolved', source: object} | {status: 'unavailable', reason: string}>}
+ */
+export async function playRequest(query, { label } = {}) {
+  if (!store || !resolver) return { status: 'unavailable', reason: 'unavailable' };
+  const result = await resolver.resolveQuery(query);
+  if (result.status !== 'resolved') return result;
+  store.dispatch(playerActions.playTracks({ trackIds: [result.source.id], startIndex: 0, context: { type: 'search', id: `yt:${result.source.providerTrackId}`, label: label ?? result.source.title } }));
+  return result;
+}
+
 const media = {
   setMetadata(track, source = null) {
     const artwork = source?.artwork ?? track.artwork;

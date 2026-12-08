@@ -54,6 +54,15 @@ export const STREAMING_PROVIDERS = [
     requirements: ['JAMENDO_CLIENT_ID (server-side)', 'Jamendo API Terms: non-commercial use; commercial use needs a Jamendo licence', 'Per-track licence and attribution display'],
     compliance: 'Streams the artist’s own Creative Commons recordings through HTML audio, always showing artist, licence and a link to Jamendo. No downloads.',
   },
+  {
+    id: 'audius',
+    name: 'Audius (artist-uploaded, free streaming)',
+    status: 'active',
+    phase: 3,
+    capabilities: { search: true, metadata: true, artwork: 'licensed', playback: 'direct_audio', download: false, lyrics: false },
+    requirements: ['No key: requests carry app_name=SKMusic', 'Audius API Terms', 'Gated (paid or follower-only) tracks are never played'],
+    compliance: 'Streams tracks that artists made streamable through Audius’s public API, from Audius’s own stream endpoint. For catalogue songs only the artist’s own VERIFIED account is accepted. No downloads.',
+  },
 ];
 
 /** Integrations planned for later phases. Each needs credentials, licences or approvals. */

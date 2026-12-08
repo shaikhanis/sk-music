@@ -33,7 +33,7 @@ describe('/api/providers', () => {
     process.env.YOUTUBE_API_KEY = 'test-key';
     delete process.env.JAMENDO_CLIENT_ID;
     const r = await call(providersHandler, '/api/providers');
-    expect(r.body).toEqual({ ok: true, data: { youtube: { search: true, official: true, embed: true, links: true }, jamendo: { search: false } } });
+    expect(r.body).toEqual({ ok: true, data: { youtube: { search: true, resolve: true, official: true, embed: true, links: true }, jamendo: { search: false }, audius: { search: true } } });
     expect(JSON.stringify(r.body)).not.toContain('test-key');
   });
 

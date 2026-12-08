@@ -38,18 +38,23 @@ export function intParam(value, { min, max, fallback }) {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 }
 
-/** Best-effort per-instance limiter; the platform's own limits and CDN caching sit in front. */
-export function rateLimited(req) {
+/**
+ * Best-effort per-instance limiter; the platform's own limits and CDN caching sit in front.
+ * `bucket` keeps separate counts (for example a much smaller allowance for YouTube searches
+ * that spend quota) per client address.
+ */
+export function rateLimited(req, { bucket = 'all', limit = RATE_LIMIT, windowMs = RATE_WINDOW_MS } = {}) {
   const ip = String(req.headers?.['x-forwarded-for'] ?? req.socket?.remoteAddress ?? 'unknown').split(',')[0].trim();
+  const key = `${bucket}|${ip}`;
   const now = Date.now();
-  const entry = hits.get(ip);
-  if (!entry || now - entry.start > RATE_WINDOW_MS) {
-    hits.set(ip, { start: now, count: 1 });
+  const entry = hits.get(key);
+  if (!entry || now - entry.start > windowMs) {
+    hits.set(key, { start: now, count: 1 });
     if (hits.size > 5000) hits.clear();
     return false;
   }
   entry.count += 1;
-  return entry.count > RATE_LIMIT;
+  return entry.count > limit;
 }
 
 /** Guards shared by every handler. Returns true when the request was already answered. */

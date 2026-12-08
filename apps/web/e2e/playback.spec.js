@@ -84,7 +84,7 @@ test.describe('official YouTube embedded player (live)', () => {
     const stage = await playOfficialVideo(page);
     const dock = page.getByRole('region', { name: 'Player' });
 
-    await expect(dock.locator('.sk-source-badge:visible')).toHaveText('YouTube');
+    await expect(dock.locator('.sk-source-badge:visible')).toHaveText('Plays with ads (YouTube)');
     const box = await stage.locator('iframe').boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(200);
     expect(box.height).toBeGreaterThanOrEqual(200);
@@ -179,7 +179,7 @@ test.describe('no authorised source', () => {
 
     await dock.getByRole('button', { name: 'Open full-screen player', exact: true }).click();
     const panel = page.getByRole('dialog').getByLabel('Playback source');
-    await expect(panel).toContainText('No streaming provider is connected');
+    await expect(panel).toContainText('YOUTUBE_API_KEY');
     await expect(panel).toContainText('never plays a different recording');
     await page.keyboard.press('Escape');
 

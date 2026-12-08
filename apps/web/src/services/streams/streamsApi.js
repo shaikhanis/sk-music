@@ -1,3 +1,5 @@
+import { normalizeSongQuery } from '@sk/music-engine/playback/youtubeRank';
+
 /**
  * Client for SK's own /api functions. The browser never talks to YouTube's Data API or
  * Jamendo's API directly and never holds their credentials.
@@ -15,14 +17,49 @@ async function getJson(path, { timeoutMs = 10_000, fetchImpl = globalThis.fetch 
 
 const qs = (params) => new URLSearchParams(params).toString();
 
-export function createStreamsApi({ fetchImpl } = {}) {
+/**
+ * Browser-side memory of free-text YouTube resolutions, so a song found once never spends
+ * YouTube quota again on this device: found answers for 30 days, "not found" for 30 minutes.
+ * Holds only public video ids and titles (no personal data). Bounded to 300 entries.
+ */
+const RESOLVE_KEY = 'sk-yt-resolve-v1';
+const RESOLVE_TTL = { ok: 30 * 24 * 3600_000, miss: 30 * 60_000 };
+export function createResolveCache({ storage = globalThis.localStorage, now = () => Date.now(), max = 300 } = {}) {
+  const read = () => {
+    try {
+      return JSON.parse(storage?.getItem(RESOLVE_KEY) ?? '{}') ?? {};
+    } catch {
+      return {};
+    }
+  };
+  return {
+    get(key) {
+      const hit = read()[key];
+      if (!hit || now() - hit.at > (hit.ok ? RESOLVE_TTL.ok : RESOLVE_TTL.miss)) return null;
+      return hit;
+    },
+    set(key, value, ok) {
+      try {
+        const all = read();
+        all[key] = { ok, value, at: now() };
+        const keys = Object.keys(all);
+        for (const k of keys.slice(0, Math.max(0, keys.length - max))) delete all[k];
+        storage?.setItem(RESOLVE_KEY, JSON.stringify(all));
+      } catch {
+        // storage full or blocked: the server cache still protects the quota
+      }
+    },
+  };
+}
+
+export function createStreamsApi({ fetchImpl, resolveCache = createResolveCache() } = {}) {
   let providers = null;
   return {
     /** Cached for the session; a failed check is retried next time. */
     async providers() {
       if (providers) return providers;
       const res = await getJson('/api/providers', { fetchImpl });
-      if (!res.ok) return { youtube: { search: false, embed: true, links: false }, jamendo: { search: false }, error: res.error?.code ?? 'network_error' };
+      if (!res.ok) return { youtube: { search: false, embed: true, links: false }, jamendo: { search: false }, audius: { search: false }, error: res.error?.code ?? 'network_error' };
       providers = res.data;
       return providers;
     },
@@ -31,6 +68,22 @@ export function createStreamsApi({ fetchImpl } = {}) {
     lookupYouTube: (id) => getJson(`/api/youtube/oembed?${qs({ id })}`, { fetchImpl }),
     // Keyless: official uploads that Wikidata records for this title, checked through oEmbed.
     officialYouTube: (title) => getJson(`/api/youtube/official?${qs({ title })}`, { fetchImpl, timeoutMs: 15_000 }),
+    // Free, full-length artist uploads on Audius (no key).
+    searchAudius: (q, limit = 10) => getJson(`/api/audius/search?${qs({ q, limit })}`, { fetchImpl }),
+    /**
+     * Any song by name → best embeddable YouTube video + ranked alternates. Called only on submit
+     * or a voice command (never per keystroke), and remembered on this device.
+     */
+    async resolveYouTube(q, { region = 'IN' } = {}) {
+      const key = `${region}|${normalizeSongQuery(q)}`;
+      if (!key.split('|')[1]) return { ok: false, error: { code: 'invalid_query', message: 'Say or type a song name.' } };
+      const hit = resolveCache.get(key);
+      if (hit) return hit.ok ? { ok: true, data: hit.value, cached: true } : { ok: false, error: { code: 'no_match', message: 'No playable YouTube upload was found.' }, cached: true };
+      const res = await getJson(`/api/youtube/resolve?${qs({ q: q.slice(0, 120), region })}`, { fetchImpl, timeoutMs: 15_000 });
+      if (res.ok) resolveCache.set(key, res.data, true);
+      else if (res.error?.code === 'no_match') resolveCache.set(key, null, false);
+      return res;
+    },
   };
 }
 

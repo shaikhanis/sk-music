@@ -112,6 +112,11 @@ export function scoreCandidate(song, candidate) {
     if (!artistInChannel) return null;
     score += 90;
     why.push('artist’s own recording on Jamendo (Creative Commons)');
+  } else if (candidate.provider === 'audius') {
+    // Anyone can upload to Audius: only the artist's own account, verified by Audius, counts.
+    if (!artistInChannel || !candidate.sourceMeta?.verified) return null;
+    score += 88;
+    why.push('artist’s own verified upload on Audius (free, full length)');
   } else if (candidate.provider === 'youtube') {
     const isTopic = /\s-\s*topic$/i.test(channel) && artistTopic;
     const isComposerTopic = /\s-\s*topic$/i.test(channel) && composerTopic;
@@ -152,13 +157,18 @@ export function scoreCandidate(song, candidate) {
  * @returns {{status: 'resolved', source: object, why: string, score: number} | {status: 'unavailable', reason: string, considered: number}}
  */
 export function selectSource(song, candidates = []) {
-  const ranked = candidates
+  const ranked = rankSources(song, candidates);
+  if (!ranked.length) return { status: 'unavailable', reason: 'no_authorized_match', considered: candidates.length };
+  const best = ranked[0];
+  return { status: 'resolved', source: best.candidate, why: best.result.why, score: Math.round(best.result.score), alternates: ranked.slice(1, 4).map((r) => r.candidate) };
+}
+
+/** Every acceptable candidate, best first (used for alternates when an embed is refused). */
+export function rankSources(song, candidates = []) {
+  return candidates
     .map((candidate) => ({ candidate, result: scoreCandidate(song, candidate) }))
     .filter((r) => r.result)
     .sort((a, b) => b.result.score - a.result.score || (a.candidate.playbackType === 'direct_audio' ? -1 : 1));
-  if (!ranked.length) return { status: 'unavailable', reason: 'no_authorized_match', considered: candidates.length };
-  const best = ranked[0];
-  return { status: 'resolved', source: best.candidate, why: best.result.why, score: Math.round(best.result.score) };
 }
 
 /** Builds the search query used to look for official versions of a catalogue song. */

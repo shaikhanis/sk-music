@@ -700,6 +700,12 @@ a.sk-source-panel__retry {
   color: var(--sk-text);
   background: var(--sk-accent-soft);
 }
+.sk-yt-stage__note {
+  margin: 0;
+  padding: 4px var(--sk-space-3) 6px;
+  font-size: var(--sk-text-xs, 0.75rem);
+  color: var(--sk-text-muted, inherit);
+}
 .sk-yt-stage.needs-tap {
   box-shadow: 0 0 0 2px var(--sk-highlight), var(--sk-shadow-3);
   animation: sk-tap-pulse 1.6s ease-in-out infinite;

@@ -1,5 +1,7 @@
 import { isPlayable } from '@sk/api-contracts';
 import { selectSource, sourceQuery } from '@sk/music-engine/playback/selectSource';
+import { resolveTrack } from '@sk/music-engine/playback/resolveTrack';
+import { rankYouTubeResults } from '@sk/music-engine/playback/youtubeRank';
 import { officialVideoFor } from '@sk/music-engine/playback/officialVideos';
 import { previewSource } from '@sk/music-engine/providers/itunes';
 import { streamsActions, RESOLUTION_TTL_MS } from '../../features/streams/streamsSlice.js';
@@ -7,12 +9,14 @@ import { streamsActions, RESOLUTION_TTL_MS } from '../../features/streams/stream
 /**
  * Finds an authorised playable version of a track.
  * - Provider tracks (YouTube/Jamendo) play as themselves when their rights allow it.
- * - Songs that are metadata only (the SK catalogue, Apple search results) are resolved in order:
- *     1. the curated official YouTube upload, checked again now (public, embeddable, official);
- *     2. the official video that Wikidata records for the song, checked through YouTube's oEmbed
- *        and the strict matcher (no API key needed);
- *     3. a confident match among authorised provider search results (official YouTube with
- *        YOUTUBE_API_KEY, Jamendo with JAMENDO_CLIENT_ID);
+ * - Songs that are metadata only (the SK catalogue, Apple search results) are resolved through
+ *   the shared `resolveTrack` order (packages/music-engine/src/playback/resolveTrack.js):
+ *     1. catalogue: the curated official YouTube upload, checked again now (public, embeddable, official);
+ *     2. free: the artist's own full-length, ad-free recording on Jamendo (JAMENDO_CLIENT_ID) or
+ *        Audius (verified artist account, no key);
+ *     3. youtube: the official video Wikidata records for the song (no key), then a YouTube Data
+ *        API search (YOUTUBE_API_KEY) through the strict matcher, with ranked alternates that the
+ *        player tries in turn if YouTube refuses an embed;
  *     4. Apple's 30-second preview of the SAME recording, always labelled as a preview. It is
  *        OFFERED, not played: the listener sees "Full song playback unavailable. Play 30-second
  *        preview?" unless they accepted previews for that song or turned on automatic previews.
@@ -33,6 +37,7 @@ export const PREVIEW_WHY = {
   no_authorized_match: 'a 30-second preview: no authorised full-length version was found',
   youtube_disabled: 'a 30-second preview: the full song is only on YouTube, which is turned off in Settings',
   quota_exceeded: 'a 30-second preview: today’s YouTube search quota is used up',
+  quota_low: 'a 30-second preview: SK has used today’s free YouTube searches',
   network_error: 'a 30-second preview: the full-length provider could not be reached',
 };
 
@@ -77,6 +82,8 @@ const splitArtists = (artist = '') =>
 
 export function createSourceResolver({ api, catalogue, getState, dispatch }) {
   const inFlight = new Map();
+  // Ranked alternates of tracks found by name (resolveQuery), tried if YouTube refuses the embed.
+  const queryAlternates = new Map();
   // Songs whose preview the listener chose to hear this session ("Play 30-second preview").
   const acceptedPreviews = new Set();
 
@@ -101,12 +108,12 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     };
   };
 
-  function adoptSource(track, candidate, why) {
-    registerSources([candidate]);
+  function adoptSource(track, candidate, why, alternates = []) {
+    registerSources([candidate, ...alternates]);
     const source = catalogue.getTrack(candidate.id);
     if (!source) return unavailable('unavailable');
     dispatch(streamsActions.setResolution({ trackId: track.id, status: 'resolved', sourceId: source.id, why }));
-    return { status: 'resolved', source, why };
+    return { status: 'resolved', source, why, alternates: alternates.map((a) => catalogue.getTrack(a.id)).filter(Boolean) };
   }
 
   /** Apple's preview of this exact recording (not cached: a full version may appear later). */
@@ -137,7 +144,7 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     const res = await api.officialYouTube(song.title).catch(() => null);
     if (!res?.ok || !Array.isArray(res.data) || !res.data.length) return null;
     const result = selectSource(song, res.data);
-    return result.status === 'resolved' ? adoptSource(track, result.source, result.why) : null;
+    return result.status === 'resolved' ? adoptSource(track, result.source, result.why, result.alternates) : null;
   }
 
   /**
@@ -155,6 +162,45 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     }
     if (CURATED_GONE.has(res?.error?.code)) return null;
     return adoptSource(track, curatedSource(videoId, song), 'the official upload chosen for this song');
+  }
+
+  /** Tier 2: the artist's own full-length recording from a free licensed provider (ad-free). */
+  async function resolveFree(track, song, providers) {
+    const q = `${song.title} ${song.artistNames[0] ?? ''}`.trim();
+    const calls = [];
+    if (providers.jamendo?.search) calls.push(api.searchJamendo(q, 10));
+    if (providers.audius?.search && typeof api.searchAudius === 'function') calls.push(api.searchAudius(q, 10));
+    if (!calls.length) return null;
+    const responses = await Promise.all(calls.map((c) => Promise.resolve(c).catch(() => null)));
+    const candidates = responses.flatMap((r) => (r?.ok ? r.data : [])).filter((c) => c.playbackType === 'direct_audio');
+    const result = selectSource(song, candidates);
+    // Nothing found here says nothing about the song: the YouTube tier gives the reason.
+    return result.status === 'resolved' ? adoptSource(track, result.source, result.why) : null;
+  }
+
+  /** Tier 3: YouTube's official player — Wikidata's official video, then a Data API search. */
+  async function resolveYouTubeTier(track, song, providers, youTubeAllowed) {
+    if (youTubeAllowed) {
+      const known = await resolveKnownOfficial(track, song);
+      if (known) return known;
+    }
+    if (!providers.youtube?.search) {
+      if (!youTubeAllowed && officialVideoFor(track.id)) return unavailable('youtube_disabled');
+      return unavailable(providers.error === 'network_error' ? 'network_error' : 'not_configured');
+    }
+    const res = await api.searchYouTube(sourceQuery(song), 8);
+    if (!res?.ok) {
+      const code = res?.error?.code;
+      return unavailable(['quota_exceeded', 'quota_low'].includes(code) ? code : code === 'provider_not_configured' ? 'not_configured' : 'network_error');
+    }
+    const result = selectSource(song, res.data);
+    // Respect the listener's choice: without the YouTube player, say why instead of playing it.
+    if (!youTubeAllowed) return unavailable(result.status === 'resolved' ? 'youtube_disabled' : 'no_authorized_match');
+    if (result.status === 'resolved') return adoptSource(track, result.source, result.why, result.alternates);
+    // The same results ranked for the request: only an official channel is accepted for a catalogue song.
+    const ranked = rankYouTubeResults(sourceQuery(song), res.data).ranked.filter((r) => r.official);
+    if (ranked.length) return adoptSource(track, ranked[0].track, ranked[0].why, ranked.slice(1).map((r) => r.track));
+    return unavailable('no_authorized_match');
   }
 
   async function resolveMetadataSong(track) {
@@ -175,37 +221,41 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
 
     const song = songOf(track);
     const youTubeAllowed = settings.allowYouTube;
-    if (youTubeAllowed) {
-      const curated = await resolveCurated(track, song);
-      if (curated) return curated;
-      const known = await resolveKnownOfficial(track, song);
-      if (known) return known;
-    }
+    let providers = null;
+    const getProviders = async () => (providers ??= await api.providers());
+    const result = await resolveTrack(track, {
+      tiers: [
+        { name: 'catalogue', run: () => (youTubeAllowed ? resolveCurated(track, song) : null) },
+        { name: 'free', run: async () => resolveFree(track, song, await getProviders()) },
+        { name: 'youtube', run: async () => resolveYouTubeTier(track, song, await getProviders(), youTubeAllowed) },
+      ],
+    });
+    if (result.status === 'resolved') return { status: 'resolved', source: result.source, why: result.why, alternates: result.alternates, tier: result.tier };
+    if (result.reason === 'no_authorized_match') dispatch(streamsActions.setResolution({ trackId: track.id, status: 'unavailable', reason: 'no_authorized_match' }));
+    return orPreview(track, result.reason);
+  }
 
-    const providers = await api.providers();
-    const useYouTube = providers.youtube?.search;
-    const useJamendo = providers.jamendo?.search;
-    if (!useYouTube && !useJamendo) {
-      if (!youTubeAllowed && officialVideoFor(track.id)) return orPreview(track, 'youtube_disabled');
-      return orPreview(track, providers.error === 'network_error' ? 'network_error' : 'not_configured');
+  /**
+   * Any song by name, outside every catalogue ("play Kesariya" when nothing else knows it): the
+   * best YouTube upload for the request plus ranked alternates, through SK's cached, quota-guarded
+   * server search. Called only on submit or a voice command.
+   */
+  async function resolveQuery(q) {
+    if (!getState().settings.allowYouTube) return unavailable('youtube_disabled');
+    if (typeof api.resolveYouTube !== 'function') return unavailable('not_configured');
+    const res = await api.resolveYouTube(q, { region: getState().settings.discoveryCountry ?? 'IN' }).catch(() => null);
+    if (!res?.ok) {
+      const code = res?.error?.code;
+      const reason = { provider_not_configured: 'not_configured', no_match: 'no_authorized_match', quota_low: 'quota_low', quota_exceeded: 'quota_exceeded', rate_limited: 'rate_limited' }[code] ?? 'network_error';
+      return unavailable(reason);
     }
-    const q = sourceQuery(song);
-    const [yt, jm] = await Promise.all([useYouTube ? api.searchYouTube(q, 8) : null, useJamendo ? api.searchJamendo(`${song.title} ${song.artistNames[0] ?? ''}`.trim(), 10) : null]);
-    const responses = [yt, jm].filter(Boolean);
-    const candidates = responses.flatMap((r) => (r.ok ? r.data : []));
-    if (!candidates.length && responses.every((r) => !r.ok)) {
-      const code = responses.map((r) => r.error?.code).find(Boolean);
-      return orPreview(track, code === 'quota_exceeded' ? 'quota_exceeded' : code === 'provider_not_configured' ? 'not_configured' : 'network_error');
-    }
-
-    // Respect the listener's choice: without the YouTube player, only licensed audio counts.
-    const usable = candidates.filter(allowed);
-    const result = selectSource(song, usable);
-    if (result.status === 'resolved') return adoptSource(track, result.source, result.why);
-    const blockedByChoice = usable.length < candidates.length && selectSource(song, candidates).status === 'resolved';
-    if (blockedByChoice) return orPreview(track, 'youtube_disabled');
-    dispatch(streamsActions.setResolution({ trackId: track.id, status: 'unavailable', reason: 'no_authorized_match' }));
-    return orPreview(track, 'no_authorized_match');
+    const tracks = Array.isArray(res.data?.tracks) ? res.data.tracks : [];
+    registerSources(tracks);
+    const playable = tracks.map((t) => catalogue.getTrack(t.id)).filter((t) => t && isPlayable(t));
+    if (!playable.length) return unavailable('no_authorized_match');
+    queryAlternates.set(playable[0].id, playable.slice(1));
+    if (queryAlternates.size > 200) queryAlternates.delete(queryAlternates.keys().next().value);
+    return { status: 'resolved', source: playable[0], alternates: playable.slice(1), why: 'best YouTube match for your request', tier: 'youtube' };
   }
 
   async function resolve(trackId) {
@@ -213,7 +263,7 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     if (!track) return unavailable('unavailable');
     if (track.playbackType !== 'none') {
       if (!isPlayable(track)) return unavailable(track.playbackAvailability === 'available' ? 'unavailable' : track.playbackAvailability);
-      return allowed(track) ? { status: 'resolved', source: track, why: null } : unavailable('youtube_disabled');
+      return allowed(track) ? { status: 'resolved', source: track, why: null, alternates: queryAlternates.get(track.id) ?? [] } : unavailable('youtube_disabled');
     }
     const { preferBackgroundAudio, allowPreviews, autoPreview } = getState().settings;
     const previewMode = allowPreviews === false ? 'no-preview' : autoPreview || acceptedPreviews.has(trackId) ? 'preview' : 'offer';
@@ -230,5 +280,5 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
   /** The listener chose "Play 30-second preview" for this song. */
   const acceptPreview = (trackId) => acceptedPreviews.add(trackId);
 
-  return { resolve, registerSources, acceptPreview };
+  return { resolve, resolveQuery, registerSources, acceptPreview };
 }

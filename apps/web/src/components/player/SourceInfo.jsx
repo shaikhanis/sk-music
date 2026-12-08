@@ -7,9 +7,9 @@ import { catalogue } from '../../services/engine.js';
 import { youtubeSearchUrl } from '../../utils/media.js';
 
 const LABELS = {
-  youtube_embed: { text: 'YouTube', title: 'Playing in the official YouTube player', icon: MonitorPlay },
-  direct_audio: { text: 'Licensed audio', title: 'Licensed audio file streamed with permission', icon: BadgeCheck },
-  preview: { text: 'Preview · 30 s', title: 'Apple’s 30-second preview of this recording, not the full song', icon: Clock3 },
+  youtube_embed: { text: 'Plays with ads (YouTube)', title: 'Full song in the official YouTube player. YouTube may show its ads.', icon: MonitorPlay },
+  direct_audio: { text: 'Ad-free', title: 'Full-length licensed audio, streamed with permission, no ads', icon: BadgeCheck },
+  preview: { text: '30s preview', title: 'Apple’s 30-second preview of this recording, not the full song', icon: Clock3 },
 };
 
 

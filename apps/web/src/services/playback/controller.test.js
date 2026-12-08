@@ -359,3 +359,36 @@ describe('screen off or another app (phones)', () => {
     expect(ctx.store.getState().player.isPlaying).toBe(false);
   });
 });
+
+describe('embed refused (YouTube onError 101/150)', () => {
+  const alt = normalizeYouTubeVideo({
+    id: 'Alt00000001',
+    snippet: { title: 'Controller Test Song', channelTitle: 'Test Label', channelId: 'UC2', thumbnails: {} },
+    contentDetails: { duration: 'PT3M0S' },
+    status: { embeddable: true, privacyStatus: 'public', uploadStatus: 'processed' },
+  });
+  catalogue.registerExternalTracks([alt]);
+
+  it('tries the next ranked alternate in the same page before giving up', async () => {
+    const source = catalogue.getTrack(ytTrack.id);
+    const ctx = setup({ [CATALOGUE_SONG]: { status: 'resolved', source, why: null, alternates: [catalogue.getTrack(alt.id)] } });
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [CATALOGUE_SONG] }));
+    await flush();
+    expect(ctx.yt.calls).toContainEqual(['load', ytTrack.id, true]);
+    ctx.yt.emit({ type: 'error', reason: 'not_embeddable' });
+    expect(ctx.yt.calls).toContainEqual(['load', alt.id, true]);
+    await flush();
+    expect(ctx.store.getState().playback).toMatchObject({ status: 'loading', sourceId: alt.id });
+  });
+
+  it('shows "unavailable" only when every alternate failed', async () => {
+    const source = catalogue.getTrack(ytTrack.id);
+    const ctx = setup({ [CATALOGUE_SONG]: { status: 'resolved', source, why: null, alternates: [catalogue.getTrack(alt.id)] } });
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [CATALOGUE_SONG] }));
+    await flush();
+    ctx.yt.emit({ type: 'error', reason: 'not_embeddable' });
+    ctx.yt.emit({ type: 'error', reason: 'not_embeddable' });
+    await flush();
+    expect(ctx.store.getState().playback).toMatchObject({ status: 'unavailable', reason: 'not_embeddable' });
+  });
+});

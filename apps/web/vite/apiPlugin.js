@@ -15,6 +15,8 @@ const ROUTES = {
   '/api/youtube/search': 'api/youtube/search.js',
   '/api/youtube/oembed': 'api/youtube/oembed.js',
   '/api/youtube/official': 'api/youtube/official.js',
+  '/api/youtube/resolve': 'api/youtube/resolve.js',
+  '/api/audius/search': 'api/audius/search.js',
   '/api/jamendo/search': 'api/jamendo/search.js',
   '/api/health/providers': 'api/health/providers.js',
 };

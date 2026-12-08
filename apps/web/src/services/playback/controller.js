@@ -186,7 +186,7 @@ export function createPlaybackController({
       markUnavailable(trackId, 'unavailable');
       return;
     }
-    active = { adapter, source, gen };
+    active = { adapter, source, gen, alternates: [...(result.alternates ?? [])].filter((a) => a && a.id !== source.id && adapters[a.playbackType]) };
     if (source.duration > 0) duration = source.duration;
     setStatus({ status: 'loading', trackId, sourceId: source.id, provider: source.provider, playbackType: source.playbackType, reason: null, message: null, why: result.why ?? null, needsGesture: false });
     media?.setMetadata(track, source);
@@ -246,11 +246,27 @@ export function createPlaybackController({
         handleEnded();
         break;
       case 'error':
+        // YouTube refused this embed (101/150), or the file failed: try the next ranked alternate
+        // before giving up. Only when every alternate fails is the song "unavailable".
+        if (tryAlternate(trackId ?? selectCurrentTrackId(state))) break;
         markUnavailable(trackId ?? selectCurrentTrackId(state), event.reason ?? 'unavailable');
         break;
       default:
         break;
     }
+  }
+
+  function tryAlternate(trackId) {
+    const next = active?.alternates?.shift();
+    if (!next || !trackId) return false;
+    const adapter = adapters[next.playbackType];
+    active.adapter.stop?.();
+    active = { adapter, source: next, gen: active.gen, alternates: active.alternates };
+    setStatus({ status: 'loading', trackId, sourceId: next.id, provider: next.provider, playbackType: next.playbackType, reason: null, message: null, why: 'the first upload could not be embedded, so SK is playing the next best one', needsGesture: false });
+    media?.setMetadata(catalogue.getTrack(trackId), next);
+    applyVolume(true);
+    adapter.load(next, { autoplay: store.getState().player.isPlaying });
+    return true;
   }
 
   function handleEnded() {

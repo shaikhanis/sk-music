@@ -31,6 +31,9 @@ function useSlotRect(slot) {
   return slot ? rect : null;
 }
 
+/** Phones and tablets: where YouTube embeds pause in the background (a small note says so). */
+const touchDevice = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+
 /**
  * The official YouTube player, always visible while a YouTube source is active.
  * Floating card above the player dock; over the artwork area in the full-screen player.
@@ -65,7 +68,7 @@ export function YouTubeStage() {
       {!inSlot && (
         <header className="sk-yt-stage__head">
           <span className="sk-source-badge sk-source-badge--youtube_embed">
-            <MonitorPlay size={12} aria-hidden="true" /> YouTube · official player
+            <MonitorPlay size={12} aria-hidden="true" /> Plays with ads (YouTube) · official player
           </span>
           <button type="button" className="sk-yt-stage__close" onClick={stopPlayback} aria-label="Stop and close the YouTube player">
             <X size={16} aria-hidden="true" />
@@ -78,6 +81,9 @@ export function YouTubeStage() {
         </p>
       )}
       <div className="sk-yt-stage__frame" ref={setHost} />
+      {!inSlot && touchDevice() && (
+        <p className="sk-yt-stage__note">YouTube may stop when the screen turns off or you switch apps. Ad-free songs keep playing.</p>
+      )}
     </section>
   );
 }

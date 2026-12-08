@@ -34,10 +34,12 @@ export default playbackSlice.reducer;
 
 export const UNAVAILABLE_MESSAGES = {
   preview_offer: 'Full song playback unavailable. Play 30-second preview?',
-  not_configured: 'No streaming provider is connected to this deployment yet.',
+  not_configured: 'Full songs from YouTube need a free YOUTUBE_API_KEY on the server (see README → How to get free API keys). Pasted YouTube links still work.',
+  quota_low: 'SK has used today’s free YouTube searches. Songs found before still play; new searches work again tomorrow.',
+  rate_limited: 'Too many new song searches at once. Try again in a minute.',
   youtube_disabled: 'The only authorised version is on YouTube, and the YouTube player is turned off in Settings.',
   no_authorized_match: 'SK could not find an authorised recording of this song.',
-  not_embeddable: 'The owner does not allow this video to play outside YouTube.',
+  not_embeddable: 'The owner does not allow this video, or any alternate SK found, to play outside YouTube.',
   region_blocked: 'This recording is not available in your region.',
   not_found: 'This video is private, removed or does not exist.',
   network_error: 'The streaming provider could not be reached. Check your connection and try again.',

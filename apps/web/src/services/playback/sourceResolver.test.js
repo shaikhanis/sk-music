@@ -246,3 +246,63 @@ describe('full songs before previews', () => {
     expect(await resolver.resolve(bare.id)).toEqual({ status: 'unavailable', reason: 'not_configured' });
   });
 });
+
+describe('free licensed audio before YouTube', () => {
+  const free = (over = {}) => ({
+    id: 'audius:Free1',
+    title: song.title,
+    artist,
+    artistIds: [],
+    album: null,
+    artwork: null,
+    duration: song.durationSec,
+    durationSec: song.durationSec,
+    year: null,
+    genres: [],
+    moods: [],
+    provider: 'audius',
+    providerTrackId: 'Free1',
+    playbackType: 'direct_audio',
+    playbackAvailability: 'available',
+    streamUrl: 'https://api.audius.co/v1/tracks/Free1/stream?app_name=SKMusic',
+    rights: { streaming: true, download: false, commercialUse: false, license: 'Audius', licenseUrl: 'https://audius.co', attribution: `${artist} on Audius`, sourceUrl: 'https://audius.co' },
+    sourceMeta: { channelTitle: artist, verified: true, ...over },
+  });
+
+  it('plays the artist’s verified Audius upload without spending a YouTube search', async () => {
+    const s2 = setupWithAudius([free()]);
+    const r = await s2.resolver.resolve(song.id);
+    expect(r).toMatchObject({ status: 'resolved', tier: 'free' });
+    expect(r.source.provider).toBe('audius');
+    expect(s2.calls.youtube).toBe(0);
+  });
+
+  it('ignores an unverified Audius upload and goes on to YouTube', async () => {
+    const s2 = setupWithAudius([free({ verified: false })]);
+    const r = await s2.resolver.resolve(song.id);
+    expect(s2.calls.youtube).toBe(1);
+    expect(r.source?.provider).not.toBe('audius');
+  });
+
+  it('without a YouTube key, the reason is "not configured" (the add-a-key hint)', async () => {
+    const s2 = setupWithAudius([], { youtube: { search: false }, jamendo: { search: false }, audius: { search: true } });
+    s2.store.dispatch(settingsActions.updateSettings({ allowPreviews: false }));
+    expect(await s2.resolver.resolve(song.id)).toEqual({ status: 'unavailable', reason: 'not_configured' });
+  });
+});
+
+function setupWithAudius(audiusTracks, providers = { youtube: { search: true }, jamendo: { search: false }, audius: { search: true } }) {
+  const base = setup({ providers });
+  const calls = { youtube: 0 };
+  const api = {
+    providers: async () => providers,
+    searchYouTube: async () => {
+      calls.youtube += 1;
+      return { ok: true, data: [] };
+    },
+    searchJamendo: async () => ({ ok: true, data: [] }),
+    searchAudius: async () => ({ ok: true, data: audiusTracks }),
+  };
+  const resolver = createSourceResolver({ api, catalogue, getState: base.store.getState, dispatch: base.store.dispatch });
+  return { resolver, calls, store: base.store };
+}
