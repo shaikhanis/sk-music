@@ -60,7 +60,7 @@ function savedLibrary() {
 export function saveState(state) {
   try {
     const signedIn = state.auth?.status === 'signedIn';
-    const { queue, baseQueue, index, shuffle, repeat, volume, muted, context } = state.player;
+    const { queue, baseQueue, index, shuffle, repeat, volume, muted, context, suggestedIds } = state.player;
     window.localStorage.setItem(
       KEY,
       JSON.stringify({
@@ -68,7 +68,7 @@ export function saveState(state) {
         settings: state.settings,
         family: state.family,
         admin: { flags: state.admin.flags },
-        player: { queue, baseQueue, index, shuffle, repeat, volume, muted, context },
+        player: { queue, baseQueue, index, shuffle, repeat, volume, muted, context, suggestedIds },
         streams: state.streams,
       }),
     );

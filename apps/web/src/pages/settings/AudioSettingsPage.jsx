@@ -29,6 +29,13 @@ export default function AudioSettingsPage() {
           onChange={(v) => set({ allowYouTube: v })}
         />
         <Switch label="Play the next song automatically" description="When a song ends, continue with the next one in the queue. Off stops after each song." checked={s.autoplay} onChange={(v) => set({ autoplay: v })} />
+        <Switch
+          label="Keep playing similar songs"
+          description="When the queue ends, SK adds songs like the ones you just played, leaning towards artists you liked and away from songs you skipped. Worked out on this device; nothing is sent anywhere."
+          checked={s.smartContinue !== false}
+          disabled={!s.autoplay}
+          onChange={(v) => set({ smartContinue: v })}
+        />
         <div className="sk-field">
           <label className="sk-field__label" htmlFor="set-volume">
             Volume: {muted ? 'muted' : `${percent}%`}

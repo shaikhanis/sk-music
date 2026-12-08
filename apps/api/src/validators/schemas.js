@@ -18,6 +18,7 @@ export const settings = z
     rememberSearches: z.boolean(),
     volume: z.number().min(0).max(1),
     autoplay: z.boolean(),
+    smartContinue: z.boolean(),
     voiceLanguage: z.enum(['en-IN', 'hi-IN']),
     preferredLanguages: z.array(z.string().regex(/^[a-z-]{2,20}$/)).max(12),
     favouriteGenres: z.array(z.string().regex(/^[a-z-]{2,20}$/)).max(12),

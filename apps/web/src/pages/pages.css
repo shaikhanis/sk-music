@@ -2056,3 +2056,55 @@ kbd {
 .sk-admin__rbac--ok svg {
   color: var(--sk-success);
 }
+
+/* ==========================================================================
+   Phones: get to the music faster
+   ========================================================================== */
+@media (max-width: 767.98px) {
+  /* Home: a shorter welcome, and the "try asking" ideas in one swipeable row. */
+  .sk-home-hero {
+    gap: var(--sk-space-4);
+  }
+  .sk-home-hero__copy {
+    gap: var(--sk-space-3);
+  }
+  .sk-home-hero__title {
+    font-size: clamp(1.7rem, 1.2rem + 3vw, 2.2rem);
+    max-width: 18ch;
+  }
+  .sk-home-hero__sub {
+    font-size: var(--sk-text-base);
+  }
+  .sk-home-hero__prompts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(var(--sk-space-1) * -1);
+    padding: 2px var(--sk-space-1);
+    scroll-snap-type: x proximity;
+  }
+  .sk-home-hero__prompts > * {
+    flex: none;
+    scroll-snap-align: start;
+  }
+
+  /* SK AI: a small header, so the conversation and the message box fit on the first screen. */
+  .sk-assistant-page__head {
+    flex-wrap: nowrap;
+    gap: var(--sk-space-3);
+    margin-bottom: var(--sk-space-3);
+    padding-block: 0;
+  }
+  .sk-assistant-page__head .sk-orb {
+    --sk-orb-size: 64px !important;
+    flex: none;
+  }
+  .sk-assistant-page__head .sk-page-head__title {
+    font-size: var(--sk-text-xl);
+    line-height: 1.15;
+  }
+  .sk-assistant-page__intro .sk-eyebrow,
+  .sk-assistant-page__intro .sk-muted {
+    display: none;
+  }
+}

@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   rememberSearches: true,
   personalised: true,
   autoplay: true,
+  smartContinue: true, // when the queue ends, add songs like the ones played, liked and not skipped
   voiceLanguage: 'en-IN', // speech recognition language: en-IN or hi-IN
   preferredLanguages: ['hindi', 'english'],
   favouriteGenres: ['bollywood', 'sufi'],

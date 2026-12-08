@@ -1,5 +1,7 @@
+import { isPlayable } from '@sk/api-contracts';
+import { officialVideoFor } from '@sk/music-engine/playback/officialVideos';
 import { playerActions } from '../../features/player/playerSlice.js';
-import { catalogue } from '../engine.js';
+import { catalogue, engine } from '../engine.js';
 import { streamsApi } from '../streams/streamsApi.js';
 import { createPlaybackController } from './controller.js';
 import { createSourceResolver } from './sourceResolver.js';
@@ -65,6 +67,47 @@ const media = {
   setState: setMediaPlaybackState,
 };
 
+let youTubeSearchOn = false;
+let providersAsked = false;
+
+/** Songs SK can actually play right now: never suggest one that would only say "unavailable". */
+function canPlay(track) {
+  const { allowYouTube } = store.getState().settings;
+  if (track.playbackType !== 'none') return isPlayable(track) && (track.playbackType !== 'youtube_embed' || allowYouTube);
+  return allowYouTube && (Boolean(officialVideoFor(track.id)) || youTubeSearchOn);
+}
+
+/** What to add when the queue ends: from this listener's queue, likes and skips, on this device. */
+function suggestNext({ queue, index, skippedIds }) {
+  if (!providersAsked) {
+    // Asked once, only when needed; until it answers, only songs with a verified upload are picked.
+    providersAsked = true;
+    streamsApi
+      .providers()
+      .then((p) => {
+        youTubeSearchOn = Boolean(p?.youtube?.search);
+      })
+      .catch(() => {});
+  }
+  const { settings, library } = store.getState();
+  const personal = settings.personalised !== false;
+  const recentIds = queue.slice(Math.max(0, index - 4), index + 1);
+  const recentlyPlayed = settings.rememberHistory ? library.history.slice(0, 25).map((h) => h.trackId) : [];
+  const ask = (avoidIds) =>
+    engine.recommend.continueListening({
+      recentIds,
+      likedIds: personal ? library.likedTrackIds : [],
+      skippedIds: personal ? skippedIds : [],
+      avoidIds,
+      canPlay,
+      limit: 10,
+      seed: `${queue[index]}-${queue.length}`,
+    });
+  const ids = ask([...queue, ...recentlyPlayed]);
+  // A long session can use up the small catalogue: then allow songs from earlier in the queue.
+  return ids.length >= 3 ? ids : ask(queue.slice(-20));
+}
+
 export function initPlayback(appStore) {
   if (store) return;
   store = appStore;
@@ -74,6 +117,7 @@ export function initPlayback(appStore) {
     catalogue,
     resolve: resolver.resolve,
     media,
+    suggestNext,
     adapters: {
       direct_audio: createAudioAdapter(),
       youtube_embed: createYouTubeAdapter({ getHost: () => youtubeHost }),

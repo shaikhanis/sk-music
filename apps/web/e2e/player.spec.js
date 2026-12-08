@@ -48,3 +48,33 @@ test('search understands natural language', async ({ page }) => {
   await expect(page.getByText(/SK understood/i)).toBeVisible();
   await expect(page.getByText('Kishore Kumar').first()).toBeVisible();
 });
+
+test('playing one song lines up more songs picked by SK, so the music keeps going', async ({ page }) => {
+  const errors = trackErrors(page);
+  await providersNotConfigured(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/search?q=tum%20hi%20ho');
+  await page.getByRole('list', { name: 'Song results' }).getByRole('button', { name: /^Play Tum Hi Ho/ }).first().click();
+  const dock = page.getByRole('region', { name: 'Player', exact: true });
+  await dock.getByRole('button', { name: 'Open queue' }).click();
+  const queue = page.getByRole('dialog', { name: 'Queue' });
+  await expect(queue.getByText('Picked by SK')).toHaveCount(0); // the search results come first
+  await queue.locator('.sk-queue-item__main').last().click(); // the last song: SK lines up more
+  await expect(queue.getByText('Picked by SK')).toHaveCount(10);
+  await expect(queue).toContainText('SK keeps playing songs like these');
+  // Turned off in Settings › Audio, a new song lines up nothing more.
+  await page.keyboard.press('Escape');
+  await page.goto('/settings/audio');
+  const keepPlaying = page.getByRole('switch', { name: 'Keep playing similar songs' });
+  await keepPlaying.click();
+  await expect(keepPlaying).toHaveAttribute('aria-checked', 'false');
+  await expect.poll(() => page.evaluate(() => Object.values(localStorage).some((v) => v.includes('"smartContinue":false')))).toBe(true);
+  await page.goto('/search?q=tum%20hi%20ho');
+  await page.getByRole('list', { name: 'Song results' }).getByRole('button', { name: /^Play Tum Hi Ho/ }).first().click();
+  await dock.getByRole('button', { name: 'Open queue' }).click();
+  await queue.locator('.sk-queue-item__main').last().click();
+  await expect(queue.locator('.sk-queue-item.is-current')).toBeVisible();
+  await expect(queue.getByText('Picked by SK')).toHaveCount(0);
+  await expect(queue).toContainText('Music stops when the queue ends');
+  expect(errors).toEqual([]);
+});

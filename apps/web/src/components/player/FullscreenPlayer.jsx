@@ -30,7 +30,7 @@ function Credit({ label, ids }) {
 export function FullscreenPlayer() {
   const dispatch = useDispatch();
   const track = useCurrentTrack();
-  const { fullscreen, isPlaying, queue, index, context } = useSelector((s) => s.player);
+  const { fullscreen, isPlaying, queue, index, context, suggestedIds = [] } = useSelector((s) => s.player);
   const liked = useSelector((s) => (track ? s.library.likedTrackIds.includes(track.id) : false));
   const playback = usePlaybackStatus();
   const { toggleLike, openAddToPlaylist } = useTrackActions();
@@ -125,7 +125,7 @@ export function FullscreenPlayer() {
 
             {upNext.length > 0 && (
               <div className="sk-fs__next">
-                <h3 className="sk-eyebrow">Up next</h3>
+                <h3 className="sk-eyebrow">Up next{upNext.some((t) => suggestedIds.includes(t.id)) ? ' · keeps playing songs picked by SK' : ''}</h3>
                 <ol>
                   {upNext.map((t, i) => (
                     <li key={t.id}>

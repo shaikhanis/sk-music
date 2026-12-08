@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { ArrowDown, ArrowUp, History, ListMusic, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, History, ListMusic, Sparkles, X } from 'lucide-react';
 import { formatDuration } from '@sk/shared';
 import { Modal } from '../ui/Modal.jsx';
 import { Button, IconButton } from '../ui/Button.jsx';
@@ -12,7 +12,7 @@ import { playerActions } from '../../features/player/playerSlice.js';
 import { catalogue } from '../../services/engine.js';
 import { artSeed } from '../../utils/media.js';
 
-function QueueItem({ track, position, current, isPlaying, canUp, canDown }) {
+function QueueItem({ track, position, current, isPlaying, canUp, canDown, suggested = false }) {
   const dispatch = useDispatch();
   return (
     <li className={`sk-queue-item ${current ? 'is-current' : ''}`}>
@@ -20,7 +20,14 @@ function QueueItem({ track, position, current, isPlaying, canUp, canDown }) {
         <Artwork seed={artSeed(track)} src={track.artwork} size="xs" rounded="sm" />
         <span className="sk-queue-item__titles">
           <span className="sk-queue-item__title sk-truncate">{track.title}</span>
-          <span className="sk-queue-item__sub sk-truncate">{catalogue.names(track.artistIds).join(', ') || track.artist}</span>
+          <span className="sk-queue-item__sub sk-truncate">
+            {suggested && (
+              <span className="sk-queue-item__pick">
+                <Sparkles size={11} aria-hidden="true" /> Picked by SK ·{' '}
+              </span>
+            )}
+            {catalogue.names(track.artistIds).join(', ') || track.artist}
+          </span>
         </span>
         {current ? <Equalizer playing={isPlaying} /> : <span className="sk-queue-item__dur">{formatDuration(track.durationSec)}</span>}
       </button>
@@ -37,7 +44,8 @@ function QueueItem({ track, position, current, isPlaying, canUp, canDown }) {
 
 export function QueueDrawer() {
   const dispatch = useDispatch();
-  const { queue, index, queueOpen, isPlaying, context } = useSelector((s) => s.player);
+  const { queue, index, queueOpen, isPlaying, context, suggestedIds = [] } = useSelector((s) => s.player);
+  const keepsPlaying = useSelector((s) => s.settings.autoplay && s.settings.smartContinue !== false);
   const close = useCallback(() => dispatch(playerActions.setQueueOpen(false)), [dispatch]);
   const current = catalogue.getTrack(queue[index]);
   const upcoming = queue.slice(index + 1);
@@ -67,12 +75,17 @@ export function QueueDrawer() {
               {upcoming.map((id, i) => {
                 const position = index + 1 + i;
                 const track = catalogue.getTrack(id);
-                return track ? <QueueItem key={`${id}-${position}`} track={track} position={position} canUp={i > 0} canDown={i < upcoming.length - 1} /> : null;
+                return track ? <QueueItem key={`${id}-${position}`} track={track} position={position} canUp={i > 0} canDown={i < upcoming.length - 1} suggested={suggestedIds.includes(id)} /> : null;
               })}
             </ol>
           ) : (
             <p className="sk-muted sk-queue__note">Nothing queued after this song. Use “Add to queue” from any track menu.</p>
           )}
+          <p className="sk-subtle sk-queue__note">
+            {keepsPlaying
+              ? 'When the queue ends, SK keeps playing songs like these, picked from what you play, like and skip.'
+              : 'Music stops when the queue ends. Turn on “Keep playing similar songs” in Settings › Audio to keep it going.'}
+          </p>
           <Link to="/library/history" className="sk-queue__history" onClick={close}>
             <History size={16} aria-hidden="true" /> Playback history
           </Link>

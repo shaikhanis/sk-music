@@ -1,6 +1,6 @@
 # Testing
 
-**Last full run:** 2026-12-08, after the mobile round (Back buttons, phone layout, tap-to-start, YouTube search for any song).
+**Last full run:** 2026-12-08, after the second mobile round (keep playing similar songs, resume after the screen was off, phone UI fixes).
 
 | | |
 | --- | --- |
@@ -16,12 +16,12 @@ These results come from actually running the commands at the end of this page.
 | Check | Command | Result |
 | --- | --- | --- |
 | Lint | `npm run lint` | **Pass**: 0 errors, 0 warnings |
-| Unit and integration tests | `npm test` | **Pass**: 231 tests in 22 files |
+| Unit and integration tests | `npm test` | **Pass**: 240 tests in 23 files |
 | Production build | `npm run build` | **Pass**: 2,367 modules. The entry chunk is 106 kB (34 kB gzip) |
-| End-to-end tests | `npm run e2e` | **Pass**: 79 of 79 in one run (4.2 min), including the 7 live-YouTube tests. Offline mode (`SK_E2E_OFFLINE=1`) was not re-run this round |
+| End-to-end tests | `npm run e2e` | **Pass**: 81 of 81 in one run (5.4 min), including the 7 live-YouTube tests. Offline mode (`SK_E2E_OFFLINE=1`) was not re-run this round |
 | Dependency audit | `npm audit` | **0 vulnerabilities** |
 
-## Unit and integration tests (231)
+## Unit and integration tests (240)
 
 | Workspace | File | Tests | What it covers |
 | --- | --- | --- | --- |
@@ -34,14 +34,15 @@ These results come from actually running the commands at the end of this page.
 | `@sk/api` | `platform.test.js` | 11 | Health (booleans only), clean degradation without a database, `/accounts`, a production start without a strong secret is refused, security headers and no caching, JSON errors for bad input and huge bodies, CORS only for allowed origins, sign-in rate limiting, music search, the assistant uses rules without a key and accepts only schema-valid commands from the AI provider (recorded response), and notifications are private. The cron secret is tested in `admin.test.js`. |
 | `@sk/web` | `src/app/routes.test.jsx` | 45 | Every route renders through the real router with no React console errors, including the new account, settings, notifications and shared-playlist routes. **Account flows against a stand-in API:** client validation, the server's error shown, the password never kept in state, sign-in loads the account library, the guest-import box is off by default, an external `next` link is never followed, a like is mirrored to the API, and the "accounts not available" state. **Admin gate:** guests and non-admins are refused, and the sample preview appears only without accounts. |
 | `@sk/web` | `src/features/assistant/voice.test.jsx` | 5 | Voice input with a **stand-in SpeechRecognition** (jsdom has none): the consent notice, the live transcript, a spoken command runs and is marked as voice, a blocked microphone is explained, the Hindi recogniser, and a clear message when the browser has no speech support. A Devanagari request resolves to catalogue songs. |
-| `@sk/web` | `src/services/playback/controller.test.js` | 15 | One active adapter, generation tokens, no substitution, queue rules, YouTube control sync, history consent, the "stop after each song" setting, and **a YouTube video waiting for a tap gets a hint but is never paused**. |
+| `@sk/web` | `src/services/playback/controller.test.js` | 20 | One active adapter, generation tokens, no substitution, queue rules, YouTube control sync, history consent, the "stop after each song" setting, **a YouTube video waiting for a tap gets a hint but is never paused**. **Keep playing:** at the last song SK adds its picks and plays on into them; nothing is added when the setting or autoplay is off or the queue repeats; a song skipped in its first 30 s is passed on as a skip. **Screen off:** a YouTube pause made by the browser while the page was hidden is resumed on return; a pause the listener chose stays paused. |
 | `@sk/web` | `slices.test.js`, `persistence.test.js`, `sourceResolver.test.js` | 21 + 4 + 11 | Reducer rules, persistence safety, source selection. **Curated official uploads:** play with no API key, are checked again before use, are refused if removed or no longer official, fall back to search, respect the YouTube-off setting, and **still play when the check itself fails (offline, rate limited, YouTube busy)**. |
-| `@sk/music-engine` | `engine.test.js`, `providers.test.js`, `transliterate.test.js`, `officialVideos.test.js` | 35 + 20 + 3 + 2 | Catalogue contract, search, intents, source selection (**fan channels that use an artist's name, club mixes, BPM edits, re-recordings and dubs are refused; the composer's Topic channel is accepted**; open YouTube search keeps only Topic, VEVO and label uploads of song length), the curated-upload list (real songs, valid unique ids), Devanagari → Hinglish transliteration ("अरिजीत सिंह" → "arijit singh" plays Arijit Singh). |
+| `@sk/music-engine` | `engine.test.js`, `providers.test.js`, `transliterate.test.js`, `officialVideos.test.js` | 38 + 20 + 3 + 2 | Catalogue contract, search, intents, source selection (**fan channels that use an artist's name, club mixes, BPM edits, re-recordings and dubs are refused; the composer's Topic channel is accepted**; open YouTube search keeps only Topic, VEVO and label uploads of song length), the curated-upload list (real songs, valid unique ids), Devanagari → Hinglish transliteration ("अरिजीत सिंह" → "arijit singh" plays Arijit Singh). **Keep playing picks:** songs like the last one, new to the session, no artist twice in a row, mostly the same language; fewer from skipped artists, more from liked ones; only songs that can play. |
 | `@sk/api-contracts` | `contracts.test.js` | 8 | Track, provider and command validators. |
 | root | `test/api.test.js` | 11 | Provider lookup functions: no key revealed, validation, quota mapping, licence filtering. oEmbed tells a busy YouTube (502) apart from a removed (404) or blocked (422) video. |
+| root | `test/css.test.js` | 1 | `-webkit-backdrop-filter` is never written after `backdrop-filter` (the minifier then dropped the one Chrome uses). |
 | root | `test/vercel-config.test.js` | 4 | The production headers in `vercel.json`: **microphone allowed for this site only**, strict CSP, API rewrite before the SPA fallback, function and cron configuration. |
 
-## End-to-end tests (79)
+## End-to-end tests (81)
 
 They run against the **production build** (`vite preview`) with the **real API** and an in-memory MongoDB, started by `apps/web/e2e/serve.mjs`.
 
@@ -53,8 +54,8 @@ They run against the **production build** (`vite preview`) with the **real API**
 | `responsive.spec.js` | 10 | **No horizontal overflow** on 16 pages, including the new account, settings and notifications pages, at **360, 375, 390, 430, 768, 1024, 1280, 1366, 1440 and 1920 px**. |
 | `playback.spec.js` | 7 | **"Mere Sapno Ki Rani" plays its verified official upload with no YouTube API key and no search.** Live official YouTube embed: plays, pauses, full-screen, close, provider switching, mobile layout, *Playback unavailable* without a provider. |
 | `security.spec.js` | 6 | Pages and live YouTube playback under the exact CSP from `vercel.json`. No request leaves the origin unless the listener asks for a recording. A failed sign-in shows the server's error, and the password is never stored. |
-| `player.spec.js`, `accessibility.spec.js` | 3 + 4 | Player controls, assistant, search. Skip link, focus trap, reduced motion, light theme. |
-| `mobile.spec.js` | 5 | On a **Pixel 7** (touch, 412 px): Ask SK opens full width with its Close button on screen and closes. The SK AI message box stays above the tab bar. **Inner pages have a Back button** (a deep link with no history goes home; otherwise back to the previous page); tab pages have none. **YouTube search for a song outside the catalogue keeps only official uploads** (lyric channels, slowed/reverb and shorts are left out and counted). Without a key, the page says what is needed. |
+| `player.spec.js`, `accessibility.spec.js` | 4 + 4 | Player controls, assistant, search. **At the last song, 10 songs "Picked by SK" line up; with "Keep playing similar songs" off, none.** Skip link, focus trap, reduced motion, light theme. |
+| `mobile.spec.js` | 6 | On a **Pixel 7** (touch, 412 px): **the full-screen player fits the screen with its controls visible.** Ask SK opens full width with its Close button on screen and closes. The SK AI message box stays above the tab bar. **Inner pages have a Back button** (a deep link with no history goes home; otherwise back to the previous page); tab pages have none. **YouTube search for a song outside the catalogue keeps only official uploads** (lyric channels, slowed/reverb and shorts are left out and counted). Without a key, the page says what is needed. |
 | `mobile-autoplay.spec.js` | 1 (live) | A phone browser that only lets video start from a tap inside the player (`--autoplay-policy=user-gesture-required`, as on iPhone): the app says *Tap ▶ on the video*, one tap starts it, and the next song then starts by itself. |
 
 `SK_E2E_OFFLINE=1` skips the 7 tests that need youtube.com. CI sets it because YouTube may challenge data-centre IPs.
@@ -75,6 +76,12 @@ Against <https://sk-music-plum.vercel.app>, guest mode (no database or keys conf
 The accounts spec was not run live, for the same reason.
 
 **Mobile round, against the live site after deploying commit f322008:** `PW_BASE_URL=https://sk-music-plum.vercel.app npx playwright test` with the mobile, mobile-autoplay, playback, smoke and responsive specs: **58 of 58 pass**, including the live iPhone-style tap-to-start test. It was this live run that found the missed "buffering" state, fixed in f322008.
+
+## Defects found in the second mobile round and fixed
+
+1. **Every frosted-glass bar lost its blur on Android.** The production CSS minifier kept only `-webkit-backdrop-filter` when it came after `backdrop-filter`, and Chrome ignores the prefixed one, so text scrolling under the tab bar, the player and the top bar showed through. The order is swapped everywhere and `test/css.test.js` guards it.
+2. **The full-screen player ran off the right edge of phones** when a long status line (such as *Playback unavailable — …*) was showing: a `1fr` grid column grew to fit it. Now `minmax(0, 1fr)`, with an end-to-end check.
+3. **A provider check on every page load.** The first version of "keep playing" asked `/api/providers` at start-up, which hit SK's own rate limit in fast page-by-page tests. It is now asked once, only when SK first picks songs.
 
 ## Defects found in the mobile round and fixed
 

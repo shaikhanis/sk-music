@@ -52,7 +52,7 @@ function mockAdapter(kind) {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-function setup(resolutions = {}) {
+function setup(resolutions = {}, extra = {}) {
   const store = createAppStore({ persist: false });
   const yt = mockAdapter('youtube_embed');
   const audio = mockAdapter('direct_audio');
@@ -64,7 +64,7 @@ function setup(resolutions = {}) {
     const t = catalogue.getTrack(id);
     return Promise.resolve(t.playbackType === 'none' ? { status: 'unavailable', reason: 'no_authorized_match' } : { status: 'resolved', source: t, why: null });
   };
-  const controller = createPlaybackController({ store, adapters: { youtube_embed: yt, direct_audio: audio }, resolve, catalogue, setIntervalFn: () => 0, clearIntervalFn: () => {} });
+  const controller = createPlaybackController({ store, adapters: { youtube_embed: yt, direct_audio: audio }, resolve, catalogue, setIntervalFn: () => 0, clearIntervalFn: () => {}, doc: null, ...extra });
   controller.init();
   return { store, yt, audio, controller, pending };
 }
@@ -254,5 +254,108 @@ describe('closing the YouTube player', () => {
     ctx.store.dispatch(playerActions.play());
     await flush();
     expect(ctx.yt.calls.filter((c) => c[0] === 'load')).toHaveLength(2);
+  });
+});
+
+describe('keeps the music going', () => {
+  it('at the last song, adds songs SK picked, then plays on into them', async () => {
+    const asks = [];
+    const suggestNext = (input) => {
+      asks.push(input);
+      return input.queue.includes(jmTrack.id) ? [] : [jmTrack.id];
+    };
+    const ctx = setup({}, { suggestNext });
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [ytTrack.id] }));
+    await flush();
+    expect(ctx.store.getState().player.queue).toEqual([ytTrack.id, jmTrack.id]);
+    expect(ctx.store.getState().player.suggestedIds).toEqual([jmTrack.id]);
+    ctx.yt.emit({ type: 'playing' });
+    ctx.yt.emit({ type: 'ended' });
+    await flush();
+    await flush();
+    expect(ctx.audio.calls).toContainEqual(['load', jmTrack.id, true]);
+    expect(asks[0]).toMatchObject({ queue: [ytTrack.id], index: 0, skippedIds: [] });
+  });
+
+  it('adds nothing when "keep playing" or autoplay is off, or the queue repeats', async () => {
+    for (const patch of [{ smartContinue: false }, { autoplay: false }]) {
+      let asked = 0;
+      const ctx = setup({}, { suggestNext: () => (asked += 1) && [jmTrack.id] });
+      ctx.store.dispatch(settingsActions.updateSettings(patch));
+      ctx.store.dispatch(playerActions.playTracks({ trackIds: [ytTrack.id] }));
+      await flush();
+      expect(asked).toBe(0);
+      expect(ctx.store.getState().player.queue).toEqual([ytTrack.id]);
+    }
+    let asked = 0;
+    const ctx = setup({}, { suggestNext: () => (asked += 1) && [jmTrack.id] });
+    ctx.store.dispatch(playerActions.setRepeat('all'));
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [ytTrack.id] }));
+    await flush();
+    expect(asked).toBe(0);
+  });
+
+  it('remembers a song skipped in its first seconds, for the next picks', async () => {
+    const asks = [];
+    const ctx = setup({}, { suggestNext: (input) => asks.push(input) && [] });
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [ytTrack.id, jmTrack.id] }));
+    await flush();
+    ctx.yt.emit({ type: 'playing' });
+    ctx.store.dispatch(playerActions.next());
+    await flush();
+    expect(asks.at(-1).skippedIds).toEqual([ytTrack.id]);
+  });
+});
+
+describe('screen off or another app (phones)', () => {
+  function fakeDocument() {
+    const handlers = new Set();
+    return {
+      visibilityState: 'visible',
+      addEventListener: (type, fn) => handlers.add(fn),
+      removeEventListener: (type, fn) => handlers.delete(fn),
+      set(state) {
+        this.visibilityState = state;
+        handlers.forEach((fn) => fn());
+      },
+    };
+  }
+
+  it('YouTube paused by the browser while hidden continues when the listener comes back', async () => {
+    const doc = fakeDocument();
+    const timers = [];
+    const ctx = setup({}, { doc, setTimeoutFn: (fn) => timers.push(fn) });
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [ytTrack.id] }));
+    await flush();
+    ctx.yt.emit({ type: 'playing' });
+    await flush();
+    doc.set('hidden');
+    ctx.yt.emit({ type: 'paused' }); // the phone browser paused the video
+    await flush();
+    expect(ctx.store.getState().player.isPlaying).toBe(false);
+    timers.forEach((fn) => fn()); // nothing happens while still hidden
+    expect(ctx.store.getState().player.isPlaying).toBe(false);
+    doc.set('visible');
+    timers.splice(0).forEach((fn) => fn());
+    await flush();
+    expect(ctx.store.getState().player.isPlaying).toBe(true);
+    expect(ctx.yt.names().at(-1)).toBe('play');
+  });
+
+  it('a pause the listener chose stays paused', async () => {
+    const doc = fakeDocument();
+    const timers = [];
+    const ctx = setup({}, { doc, setTimeoutFn: (fn) => timers.push(fn) });
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [ytTrack.id] }));
+    await flush();
+    ctx.yt.emit({ type: 'playing' });
+    ctx.store.dispatch(playerActions.pause());
+    ctx.yt.emit({ type: 'paused' });
+    await flush();
+    doc.set('hidden');
+    doc.set('visible');
+    timers.splice(0).forEach((fn) => fn());
+    await flush();
+    expect(ctx.store.getState().player.isPlaying).toBe(false);
   });
 });

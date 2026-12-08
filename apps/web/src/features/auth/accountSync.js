@@ -25,7 +25,7 @@ const fromServerVisibility = (v) => (v === 'public' ? 'link' : v);
 const isExternal = (id) => /^(youtube|jamendo):/.test(id);
 const snapshot = (id) => (isExternal(id) ? catalogue.getTrack(id) ?? undefined : undefined);
 const snapshots = (ids) => ids.filter(isExternal).map((id) => catalogue.getTrack(id)).filter(Boolean);
-const SERVER_SETTINGS = ['theme', 'motion', 'allowYouTube', 'rememberHistory', 'rememberSearches', 'personalised', 'autoplay', 'voiceLanguage', 'preferredLanguages', 'favouriteGenres'];
+const SERVER_SETTINGS = ['theme', 'motion', 'allowYouTube', 'rememberHistory', 'rememberSearches', 'personalised', 'autoplay', 'smartContinue', 'voiceLanguage', 'preferredLanguages', 'favouriteGenres'];
 const LIKEABLE = { toggleLike: 'track', setLiked: 'track', toggleFollowArtist: 'artist', toggleSaveAlbum: 'album', toggleSaveMovie: 'movie' };
 const listFor = { track: 'likedTrackIds', artist: 'followedArtistIds', album: 'savedAlbumIds', movie: 'savedMovieIds' };
 

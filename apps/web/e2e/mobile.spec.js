@@ -1,5 +1,5 @@
 import { devices, expect, test } from '@playwright/test';
-import { trackErrors } from './helpers.js';
+import { noAuthorisedSource, trackErrors } from './helpers.js';
 
 // A phone: touch, mobile viewport and user agent. Chrome stays the browser (no WebKit in this suite).
 const { defaultBrowserType: _ignored, ...pixel } = devices['Pixel 7'];
@@ -40,6 +40,20 @@ test.describe('phone layout', () => {
     await input.fill('play tum hi ho');
     await input.press('Enter');
     await expect(page.getByRole('region', { name: 'Player', exact: true })).toBeVisible();
+  });
+
+  test('the full-screen player fits the phone: controls on screen, nothing cut off', async ({ page }) => {
+    await noAuthorisedSource(page); // a long "Playback unavailable" line once widened the whole player
+    await page.goto('/search?q=tum%20hi%20ho');
+    await page.getByRole('list', { name: 'Song results' }).getByRole('button', { name: /^Play Tum Hi Ho/ }).first().tap();
+    await page.getByRole('region', { name: 'Player', exact: true }).getByRole('button', { name: /^Open full-screen player for/ }).tap();
+    const fs = page.getByRole('dialog');
+    await expect(fs.getByRole('heading', { name: 'Tum Hi Ho', exact: true })).toBeVisible();
+    await page.waitForTimeout(500); // the slide-in animation
+    expect(await fs.locator('.sk-fs').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    for (const name of ['Previous', 'Next', /^(Play|Pause)$/]) {
+      expect(await inViewport(page, fs.getByRole('button', { name, exact: typeof name === 'string' }).first()), String(name)).toBe(true);
+    }
   });
 
   test('inner pages have a Back button; a deep link with no history goes home', async ({ page }) => {

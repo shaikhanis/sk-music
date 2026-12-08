@@ -10,6 +10,7 @@ const settingsSchema = new mongoose.Schema(
     rememberSearches: { type: Boolean, default: true },
     volume: { type: Number, min: 0, max: 1, default: 0.8 },
     autoplay: { type: Boolean, default: true },
+    smartContinue: { type: Boolean, default: true },
     voiceLanguage: { type: String, enum: ['en-IN', 'hi-IN'], default: 'en-IN' },
     preferredLanguages: { type: [{ type: String, maxlength: 20 }], default: ['hindi', 'english'] },
     favouriteGenres: { type: [{ type: String, maxlength: 20 }], default: [] },

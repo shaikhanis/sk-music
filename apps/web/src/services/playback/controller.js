@@ -3,6 +3,12 @@ import { libraryActions } from '../../features/library/librarySlice.js';
 import { playbackActions, UNAVAILABLE_MESSAGES } from '../../features/playback/playbackSlice.js';
 
 const TICK_MS = 250;
+// Moving on before this many seconds counts as a skip: SK then suggests fewer songs like it.
+const SKIP_WITHIN_S = 30;
+// Phone browsers pause YouTube when the page is hidden (screen locked, another app or tab).
+// A pause that arrives while hidden, or in the instant after coming back (a frozen page delivers
+// its events then, faster than anyone can tap pause), is resumed on return.
+const RETURN_GRACE_MS = 800;
 
 /**
  * The single playback controller.
@@ -16,8 +22,25 @@ const TICK_MS = 250;
  *
  * When no authorised source exists, the player reports "unavailable" and stays silent.
  * It never substitutes other audio.
+ *
+ * When the queue reaches its last song, `suggestNext` (if given) adds songs SK picked, so music
+ * keeps going until the listener stops it. YouTube is never played while the page is hidden;
+ * if the browser paused it there, it continues when the listener comes back.
  */
-export function createPlaybackController({ store, adapters, resolve, catalogue, media = null, schedule = (fn) => queueMicrotask(fn), setIntervalFn = setInterval, clearIntervalFn = clearInterval }) {
+export function createPlaybackController({
+  store,
+  adapters,
+  resolve,
+  catalogue,
+  media = null,
+  suggestNext = null,
+  doc = typeof document === 'undefined' ? null : document,
+  schedule = (fn) => queueMicrotask(fn),
+  setIntervalFn = setInterval,
+  clearIntervalFn = clearInterval,
+  setTimeoutFn = setTimeout,
+  now = () => Date.now(),
+}) {
   let generation = 0;
   let active = null; // { adapter, source, gen }
   let lastToken = -1;
@@ -26,6 +49,11 @@ export function createPlaybackController({ store, adapters, resolve, catalogue, 
   let autoAdvance = false;
   let autoSkips = 0;
   let recorded = false;
+  let lastIndex = -1;
+  const skipped = []; // this session only
+  let hiddenWhilePlaying = false;
+  let visibleAt = 0;
+  let backgroundPaused = null; // source id paused by the browser while the page was hidden
   let position = 0;
   let duration = 0;
   let ticker = null;
@@ -72,7 +100,7 @@ export function createPlaybackController({ store, adapters, resolve, catalogue, 
     media?.setState('none');
     const { queue, index } = store.getState().player;
     // During continuous play, step over songs that cannot be played (once round the queue at most).
-    if (autoAdvance && autoSkips < queue.length && index < queue.length - 1) {
+    if (autoAdvance && autoSkips < Math.min(queue.length, 20) && index < queue.length - 1) {
       autoSkips += 1;
       dispatchLater(playerActions.next({ auto: true }));
       return;
@@ -91,9 +119,26 @@ export function createPlaybackController({ store, adapters, resolve, catalogue, 
     active.adapter.setVolume(volume, muted);
   }
 
+  /** At the last song, add songs SK picked so the music keeps going. Returns how many were added. */
+  function topUpQueue() {
+    if (!suggestNext) return 0;
+    const { settings, player } = store.getState();
+    if (settings.autoplay === false || settings.smartContinue === false || player.repeat !== 'off') return 0;
+    if (player.index < 0 || player.index < player.queue.length - 1) return 0;
+    let ids;
+    try {
+      ids = suggestNext({ queue: player.queue, index: player.index, skippedIds: [...skipped] }) ?? [];
+    } catch {
+      ids = []; // a suggestion problem must never stop the current song
+    }
+    if (ids.length) dispatchLater(playerActions.appendSuggestions(ids));
+    return ids.length;
+  }
+
   async function startTrack(trackId) {
     const gen = ++generation;
     stopActive();
+    backgroundPaused = null;
     recorded = false;
     position = 0;
     const track = trackId ? catalogue.getTrack(trackId) : null;
@@ -106,6 +151,7 @@ export function createPlaybackController({ store, adapters, resolve, catalogue, 
     }
     media?.setMetadata(track);
     setStatus({ status: 'resolving', trackId, sourceId: null, provider: null, playbackType: null, reason: null, message: null, why: null, needsGesture: false });
+    topUpQueue();
 
     let result;
     try {
@@ -167,6 +213,7 @@ export function createPlaybackController({ store, adapters, resolve, catalogue, 
         }
         break;
       case 'paused':
+        if (hiddenWhilePlaying && state.player.isPlaying && (doc?.visibilityState === 'hidden' || now() - visibleAt < RETURN_GRACE_MS)) backgroundPaused = active.source.id;
         setStatus({ status: 'paused' });
         media?.setState('paused');
         if (state.player.isPlaying) dispatchLater(playerActions.pause());
@@ -200,7 +247,13 @@ export function createPlaybackController({ store, adapters, resolve, catalogue, 
     }
     // "Play the next song automatically" off: stop at the end of each song.
     const autoplay = store.getState().settings?.autoplay !== false;
-    if (!autoplay || (index >= queue.length - 1 && repeat !== 'all')) {
+    const atEnd = index >= queue.length - 1 && repeat !== 'all';
+    if (autoplay && atEnd && topUpQueue() > 0) {
+      autoAdvance = true;
+      dispatchLater(playerActions.next({ auto: true }));
+      return;
+    }
+    if (!autoplay || atEnd) {
       setStatus({ status: 'ended' });
       position = duration;
       emitClock();
@@ -211,12 +264,39 @@ export function createPlaybackController({ store, adapters, resolve, catalogue, 
     dispatchLater(playerActions.next({ auto: true }));
   }
 
+  /** The listener moved on early from a song that was playing: a hint for what to suggest. */
+  function noteSkip(state) {
+    const prevId = active ? store.getState().playback.trackId : null;
+    const nextId = selectCurrentTrackId(state);
+    if (!prevId || prevId === nextId || autoAdvance || position >= SKIP_WITHIN_S || state.player.index <= lastIndex) return;
+    skipped.push(prevId);
+    if (skipped.length > 50) skipped.shift();
+  }
+
+  function onVisibility() {
+    if (doc.visibilityState === 'hidden') {
+      hiddenWhilePlaying = Boolean(store.getState().player.isPlaying && active);
+      return;
+    }
+    visibleAt = now();
+    for (const ms of [300, RETURN_GRACE_MS + 100]) setTimeoutFn(resumeAfterBackground, ms);
+  }
+
+  function resumeAfterBackground() {
+    if (doc?.visibilityState !== 'visible' || !backgroundPaused || active?.source.id !== backgroundPaused) return;
+    backgroundPaused = null;
+    hiddenWhilePlaying = false;
+    if (!store.getState().player.isPlaying) store.dispatch(playerActions.play());
+  }
+
   function onStoreChange() {
     const state = store.getState();
     const { playToken, isPlaying } = state.player;
     if (playToken !== lastToken) {
+      noteSkip(state);
       lastToken = playToken;
       lastPlaying = isPlaying;
+      lastIndex = state.player.index;
       startTrack(selectCurrentTrackId(state));
     } else if (isPlaying !== lastPlaying) {
       lastPlaying = isPlaying;
@@ -245,8 +325,14 @@ export function createPlaybackController({ store, adapters, resolve, catalogue, 
       lastToken = state.player.playToken;
       lastPlaying = state.player.isPlaying;
       lastAllowYouTube = state.settings.allowYouTube;
+      lastIndex = state.player.index;
       duration = catalogue.getTrack(selectCurrentTrackId(state))?.durationSec ?? 0;
-      return store.subscribe(onStoreChange);
+      const unsubscribe = store.subscribe(onStoreChange);
+      doc?.addEventListener('visibilitychange', onVisibility);
+      return () => {
+        unsubscribe();
+        doc?.removeEventListener('visibilitychange', onVisibility);
+      };
     },
     seek(seconds) {
       const target = Math.min(Math.max(0, seconds), duration || seconds);

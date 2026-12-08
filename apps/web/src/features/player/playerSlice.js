@@ -18,6 +18,7 @@ const initialState = {
   playToken: 0,
   queueOpen: false,
   fullscreen: false,
+  suggestedIds: [], // songs SK added so the music keeps going (shown as "Picked by SK")
 };
 
 function shuffled(list, keepFirst) {
@@ -44,6 +45,7 @@ const playerSlice = createSlice({
       state.index = state.queue.indexOf(start);
       state.isPlaying = true;
       state.context = context;
+      state.suggestedIds = [];
       state.playToken += 1;
     },
     togglePlay(state) {
@@ -125,6 +127,13 @@ const playerSlice = createSlice({
       state.baseQueue.push(...additions);
       if (state.index < 0 && state.queue.length) state.index = 0;
     },
+    /** Songs SK picked to follow the queue, so music keeps going until the listener stops it. */
+    appendSuggestions(state, { payload: trackIds }) {
+      const additions = unique(trackIds).filter((id) => !state.queue.slice(state.index).includes(id));
+      state.queue.push(...additions);
+      state.baseQueue.push(...additions);
+      state.suggestedIds = unique([...state.suggestedIds, ...additions]).slice(-100);
+    },
     playNext(state, { payload: trackIds }) {
       const insertAt = state.index + 1;
       const cleaned = state.queue.filter((id, i) => i <= state.index || !trackIds.includes(id));
@@ -149,6 +158,7 @@ const playerSlice = createSlice({
     clearUpcoming(state) {
       state.queue = state.queue.slice(0, state.index + 1);
       state.baseQueue = [...state.queue];
+      state.suggestedIds = [];
     },
     setQueueOpen(state, { payload }) {
       state.queueOpen = typeof payload === 'boolean' ? payload : !state.queueOpen;

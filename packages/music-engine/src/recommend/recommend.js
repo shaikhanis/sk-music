@@ -137,5 +137,54 @@ export function createRecommender(catalogue) {
       .filter((row) => row.trackIds.length > 0);
   }
 
-  return { similarTracks, artistRadio, moodMix, hiddenGems, madeForYou, becauseYouLiked };
+  /**
+   * What to play when the queue runs out, so music keeps going until the listener stops it.
+   * Songs like the last ones played (the latest counts most), leaning towards artists the
+   * listener liked and away from songs and artists they skipped. Uses only what this listener
+   * did, passed in by the caller; nothing is stored here.
+   * @param {{recentIds?: string[], likedIds?: string[], skippedIds?: string[], avoidIds?: string[],
+   *   canPlay?: (track: object) => boolean, limit?: number, seed?: string}} input
+   * @returns {string[]} track ids, best first, with no artist twice in a row
+   */
+  function continueListening({ recentIds = [], likedIds = [], skippedIds = [], avoidIds = [], canPlay = () => true, limit = 10, seed = 'continue' } = {}) {
+    const tracksOf = (ids) => ids.map((id) => catalogue.getTrack(id)).filter((t) => t?.artistIds?.length);
+    const countArtists = (tracks) => {
+      const counts = new Map();
+      for (const t of tracks) for (const id of t.artistIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+      return counts;
+    };
+    const recent = tracksOf(recentIds.slice(-5)).reverse();
+    const liked = tracksOf(likedIds);
+    // A YouTube search result has no catalogue credits: lean on liked songs instead.
+    const anchors = recent.length ? recent : liked.slice(-5).reverse();
+    const likedArtists = countArtists(liked);
+    const skippedArtists = countArtists(tracksOf(skippedIds));
+    const avoid = new Set([...avoidIds, ...recentIds, ...skippedIds]);
+    const rand = seededRandom(seed);
+
+    const scored = all()
+      .filter((t) => !avoid.has(t.id) && canPlay(t))
+      .map((t) => {
+        let score = anchors.reduce((sum, a, i) => sum + trackSimilarity(a, t) / (1 + i * 0.5), 0);
+        for (const id of t.artistIds) score += Math.min(likedArtists.get(id) ?? 0, 3) * 0.8 - Math.min(skippedArtists.get(id) ?? 0, 3) * 2;
+        score += (t.popularity ?? 50) / 40 + rand() * 0.75;
+        return { t, score };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    const picked = [];
+    const perArtist = new Map();
+    let lastLead = recent[0]?.artistIds[0] ?? null;
+    for (const { t } of scored) {
+      if (picked.length >= limit) break;
+      const lead = t.artistIds[0];
+      if (lead === lastLead || (perArtist.get(lead) ?? 0) >= 2) continue;
+      picked.push(t.id);
+      perArtist.set(lead, (perArtist.get(lead) ?? 0) + 1);
+      lastLead = lead;
+    }
+    return picked;
+  }
+
+  return { similarTracks, artistRadio, moodMix, hiddenGems, madeForYou, becauseYouLiked, continueListening };
 }

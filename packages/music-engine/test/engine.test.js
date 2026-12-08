@@ -161,4 +161,37 @@ describe('recommendations', () => {
     const radio = engine.recommend.artistRadio('kishore-kumar');
     expect(catalogue.getTrack(radio[0]).artistIds).toContain('kishore-kumar');
   });
+
+  describe('keep playing when the queue ends', () => {
+    const lead = (id) => catalogue.getTrack(id).artistIds[0];
+
+    it('continues with songs like the last one, new to this session, no artist twice in a row', () => {
+      const next = engine.recommend.continueListening({ recentIds: ['tum-hi-ho'], limit: 8 });
+      expect(next).toHaveLength(8);
+      expect(next).not.toContain('tum-hi-ho');
+      expect(new Set(next).size).toBe(8);
+      expect(lead(next[0])).not.toBe('arijit-singh');
+      for (let i = 1; i < next.length; i += 1) expect(lead(next[i])).not.toBe(lead(next[i - 1]));
+      const seed = catalogue.getTrack('tum-hi-ho');
+      expect(next.filter((id) => catalogue.getTrack(id).language === seed.language).length).toBeGreaterThanOrEqual(6);
+    });
+
+    it('steers away from skipped songs and artists, towards liked artists', () => {
+      const base = engine.recommend.continueListening({ recentIds: ['tum-hi-ho'], limit: 10 });
+      const skippedArtist = lead(base[0]);
+      const after = engine.recommend.continueListening({ recentIds: ['tum-hi-ho'], skippedIds: [base[0]], limit: 10 });
+      expect(after).not.toContain(base[0]);
+      expect(after.filter((id) => lead(id) === skippedArtist).length).toBeLessThan(base.filter((id) => lead(id) === skippedArtist).length + 1);
+      const liked = catalogue.allTracks().filter((t) => t.artistIds[0] === 'kishore-kumar').map((t) => t.id);
+      const withLikes = engine.recommend.continueListening({ recentIds: ['tum-hi-ho'], likedIds: liked, limit: 10 });
+      expect(withLikes.filter((id) => lead(id) === 'kishore-kumar').length).toBeGreaterThan(base.filter((id) => lead(id) === 'kishore-kumar').length);
+    });
+
+    it('only offers songs that can play, and leans on likes when the last song is not in the catalogue', () => {
+      const playable = new Set(catalogue.allTracks().slice(0, 40).map((t) => t.id));
+      const next = engine.recommend.continueListening({ recentIds: ['youtube:abcdefghijk'], likedIds: ['lag-ja-gale'], canPlay: (t) => playable.has(t.id), limit: 6 });
+      expect(next.length).toBeGreaterThan(0);
+      expect(next.every((id) => playable.has(id))).toBe(true);
+    });
+  });
 });
