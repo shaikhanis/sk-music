@@ -143,13 +143,24 @@ See §4.
 
 ## 4. Deployment
 
-The branch `feature/sk-music-premium-upgrade` is pushed to GitHub, and Vercel builds a **preview** from it. Preview checks are recorded below once done.
+| Step | Status |
+| --- | --- |
+| Branch `feature/sk-music-premium-upgrade` pushed to GitHub (commit `bd193ba`) | Done |
+| Vercel preview build | **Succeeded** ("Deployment has completed", reported by Vercel on the commit). The build log is on the Vercel dashboard: Project sk-music → Deployments |
+| Checks on the preview itself (pages, `/api/discover/shelf`, `/api/health/providers`, cover art, a preview playing) | **BLOCKED** from here: the preview's address is long, so Vercel shortens it with a hash, and finding it needs the owner's Vercel login. Previews may also be behind Vercel's login (deployment protection). The owner should open the preview from the dashboard and check the list in §5 |
+| Production | **Not changed**, as the brief requires until the preview is verified |
 
 Production (`main`, <https://sk-music-plum.vercel.app>) is unchanged. Merging to `main` is the owner's decision, after checking the preview.
 
 ## 5. What the owner needs to do
 
-1. **Look at the preview** from a normal network (not the office network, which blocks Apple's artwork): covers, region pages, a preview playing.
+1. **Look at the preview** from a normal network (not the office network, which blocks Apple's artwork). Open it from Vercel → sk-music → Deployments → the `feature/sk-music-premium-upgrade` build. Check:
+   - covers on Home and the Pakistani page;
+   - a song playing as a labelled preview;
+   - `/api/health/providers` answers;
+   - Admin › Providers once accounts are set up.
+
+   Or send the preview address to SK's developer, who can run the browser test suite against it (`PW_BASE_URL=<preview> npx playwright test`).
 2. **Set the server keys in Vercel** (Project → Settings → Environment Variables). Never commit them:
    - `YOUTUBE_API_KEY`: full-length playback of any song, and release sync.
    - `MONGODB_URI`, `JWT_ACCESS_SECRET`, `PUBLIC_APP_URL`, `ADMIN_EMAILS`, `CRON_SECRET`: accounts, family and admin.
