@@ -15,6 +15,7 @@ export * from './providers/youtube.js';
 export * from './providers/jamendo.js';
 export * from './providers/itunes.js';
 export * from './providers/archive.js';
+export * from './providers/wikidata.js';
 export { SHELVES, SHELF_IDS, REGION_PAGES } from './discover/shelves.js';
 export { createDialogue } from './assistant/dialogue.js';
 export * from './playback/selectSource.js';

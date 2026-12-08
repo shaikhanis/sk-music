@@ -1,6 +1,8 @@
-import { AlertCircle, BadgeCheck, Clock3, Loader2, MonitorPlay, RotateCcw } from 'lucide-react';
+import { AlertCircle, BadgeCheck, Clock3, Loader2, MonitorPlay, Play, RotateCcw } from 'lucide-react';
+import { useDispatch } from 'react-redux';
 import { usePlaybackStatus } from '../../hooks/usePlayback.js';
-import { retryPlayback } from '../../services/playback/playbackService.js';
+import { playPreviewInstead, retryPlayback } from '../../services/playback/playbackService.js';
+import { settingsActions } from '../../features/settings/settingsSlice.js';
 import { catalogue } from '../../services/engine.js';
 
 const LABELS = {
@@ -29,9 +31,25 @@ const STATUS_TEXT = {
   buffering: 'Buffering…',
 };
 
+/** "Full song playback unavailable. Play 30-second preview?" with the answer as a button. */
+function PreviewOffer({ compact = false, className = '' }) {
+  return (
+    <span className={`sk-playback-status sk-preview-offer is-unavailable ${compact ? 'is-compact' : ''} ${className}`}>
+      <span role="status" aria-live="polite" className="sk-truncate">
+        <Clock3 size={compact ? 12 : 14} aria-hidden="true" /> <strong>Full song playback unavailable.</strong>
+        {!compact && ' Play 30-second preview?'}
+      </span>
+      <button type="button" className="sk-preview-offer__button" onClick={playPreviewInstead}>
+        <Play size={12} aria-hidden="true" /> {compact ? 'Play 30-second preview' : 'Play preview'}
+      </button>
+    </span>
+  );
+}
+
 /** One line describing what the player is doing when it is not simply playing. */
 export function PlaybackStatusLine({ compact = false, className = '' }) {
-  const { status, message, needsGesture, playbackType } = usePlaybackStatus();
+  const { status, message, needsGesture, playbackType, reason } = usePlaybackStatus();
+  if (status === 'unavailable' && reason === 'preview_offer') return <PreviewOffer compact={compact} className={className} />;
   let content = null;
   if (status === 'unavailable') {
     content = (
@@ -63,7 +81,35 @@ export function PlaybackStatusLine({ compact = false, className = '' }) {
 /** Source, licence and attribution for the playing recording (full-screen player). */
 export function SourcePanel() {
   const playback = usePlaybackStatus();
+  const dispatch = useDispatch();
   const source = playback.sourceId ? catalogue.getTrack(playback.sourceId) : null;
+
+  if (playback.status === 'unavailable' && playback.reason === 'preview_offer') {
+    return (
+      <aside className="sk-source-panel is-unavailable" aria-label="Playback source">
+        <p className="sk-source-panel__title">
+          <Clock3 size={16} aria-hidden="true" /> Full song playback unavailable
+        </p>
+        <p className="sk-source-panel__text">SK found no authorised full-length recording of this song. Apple has a 30-second preview of the same recording. Play the preview?</p>
+        <div className="sk-source-panel__actions">
+          <button type="button" className="sk-source-panel__retry" onClick={playPreviewInstead}>
+            <Play size={14} aria-hidden="true" /> Play 30-second preview
+          </button>
+          <button
+            type="button"
+            className="sk-source-panel__retry"
+            onClick={() => {
+              dispatch(settingsActions.updateSettings({ autoPreview: true }));
+              playPreviewInstead();
+            }}
+          >
+            Always play previews when the full song isn’t available
+          </button>
+        </div>
+        <p className="sk-source-panel__text sk-subtle">SK never plays a different recording in place of the one you chose.</p>
+      </aside>
+    );
+  }
 
   if (playback.status === 'unavailable') {
     return (

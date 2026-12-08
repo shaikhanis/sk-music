@@ -21,6 +21,7 @@ import { bindMediaActions, setMediaMetadata, setMediaPlaybackState, setMediaPosi
  */
 let store = null;
 let controller = null;
+let resolver = null;
 let youtubeHost = null;
 
 /** The YouTube stage registers the element the official player is mounted into. */
@@ -52,6 +53,20 @@ export function previousOrRestart() {
 /** Stops the current source completely (e.g. closing the YouTube player). */
 export const stopPlayback = () => controller?.stop();
 export const retryPlayback = () => controller?.retry();
+
+/**
+ * The listener answered "Play 30-second preview" for the current song: play Apple's labelled
+ * preview of that recording now, and for the rest of this session.
+ */
+export function playPreviewInstead() {
+  if (!store || !resolver) return;
+  const state = store.getState();
+  const trackId = state.player.queue[state.player.index];
+  if (!trackId) return;
+  resolver.acceptPreview(trackId);
+  if (state.player.isPlaying) controller?.retry();
+  else store.dispatch(playerActions.play());
+}
 export const getActiveSource = () => controller?.activeSource() ?? null;
 
 const media = {
@@ -112,7 +127,7 @@ function suggestNext({ queue, index, skippedIds }) {
 export function initPlayback(appStore) {
   if (store) return;
   store = appStore;
-  const resolver = createSourceResolver({ api: streamsApi, catalogue, getState: store.getState, dispatch: store.dispatch });
+  resolver = createSourceResolver({ api: streamsApi, catalogue, getState: store.getState, dispatch: store.dispatch });
   controller = createPlaybackController({
     store,
     catalogue,

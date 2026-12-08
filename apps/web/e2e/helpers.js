@@ -102,17 +102,21 @@ export async function signInViaUi(page, { email, password = TEST_PASSWORD, next 
  * (no API keys) and the curated official uploads unavailable (as if removed from YouTube).
  * Links the listener pastes (`allowIds`) are still looked up for real.
  * Apple's 30-second previews are switched off (Settings › Audio) unless `previews` is true, so
- * these tests see the "Playback unavailable" path; discovery.spec.js covers previews.
+ * these tests see the "Playback unavailable" path; discovery.spec.js covers previews. With
+ * `previews: true`, previews play without asking (Settings › Audio › "Play those previews without
+ * asking"); discovery.spec.js covers the "Play 30-second preview?" offer itself.
+ * The keyless official-video lookup (Wikidata + oEmbed) finds nothing here.
  */
 export async function noAuthorisedSource(page, { allowIds = [], previews = false } = {}) {
-  if (!previews) {
-    await page.addInitScript(() => {
-      const KEY = 'sk-music-universe/v1';
-      const saved = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') ?? {};
-      if (saved.settings?.allowPreviews === false) return;
-      window.localStorage.setItem(KEY, JSON.stringify({ ...saved, settings: { ...saved.settings, allowPreviews: false } }));
-    });
-  }
+  await page.addInitScript((wantPreviews) => {
+    const KEY = 'sk-music-universe/v1';
+    const saved = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') ?? {};
+    if (window.sessionStorage.getItem('sk-e2e-seeded')) return; // first load only: later changes in the test stay
+    window.sessionStorage.setItem('sk-e2e-seeded', '1');
+    const patch = wantPreviews ? { allowPreviews: true, autoPreview: true } : { allowPreviews: false };
+    window.localStorage.setItem(KEY, JSON.stringify({ ...saved, settings: { ...saved.settings, ...patch } }));
+  }, previews);
+  await page.route('**/api/youtube/official?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: [] }) }));
   await page.route('**/api/providers', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: { youtube: { search: false, embed: true, links: true }, jamendo: { search: false } } }) }),
   );

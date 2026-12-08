@@ -211,3 +211,28 @@ describe('external tracks in the catalogue', () => {
     expect(engine.search('Totally New Song').trackIds).not.toContain('youtube:Ext00000001');
   });
 });
+
+describe('keyless official uploads (Wikidata pointers, strict matcher)', () => {
+  it('reads video ids only from items titled as the song, skipping deprecated ones', async () => {
+    const { wikidataSearchIds, wikidataVideoIds } = await import('../src/providers/wikidata.js');
+    expect(wikidataSearchIds({ search: [{ id: 'Q5' }, { id: 'x' }, { id: 'Q6' }] })).toEqual(['Q5', 'Q6']);
+    const entities = {
+      entities: {
+        Q5: { labels: { en: { value: 'Pasoori' } }, claims: { P1651: [{ mainsnak: { datavalue: { value: '5Eqb_-j3FDA' } } }, { rank: 'deprecated', mainsnak: { datavalue: { value: 'zzzzzzzzzzz' } } }] } },
+        Q6: { labels: { en: { value: 'Pasoori Nu' } }, claims: { P1651: [{ mainsnak: { datavalue: { value: 'aaaaaaaaaaa' } } }] } },
+        Q7: { labels: { en: { value: 'Pasoori' } }, claims: { P1651: [{ mainsnak: { datavalue: { value: 'not an id!' } } }] } },
+      },
+    };
+    expect(wikidataVideoIds(entities, { title: 'Pasoori' })).toEqual(['5Eqb_-j3FDA']);
+  });
+
+  it('accepts Coke Studio’s own channel by its exact name only', async () => {
+    const { scoreCandidate } = await import('../src/playback/selectSource.js');
+    const { normalizeYouTubeOEmbed } = await import('../src/providers/youtube.js');
+    const song = { title: 'Pasoori', artistNames: ['Ali Sethi', 'Shae Gill'] };
+    const upload = (author) => normalizeYouTubeOEmbed('5Eqb_-j3FDA', { title: 'Coke Studio | Season 14 | Pasoori | Ali Sethi x Shae Gill', author_name: author });
+    expect(scoreCandidate(song, upload('Coke Studio Pakistan'))?.why).toMatch(/official label channel/);
+    expect(scoreCandidate(song, upload('Coke Studio Pakistan Hits'))).toBeNull();
+    expect(scoreCandidate(song, upload('Coke Studio Fans'))).toBeNull();
+  });
+});

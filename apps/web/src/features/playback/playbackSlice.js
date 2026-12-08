@@ -33,6 +33,7 @@ export const playbackActions = playbackSlice.actions;
 export default playbackSlice.reducer;
 
 export const UNAVAILABLE_MESSAGES = {
+  preview_offer: 'Full song playback unavailable. Play 30-second preview?',
   not_configured: 'No streaming provider is connected to this deployment yet.',
   youtube_disabled: 'The only authorised version is on YouTube, and the YouTube player is turned off in Settings.',
   no_authorized_match: 'SK could not find an authorised recording of this song.',

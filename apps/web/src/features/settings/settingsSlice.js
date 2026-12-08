@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
   currentMood: 'romantic',
   voiceConsent: false, // the listener agreed to the browser speech-service notice (this device only)
   allowPreviews: true, // Apple's labelled 30-second preview when no full-length source exists
+  autoPreview: false, // play that preview without asking (off: SK asks "Play 30-second preview?")
   preferBackgroundAudio: false, // prefer audio files (keep playing with the screen off) over the YouTube video
   speakReplies: true, // SK reads its answers aloud (browser speech synthesis)
   handsFree: false, // listen for "Hey SK" while this tab is open and visible (opt-in, shows an indicator)
