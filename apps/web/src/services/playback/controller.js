@@ -150,7 +150,7 @@ export function createPlaybackController({
     return ids.length;
   }
 
-  async function startTrack(trackId) {
+  async function startTrack(trackId, { fresh = false } = {}) {
     const gen = ++generation;
     stopActive();
     backgroundPaused = null;
@@ -170,7 +170,7 @@ export function createPlaybackController({
 
     let result;
     try {
-      result = await resolve(trackId);
+      result = await resolve(trackId, { fresh });
     } catch {
       result = { status: 'unavailable', reason: 'network_error' };
     }
@@ -384,8 +384,9 @@ export function createPlaybackController({
       setStatus({ status: 'stopped', needsGesture: false });
       dispatchLater(playerActions.pause());
     },
-    retry() {
-      startTrack(selectCurrentTrackId(store.getState()));
+    /** fresh: the listener pressed "Try again", so a remembered failure is looked up again. */
+    retry({ fresh = false } = {}) {
+      startTrack(selectCurrentTrackId(store.getState()), { fresh });
     },
     getPosition: () => position,
     getDuration: () => duration,

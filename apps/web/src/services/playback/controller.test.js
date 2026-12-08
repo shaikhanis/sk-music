@@ -132,6 +132,23 @@ describe('playback controller', () => {
     expect(ctx.audio.names()).not.toContain('load');
   });
 
+  it('"Try again" asks the resolver for a fresh look; an ordinary play does not', async () => {
+    const seen = [];
+    const resolve = (id, opts) => {
+      seen.push([id, opts]);
+      return Promise.resolve({ status: 'unavailable', reason: 'no_authorized_match' });
+    };
+    const { store, controller } = setup({}, { resolve });
+    store.dispatch(playerActions.playTracks({ trackIds: [CATALOGUE_SONG] }));
+    await flush();
+    controller.retry({ fresh: true });
+    await flush();
+    expect(seen).toEqual([
+      [CATALOGUE_SONG, { fresh: false }],
+      [CATALOGUE_SONG, { fresh: true }],
+    ]);
+  });
+
   it('never lets a slow lookup start audio over a newer choice', async () => {
     ctx = setup({ [CATALOGUE_SONG]: 'defer' });
     ctx.store.dispatch(playerActions.playTracks({ trackIds: [CATALOGUE_SONG, jmTrack.id] }));

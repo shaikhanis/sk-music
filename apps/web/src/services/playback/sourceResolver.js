@@ -258,7 +258,7 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     return { status: 'resolved', source: playable[0], alternates: playable.slice(1), why: 'best YouTube match for your request', tier: 'youtube' };
   }
 
-  async function resolve(trackId) {
+  async function resolve(trackId, { fresh = false } = {}) {
     const track = catalogue.getTrack(trackId);
     if (!track) return unavailable('unavailable');
     if (track.playbackType !== 'none') {
@@ -267,6 +267,8 @@ export function createSourceResolver({ api, catalogue, getState, dispatch }) {
     }
     const { preferBackgroundAudio, allowPreviews, autoPreview } = getState().settings;
     const previewMode = allowPreviews === false ? 'no-preview' : autoPreview || acceptedPreviews.has(trackId) ? 'preview' : 'offer';
+    // "Try again": forget a remembered failure (a key may have been added since) and look again.
+    if (fresh && getState().streams.resolutions[trackId]?.status === 'unavailable') dispatch(streamsActions.forgetResolution(trackId));
     const key = `${trackId}|${preferBackgroundAudio ? 'audio' : 'full'}|${previewMode}`;
     if (!inFlight.has(key)) {
       inFlight.set(
