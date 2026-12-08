@@ -219,11 +219,15 @@ describe('keyless official uploads (Wikidata pointers, strict matcher)', () => {
     const entities = {
       entities: {
         Q5: { labels: { en: { value: 'Pasoori' } }, claims: { P1651: [{ mainsnak: { datavalue: { value: '5Eqb_-j3FDA' } } }, { rank: 'deprecated', mainsnak: { datavalue: { value: 'zzzzzzzzzzz' } } }] } },
-        Q6: { labels: { en: { value: 'Pasoori Nu' } }, claims: { P1651: [{ mainsnak: { datavalue: { value: 'aaaaaaaaaaa' } } }] } },
+        Q6: { labels: { en: { value: 'Dabangg' } }, claims: { P1651: [{ mainsnak: { datavalue: { value: 'aaaaaaaaaaa' } } }] } },
         Q7: { labels: { en: { value: 'Pasoori' } }, claims: { P1651: [{ mainsnak: { datavalue: { value: 'not an id!' } } }] } },
       },
     };
     expect(wikidataVideoIds(entities, { title: 'Pasoori' })).toEqual(['5Eqb_-j3FDA']);
+    // Apple says "Munni Badnaam", Wikidata "Munni Badnaam Hui": one title containing the other is
+    // enough to CHECK the video; the strict matcher still decides whether it can play.
+    const munni = { entities: { Q8: { labels: { en: { value: 'Munni Badnaam Hui' } }, claims: { P1651: [{ mainsnak: { datavalue: { value: 'Jn5hsfbhWx4' } } }] } } } };
+    expect(wikidataVideoIds(munni, { title: 'Munni Badnaam' })).toEqual(['Jn5hsfbhWx4']);
   });
 
   it('accepts Coke Studio’s own channel by its exact name only', async () => {
