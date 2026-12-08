@@ -65,6 +65,16 @@ export function trackArtwork(idOrTrack) {
 export const trackArtists = (t) => (t?.artistIds?.length ? catalogue.names(t.artistIds).join(', ') : t?.artist ?? '');
 
 /** True when the active source is Apple's 30-second preview. */
+/**
+ * A YouTube search for the song, opened on youtube.com in a new tab: the listener can always hear
+ * the full song there, even when SK cannot find an official upload to play inside the app.
+ */
+export function youtubeSearchUrl(track) {
+  if (!track?.title) return null;
+  const artist = trackArtists(track).split(/\s*(?:,|&)\s*/)[0] ?? '';
+  return `https://www.youtube.com/results?${new URLSearchParams({ search_query: `${track.title} ${artist}`.trim().slice(0, 150) })}`;
+}
+
 export const isPreviewSource = (sourceId) => typeof sourceId === 'string' && sourceId.startsWith('itunes-preview:');
 
 /** Where an Apple song leads: its album (or film soundtrack) page in SK. */

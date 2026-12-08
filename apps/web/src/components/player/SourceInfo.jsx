@@ -1,9 +1,10 @@
-import { AlertCircle, BadgeCheck, Clock3, Loader2, MonitorPlay, Play, RotateCcw } from 'lucide-react';
+import { AlertCircle, BadgeCheck, Clock3, ExternalLink, Loader2, MonitorPlay, Play, RotateCcw } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { usePlaybackStatus } from '../../hooks/usePlayback.js';
 import { playPreviewInstead, retryPlayback } from '../../services/playback/playbackService.js';
 import { settingsActions } from '../../features/settings/settingsSlice.js';
 import { catalogue } from '../../services/engine.js';
+import { youtubeSearchUrl } from '../../utils/media.js';
 
 const LABELS = {
   youtube_embed: { text: 'YouTube', title: 'Playing in the official YouTube player', icon: MonitorPlay },
@@ -32,7 +33,8 @@ const STATUS_TEXT = {
 };
 
 /** "Full song playback unavailable. Play 30-second preview?" with the answer as a button. */
-function PreviewOffer({ compact = false, className = '' }) {
+function PreviewOffer({ compact = false, className = '', trackId = null }) {
+  const youtube = youtubeSearchUrl(trackId ? catalogue.getTrack(trackId) : null);
   return (
     <span className={`sk-playback-status sk-preview-offer is-unavailable ${compact ? 'is-compact' : ''} ${className}`}>
       <span role="status" aria-live="polite" className="sk-truncate">
@@ -42,14 +44,19 @@ function PreviewOffer({ compact = false, className = '' }) {
       <button type="button" className="sk-preview-offer__button" onClick={playPreviewInstead}>
         <Play size={12} aria-hidden="true" /> {compact ? 'Play 30-second preview' : 'Play preview'}
       </button>
+      {youtube && (
+        <a className="sk-preview-offer__button" href={youtube} target="_blank" rel="noopener noreferrer">
+          <ExternalLink size={12} aria-hidden="true" /> Full song on YouTube
+        </a>
+      )}
     </span>
   );
 }
 
 /** One line describing what the player is doing when it is not simply playing. */
 export function PlaybackStatusLine({ compact = false, className = '' }) {
-  const { status, message, needsGesture, playbackType, reason } = usePlaybackStatus();
-  if (status === 'unavailable' && reason === 'preview_offer') return <PreviewOffer compact={compact} className={className} />;
+  const { status, message, needsGesture, playbackType, reason, trackId } = usePlaybackStatus();
+  if (status === 'unavailable' && reason === 'preview_offer') return <PreviewOffer compact={compact} className={className} trackId={trackId} />;
   let content = null;
   if (status === 'unavailable') {
     content = (
@@ -83,6 +90,12 @@ export function SourcePanel() {
   const playback = usePlaybackStatus();
   const dispatch = useDispatch();
   const source = playback.sourceId ? catalogue.getTrack(playback.sourceId) : null;
+  const youtube = youtubeSearchUrl(playback.trackId ? catalogue.getTrack(playback.trackId) : null);
+  const youtubeLink = youtube && (
+    <a className="sk-source-panel__retry" href={youtube} target="_blank" rel="noopener noreferrer">
+      <ExternalLink size={14} aria-hidden="true" /> Full song on YouTube
+    </a>
+  );
 
   if (playback.status === 'unavailable' && playback.reason === 'preview_offer') {
     return (
@@ -105,6 +118,7 @@ export function SourcePanel() {
           >
             Always play previews when the full song isn’t available
           </button>
+          {youtubeLink}
         </div>
         <p className="sk-source-panel__text sk-subtle">SK never plays a different recording in place of the one you chose.</p>
       </aside>
@@ -119,9 +133,12 @@ export function SourcePanel() {
         </p>
         <p className="sk-source-panel__text">{playback.message}</p>
         <p className="sk-source-panel__text sk-subtle">SK never plays a different recording in place of the one you chose.</p>
-        <button type="button" className="sk-source-panel__retry" onClick={retryPlayback}>
-          <RotateCcw size={14} aria-hidden="true" /> Try again
-        </button>
+        <div className="sk-source-panel__actions">
+          <button type="button" className="sk-source-panel__retry" onClick={retryPlayback}>
+            <RotateCcw size={14} aria-hidden="true" /> Try again
+          </button>
+          {youtubeLink}
+        </div>
       </aside>
     );
   }

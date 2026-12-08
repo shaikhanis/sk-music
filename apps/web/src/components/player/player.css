@@ -593,6 +593,10 @@
 .sk-preview-offer__button:hover {
   background: var(--sk-surface-2);
 }
+a.sk-preview-offer__button,
+a.sk-source-panel__retry {
+  text-decoration: none;
+}
 .sk-source-panel__actions {
   display: flex;
   flex-wrap: wrap;

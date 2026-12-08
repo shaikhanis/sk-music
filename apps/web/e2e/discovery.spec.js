@@ -76,6 +76,10 @@ test('with no full-length source, SK asks before playing Apple’s preview, then
   await expect(dock.getByText('Full song playback unavailable.').filter({ visible: true }).first()).toBeVisible();
   await expect(dock.locator('.sk-source-badge--preview').filter({ visible: true })).toHaveCount(0);
   await expect(dock.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  // The full song is always one tap away on YouTube itself (a link, opened in a new tab).
+  const onYouTube = dock.getByRole('link', { name: 'Full song on YouTube' }).filter({ visible: true }).first();
+  await expect(onYouTube).toHaveAttribute('href', /^https:\/\/www\.youtube\.com\/results\?search_query=Pasoori\+Ali\+Sethi/);
+  await expect(onYouTube).toHaveAttribute('target', '_blank');
   await dock.getByRole('button', { name: 'Play 30-second preview' }).filter({ visible: true }).first().click();
   await expect(dock.locator('.sk-source-badge--preview').filter({ visible: true })).toBeVisible();
   await expect(dock.getByRole('button', { name: 'Pause' })).toBeVisible();

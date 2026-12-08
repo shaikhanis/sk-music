@@ -14,7 +14,7 @@ import { artSeed, discoverAlbumPath, trackArtwork } from '../../utils/media.js';
 export function DiscoverNote() {
   return (
     <p className="sk-section-note sk-discover-note">
-      Songs and artwork from Apple’s catalogue. A song plays in full only from an authorised source SK can find (an official YouTube upload); otherwise Apple’s 30-second preview plays, labelled as a preview.
+      Songs and artwork from Apple’s catalogue. SK plays the full song from its official YouTube upload whenever it can find one. If it can’t, you can hear Apple’s 30-second preview here, or open the full song on YouTube.
     </p>
   );
 }
