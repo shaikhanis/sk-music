@@ -52,7 +52,7 @@ export function previousOrRestart() {
 
 /** Stops the current source completely (e.g. closing the YouTube player). */
 export const stopPlayback = () => controller?.stop();
-export const retryPlayback = () => controller?.retry();
+export const retryPlayback = () => controller?.retry({ fresh: true });
 
 /**
  * The listener answered "Play 30-second preview" for the current song: play Apple's labelled

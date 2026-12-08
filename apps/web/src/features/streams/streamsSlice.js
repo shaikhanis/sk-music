@@ -1,7 +1,9 @@
 import { createSlice } from '@reduxjs/toolkit';
 
 const MAX_TRACKS = 400;
-export const RESOLUTION_TTL_MS = { resolved: 7 * 86_400_000, unavailable: 86_400_000 };
+// A failure is kept only as long as the server keeps its own (30 min): a key added or changed,
+// or a new official upload, is picked up soon after.
+export const RESOLUTION_TTL_MS = { resolved: 7 * 86_400_000, unavailable: 30 * 60_000 };
 
 /**
  * Provider tracks (YouTube, Jamendo) the listener has met, plus which authorised source was
@@ -19,6 +21,9 @@ const streamsSlice = createSlice({
     },
     setResolution(state, { payload: { trackId, status, sourceId = null, why = null, reason = null } }) {
       state.resolutions[trackId] = { status, sourceId, why, reason, at: Date.now() };
+    },
+    forgetResolution(state, { payload: trackId }) {
+      delete state.resolutions[trackId];
     },
     clearResolutions(state) {
       state.resolutions = {};

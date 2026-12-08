@@ -111,6 +111,21 @@ describe('source resolver', () => {
     expect(calls.youtube).toBe(1);
   });
 
+  it('"Try again" looks up a remembered failure again instead of repeating it', async () => {
+    const results = { ok: true, data: [video('Res00000005', `${song.title} (Cover)`, 'Some Cover Channel')] };
+    const { resolver, store, calls } = setup({ youtube: results });
+    expect((await resolver.resolve(song.id)).why).toBe(PREVIEW_WHY.no_authorized_match);
+    expect(store.getState().streams.resolutions[song.id]).toMatchObject({ status: 'unavailable', reason: 'no_authorized_match' });
+    // The official upload appears (or a YouTube key is added) after the failure was remembered.
+    results.data = [video('Res00000006', song.title, `${artist} - Topic`)];
+    await resolver.resolve(song.id);
+    expect(calls.youtube).toBe(1); // an ordinary play still uses the remembered answer
+    const r = await resolver.resolve(song.id, { fresh: true });
+    expect(calls.youtube).toBe(2);
+    expect(r.status).toBe('resolved');
+    expect(r.source.providerTrackId).toBe('Res00000006');
+  });
+
   it('never substitutes a different recording', async () => {
     const { resolver } = setup({ youtube: { ok: true, data: [video('Res00000003', `${song.title} karaoke`, 'Karaoke World'), video('Res00000004', 'Completely Different Song', `${artist} - Topic`)] } });
     expect(await resolver.resolve(song.id)).toEqual(previewOf(song, 'no_authorized_match'));
