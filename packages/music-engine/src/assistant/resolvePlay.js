@@ -72,6 +72,23 @@ export function resolvePlayRequest(query, { catalogue, searchEngine, recommender
     return { kind: 'play', trackIds: result.trackIds.slice(0, 30), label: label[0].toUpperCase() + label.slice(1) };
   }
 
+  // One singer plus a filter that none of their songs match ("Atif Aslam old songs": his catalogue
+  // songs are all after the classic era). Play that singer's songs, oldest first for "old",
+  // and say so rather than pretending they matched.
+  if (parsed.artistIds.length === 1 && !parsed.movieId && !result.trackIds.length) {
+    const artist = catalogue.getArtist(parsed.artistIds[0]);
+    const old = /\b(old|older|oldest|purane|purana|puraane|classic|classics|earliest|early)\b/u.test(normalize(query));
+    const tracks = catalogue.getTracks(artist?.trackIds ?? []).sort((a, b) => (old ? (a.year ?? 9999) - (b.year ?? 9999) : b.popularity - a.popularity));
+    if (tracks.length) {
+      return {
+        kind: 'play',
+        trackIds: tracks.slice(0, 25).map((t) => t.id),
+        label: old ? `${artist.name}’s earliest songs` : `songs by ${artist.name}`,
+        note: `None of ${artist.name}’s songs in the SK catalogue match exactly, so I’m playing ${old ? 'the earliest ones first' : 'the most popular ones'}.`,
+      };
+    }
+  }
+
   if (/\b(something|anything|kuch bhi|surprise)\b/u.test(normalize(query)) || !text) {
     const mix = recommender.moodMix({ mood: 'peaceful', minutes: 45 });
     return { kind: 'play', trackIds: mix.trackIds, label: 'Something beautiful, chosen by SK' };

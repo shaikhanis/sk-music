@@ -41,6 +41,8 @@ const DiscoverAlbumPage = lazy(() => import('../pages/discover/DiscoverAlbumPage
 const DiscoverArtistPage = lazy(() => import('../pages/discover/DiscoverArtistPage.jsx'));
 const AlbumsPage = lazy(() => import('../pages/album/AlbumsPage.jsx'));
 const PlaylistsPage = lazy(() => import('../pages/library/PlaylistsPage.jsx'));
+const FreeMusicPage = lazy(() => import('../pages/discover/FreeMusicPage.jsx'));
+const FreeReleasePage = lazy(() => import('../pages/discover/FreeReleasePage.jsx'));
 
 export const routes = [
   {
@@ -56,6 +58,8 @@ export const routes = [
       { path: 'music/:region', element: <RegionPage /> },
       { path: 'albums', element: <AlbumsPage /> },
       { path: 'discover/album/:id', element: <DiscoverAlbumPage /> },
+      { path: 'free', element: <FreeMusicPage /> },
+      { path: 'free/release/:id', element: <FreeReleasePage /> },
       { path: 'discover/artist/:id', element: <DiscoverArtistPage /> },
       { path: 'explore/:kind/:id', element: <CollectionPage /> },
       { path: 'artists', element: <ArtistsPage /> },

@@ -2,6 +2,7 @@ import { createCatalogue } from './catalogue/createCatalogue.js';
 import { loadDemoCatalogueSource } from './providers/demo/index.js';
 import { createProviderRegistry, DEMO_PROVIDER, PLANNED_PROVIDERS, STREAMING_PROVIDERS } from './providers/registry.js';
 import { ITUNES_PROVIDER } from './providers/itunes.js';
+import { ARCHIVE_PROVIDER } from './providers/archive.js';
 import { ARTIST_PHOTOS, MOVIE_ART, TRACK_MEDIA } from './catalogue/media.js';
 import { createRecommender } from './recommend/recommend.js';
 import { createSearchEngine } from './search/searchEngine.js';
@@ -13,6 +14,7 @@ export { DEMO_PROVIDER, PLANNED_PROVIDERS, STREAMING_PROVIDERS };
 export * from './providers/youtube.js';
 export * from './providers/jamendo.js';
 export * from './providers/itunes.js';
+export * from './providers/archive.js';
 export { SHELVES, SHELF_IDS, REGION_PAGES } from './discover/shelves.js';
 export { createDialogue } from './assistant/dialogue.js';
 export * from './playback/selectSource.js';
@@ -29,6 +31,7 @@ export function createMusicEngine() {
   registry.register(DEMO_PROVIDER);
   for (const streaming of STREAMING_PROVIDERS) registry.register(streaming);
   registry.register(ITUNES_PROVIDER);
+  registry.register(ARCHIVE_PROVIDER);
   for (const planned of PLANNED_PROVIDERS) registry.register(planned);
 
   const catalogue = createCatalogue({

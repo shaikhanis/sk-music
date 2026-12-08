@@ -6,9 +6,21 @@
  * sort: 'recent' = newest releases first; 'mixed' = the terms' results interleaved.
  * by:   'artist' = the term is an artist name (Apple's artistTerm); 'any' = free text.
  * keep: optional album filter (regex source) and drop (regex source) to keep a shelf on topic.
+ * chart: a storefront code. The shelf is then the iTunes Store's own top-songs chart for that
+ *        country, in chart order (labelled "Chart"). Apple publishes no chart for Pakistan.
  */
 export const SHELVES = {
+  // Charts (Apple's public iTunes Store RSS feed)
+  'top-india': { title: 'Top songs in India', subtitle: 'The iTunes Store chart, updated daily', region: 'indian', chart: 'IN', country: 'IN', terms: [] },
+  'top-uae': { title: 'Top songs in the UAE', subtitle: 'The iTunes Store chart, updated daily', region: 'international', chart: 'AE', country: 'AE', terms: [] },
+  'top-uk': { title: 'Top songs in the UK', subtitle: 'The iTunes Store chart, updated daily', region: 'international', chart: 'GB', country: 'GB', terms: [] },
+  'top-us': { title: 'Top songs in the US', subtitle: 'The iTunes Store chart, updated daily', region: 'international', chart: 'US', country: 'US', terms: [] },
   // India
+  'indian-indie': { title: 'Indian independent', subtitle: 'Prateek Kuhad, Anuv Jain, The Local Train and more', region: 'indian', country: 'IN', by: 'artist', sort: 'mixed', terms: ['Prateek Kuhad', 'Anuv Jain', 'The Local Train', 'When Chai Met Toast'] },
+  ghazals: { title: 'Ghazals', subtitle: 'Jagjit Singh, Ghulam Ali, Mehdi Hassan, Pankaj Udhas', region: 'indian', language: 'urdu', country: 'IN', by: 'artist', sort: 'mixed', terms: ['Jagjit Singh', 'Ghulam Ali', 'Mehdi Hassan', 'Pankaj Udhas'] },
+  devotional: { title: 'Devotional', subtitle: 'Bhajans and aartis', region: 'indian', country: 'IN', by: 'artist', sort: 'mixed', terms: ['Anup Jalota', 'Anuradha Paudwal', 'Hariharan'] },
+  'indian-classical': { title: 'Indian classical instrumentals', subtitle: 'Sitar, tabla, flute and santoor', region: 'indian', country: 'IN', by: 'artist', sort: 'mixed', terms: ['Ravi Shankar', 'Zakir Hussain', 'Hariprasad Chaurasia', 'Shivkumar Sharma'] },
+  'party-hits': { title: 'Party hits', subtitle: 'Badshah, Honey Singh, Guru Randhawa', region: 'indian', country: 'IN', by: 'artist', sort: 'mixed', terms: ['Badshah', 'Yo Yo Honey Singh', 'Guru Randhawa'] },
   'bollywood-new': { title: 'New in Bollywood', subtitle: 'Latest releases from the biggest voices', region: 'indian', country: 'IN', by: 'artist', sort: 'recent', terms: ['Arijit Singh', 'Shreya Ghoshal', 'Jubin Nautiyal'] },
   'bollywood-romance': { title: 'Bollywood romance', subtitle: 'Love songs from film soundtracks', region: 'indian', country: 'IN', by: 'any', sort: 'mixed', terms: ['romantic bollywood', 'pyaar bollywood'] },
   'retro-bollywood': { title: 'Golden era classics', subtitle: 'Kishore, Lata and Rafi', region: 'indian', country: 'IN', by: 'artist', sort: 'mixed', terms: ['Kishore Kumar', 'Lata Mangeshkar', 'Mohammed Rafi'] },
@@ -37,6 +49,10 @@ export const SHELVES = {
   'hip-hop': { title: 'Hip-hop', subtitle: 'Rap from everywhere', region: 'international', country: 'US', by: 'artist', sort: 'recent', terms: ['Kendrick Lamar', 'Drake', 'Divine'] },
   rnb: { title: 'R&B', subtitle: 'Smooth and soulful', region: 'international', country: 'US', by: 'artist', sort: 'mixed', terms: ['SZA', 'Daniel Caesar', 'H.E.R.'] },
   electronic: { title: 'Electronic', subtitle: 'Dance and electronic', region: 'international', country: 'US', by: 'artist', sort: 'mixed', terms: ['Calvin Harris', 'Avicii', 'Martin Garrix'] },
+  'k-pop': { title: 'K-pop', subtitle: 'BTS, BLACKPINK, NewJeans, Stray Kids', region: 'international', language: 'korean', country: 'US', by: 'artist', sort: 'recent', terms: ['BTS', 'BLACKPINK', 'NewJeans', 'Stray Kids'] },
+  'j-pop': { title: 'J-pop', subtitle: 'YOASOBI, Kenshi Yonezu, Fujii Kaze, Aimer', region: 'international', language: 'japanese', country: 'US', by: 'artist', sort: 'recent', terms: ['YOASOBI', 'Kenshi Yonezu', 'Fujii Kaze', 'Aimer'] },
+  arabic: { title: 'Arabic', subtitle: 'Amr Diab, Nancy Ajram, Elissa, Wegz', region: 'international', language: 'arabic', country: 'AE', by: 'artist', sort: 'mixed', terms: ['Amr Diab', 'Nancy Ajram', 'Elissa', 'Wegz'] },
+  latin: { title: 'Latin', subtitle: 'Bad Bunny, Shakira, Karol G', region: 'international', language: 'spanish', country: 'US', by: 'artist', sort: 'recent', terms: ['Bad Bunny', 'Shakira', 'Karol G'] },
   classical: { title: 'Classical and piano', subtitle: 'Calm, focused, timeless', region: 'international', country: 'US', by: 'artist', sort: 'mixed', terms: ['Ludovico Einaudi', 'Yo-Yo Ma', 'Lang Lang'] },
 };
 
@@ -44,11 +60,11 @@ export const SHELF_IDS = Object.keys(SHELVES);
 
 /** Which shelves each region page shows, in order. */
 export const REGION_PAGES = {
-  indian: { title: 'Indian Music', subtitle: 'Bollywood, classics and India’s new releases', shelves: ['bollywood-new', 'bollywood-romance', 'nineties-bollywood', 'retro-bollywood', 'punjabi-new', 'marathi', 'tamil', 'telugu'] },
-  pakistani: { title: 'Pakistani Music', subtitle: 'Coke Studio, pop, sufi, rock and the new wave', shelves: ['coke-studio-pakistan', 'pakistani-pop', 'pakistani-new-wave', 'sufi-qawwali', 'pakistani-classics', 'pakistani-rock', 'psl'] },
+  indian: { title: 'Indian Music', subtitle: 'Bollywood, classics, indie and India’s charts', shelves: ['top-india', 'bollywood-new', 'bollywood-romance', 'nineties-bollywood', 'retro-bollywood', 'indian-indie', 'ghazals', 'devotional', 'indian-classical', 'party-hits', 'punjabi-new'] },
+  pakistani: { title: 'Pakistani Music', subtitle: 'Coke Studio, pop, sufi, rock and the new wave', shelves: ['coke-studio-pakistan', 'pakistani-pop', 'pakistani-new-wave', 'sufi-qawwali', 'ghazals', 'pakistani-classics', 'pakistani-rock', 'psl'] },
   regional: { title: 'Regional Music', subtitle: 'Songs in India’s many languages', shelves: ['punjabi-new', 'marathi', 'tamil', 'telugu', 'malayalam', 'kannada', 'bengali', 'gujarati', 'bhojpuri'] },
-  international: { title: 'International', subtitle: 'Pop, rock, hip-hop, soundtracks and more', shelves: ['global-pop', 'hollywood-scores', 'rock', 'hip-hop', 'rnb', 'electronic', 'classical'] },
-  new: { title: 'New Releases', subtitle: 'The newest songs from artists across SK', shelves: ['bollywood-new', 'punjabi-new', 'pakistani-pop', 'pakistani-new-wave', 'tamil', 'telugu', 'global-pop', 'hip-hop'] },
+  international: { title: 'International', subtitle: 'Charts, pop, K-pop, Arabic, soundtracks and more', shelves: ['top-us', 'top-uk', 'global-pop', 'k-pop', 'j-pop', 'arabic', 'latin', 'hollywood-scores', 'rock', 'hip-hop', 'rnb', 'electronic', 'classical', 'top-uae'] },
+  new: { title: 'New Releases', subtitle: 'Today’s charts and the newest songs from artists across SK', shelves: ['top-india', 'bollywood-new', 'punjabi-new', 'pakistani-pop', 'pakistani-new-wave', 'tamil', 'telugu', 'top-us', 'global-pop', 'k-pop', 'hip-hop'] },
 };
 
 const time = (t) => (t.releaseDate ? Date.parse(t.releaseDate) || 0 : t.year ? Date.UTC(t.year, 0, 1) : 0);

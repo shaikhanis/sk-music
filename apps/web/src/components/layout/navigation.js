@@ -3,6 +3,7 @@ import {
   Compass,
   Disc3,
   Earth,
+  Gift,
   Heart,
   History,
   House,
@@ -36,6 +37,7 @@ export const NAV_MUSIC = [
   { to: '/music/indian', label: 'Indian Music', icon: MapPin },
   { to: '/music/regional', label: 'Regional Music', icon: Earth },
   { to: '/music/international', label: 'International', icon: Compass },
+  { to: '/free', label: 'Free Music', icon: Gift },
 ];
 
 export const NAV_LIBRARY = [

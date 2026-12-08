@@ -22,7 +22,10 @@ These are deliberate boundaries of the current build. The app labels each of the
 - **Artwork and photos.** 157 of 182 catalogue songs and 90 of 93 films have Apple cover art; the rest keep SK's generated covers. 125 artists have a freely licensed Wikimedia Commons photo with its credit; others show a monogram. Matches were made by a strict matcher and spot-checked (12 of 12 correct), but a wrong match is still possible. Re-run `node scripts/enrich-catalogue.mjs` to refresh.
 - **Some networks block Apple's image CDN** (`mzstatic.com`), for example corporate DNS filters. Covers then fall back to generated art. This happened on the development network, so cover art was verified by URL and API response there, not on screen.
 - **"Keep playing similar songs" picks from the SK catalogue only** (182 songs, 4 of them Punjabi), so in a long session it starts repeating earlier songs. With `YOUTUBE_API_KEY` it can also pick catalogue songs that have no verified upload yet, but it does not search YouTube for new songs (that would use up the daily quota).
-- **"Trending" and "latest"** come from editorial scores and release years, not live listening data.
+- **"Trending" and "latest"** come from editorial scores and release years, not live listening data, except the four **chart shelves** (India, UAE, UK, US), which are Apple's iTunes Store top songs, refreshed every 3 hours. Apple publishes no chart for Pakistan; SK says so and offers the India chart. The chart feed is Apple's older format and could be retired.
+- **Free Music is not film music.** Full-length songs that play with the screen off come from Internet Archive **netlabels**: independent lo-fi, electronic, ambient, jazz, hip-hop and world fusion under Creative Commons. Most licences are non-commercial. Open-upload collections are excluded, because their licence labels are unreliable (film songs marked "public domain" were found). Release images on archive.org are chosen by the uploader.
+- **Film pages exist only for the 93 SK films.** Apple's catalogue has no "film" entity, so soundtracks found online appear as albums.
+- **Not integrated:** Audius, Free Music Archive and MusicBrainz. See [PROVIDER_CAPABILITIES.md](PROVIDER_CAPABILITIES.md).
 
 ## Accounts and data
 
@@ -54,6 +57,7 @@ These are deliberate boundaries of the current build. The app labels each of the
 
 ## Platform
 
-- **No offline mode or service worker.**
+- **Offline: the app opens, music does not play.** After one visit, the installed app or the browser opens SK's pages offline with your library, playlists and settings, and a notice says songs need a connection. No audio, artwork or API answer is ever stored by the service worker. Tested in Chromium's simulated offline mode only.
+- **Installing (PWA)** works where the browser offers it: Chrome, Edge and Samsung Internet show an *Install* button in Settings; on iPhone, use Share › Add to Home Screen. Whether JioSphere offers installation was not tested; installing from Chrome works on Android.
 - **Touch targets:** compact secondary icon buttons are 32px, below the 44px guideline. Primary controls are 40px or more.
 - **Automated testing in Chromium only.** See [TESTING.md](TESTING.md) for what was not tested.

@@ -29,6 +29,8 @@ describe('vercel.json', () => {
         ?.split(' ') ?? [];
     for (const host of ['https://*.mzstatic.com', 'https://upload.wikimedia.org', 'https://thumb.wikimedia.org']) expect(directive('img-src')).toContain(host);
     expect(directive('media-src')).toContain('https://audio-ssl.itunes.apple.com');
+    // Internet Archive netlabel releases: covers and full-length audio (served from *.archive.org nodes).
+    for (const name of ['img-src', 'media-src']) for (const host of ['https://archive.org', 'https://*.archive.org']) expect(directive(name)).toContain(host);
     for (const name of ['img-src', 'media-src']) {
       expect(directive(name)).not.toContain('https:');
       expect(directive(name)).not.toContain('*');

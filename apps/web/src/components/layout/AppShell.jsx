@@ -14,6 +14,7 @@ import { AddToPlaylistModal } from '../library/AddToPlaylistModal.jsx';
 import { AssistantSheet } from '../assistant/AssistantSheet.jsx';
 import { Toasts } from '../ui/Toasts.jsx';
 import { PageLoader } from '../ui/Primitives.jsx';
+import { OfflineBanner } from './Pwa.jsx';
 import { useGlobalShortcuts } from '../../hooks/useGlobalShortcuts.js';
 
 /** Applies theme and motion preferences to <html>. */
@@ -52,6 +53,7 @@ export function AppShell() {
       <NavRail />
       <div className="sk-app__body">
         <TopBar />
+        <OfflineBanner />
         <main id="main" className="sk-main" tabIndex={-1}>
           <Suspense fallback={<PageLoader />}>
             <Outlet />

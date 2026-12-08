@@ -894,3 +894,23 @@
   text-transform: none;
   color: var(--sk-text-subtle);
 }
+
+/* Offline notice (PWA): plain, calm, never blocks the page. */
+.sk-offline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 clamp(1rem, 3vw, 2rem) 0.5rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--sk-border);
+  border-radius: var(--sk-radius-md);
+  background: var(--sk-surface-2);
+  color: var(--sk-text-muted);
+  font-size: var(--sk-text-sm);
+}
+
+.sk-install {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+}

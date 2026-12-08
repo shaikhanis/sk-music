@@ -34,6 +34,8 @@ const ROUTES = [
   ['/albums', /albums and soundtracks/i],
   ['/discover/album/not-an-id', /album not available/i],
   ['/discover/artist/not-an-id', /artist not available/i],
+  ['/free', /free music/i],
+  ['/free/release/..%2Fbad', /release not available/i],
   ['/family', /ghar ka gaana/i],
   ['/assistant', /tell sk/i],
   ['/mood', /build a mix/i],
@@ -155,6 +157,14 @@ describe('account forms', () => {
 });
 
 describe('core interactions', () => {
+  it('the K key opens SK, ready to type (keyboard wake)', async () => {
+    renderApp('/');
+    await screen.findByRole('heading', { level: 1 }, { timeout: 4000 });
+    await userEvent.keyboard('k');
+    const dialog = await screen.findByRole('dialog', { name: 'SK AI' });
+    await waitFor(() => expect(document.activeElement).toBe(dialog.querySelector('#sk-assistant-input')));
+  });
+
   it('plays a song from search and shows it in the player', async () => {
     const user = userEvent.setup();
     const { store } = renderApp('/search?q=lag%20ja%20gale');
@@ -185,6 +195,29 @@ describe('core interactions', () => {
     const input = await screen.findByRole('textbox', { name: /message sk|ask sk|tell sk/i });
     await user.type(input, 'play kishore kumar romantic songs{Enter}');
     await waitFor(() => expect(store.getState().player.isPlaying).toBe(true));
+  });
+
+  it('the brief’s conversation: a mood, a choice, then the song goes into a named playlist', async () => {
+    const user = userEvent.setup();
+    const { store } = renderApp('/assistant');
+    const input = await screen.findByRole('textbox', { name: /message sk|ask sk|tell sk/i });
+    await user.type(input, 'Mood thoda sad hai{Enter}');
+    expect(await screen.findByText(/samajh gaya/i)).toBeInTheDocument();
+    expect(store.getState().player.isPlaying).toBe(false);
+    await user.type(input, 'Emotional Bollywood{Enter}');
+    await waitFor(() => expect(store.getState().player.isPlaying).toBe(true));
+    const playing = store.getState().player.queue[store.getState().player.index];
+
+    await user.type(input, 'add this song to road trip{Enter}');
+    expect(await screen.findByText(/so i made one/i)).toBeInTheDocument();
+    const roadTrip = store.getState().library.playlists.find((p) => p.name === 'Road Trip');
+    expect(roadTrip.trackIds).toEqual([playing]);
+    // Two playlists now fit "road trip": SK asks which one instead of guessing.
+    store.dispatch(libraryActions.createPlaylist({ name: 'Road Trip 2', trackIds: [] }));
+    await user.type(input, 'add this song to trip{Enter}');
+    expect(await screen.findByText(/which one\?/i)).toBeInTheDocument();
+    await user.type(input, 'road trip 2{Enter}');
+    await waitFor(() => expect(store.getState().library.playlists.find((p) => p.name === 'Road Trip 2').trackIds).toEqual([playing]));
   });
 
   it('creates a playlist from the library dialog', async () => {

@@ -1,6 +1,8 @@
 import { fetchJson, ok, rejectRequest } from '../_lib/http.js';
 import { WIKI_HEADERS } from '../_lib/wikipedia.js';
 
+const ARCHIVE_HEADERS = { 'User-Agent': 'SKMusic/1.0 (https://sk-music-plum.vercel.app; music metadata lookups)' };
+
 /**
  * GET /api/health/providers — does each music provider actually answer right now?
  * Unlike /api/providers (which only says whether a key is set), this makes one small real call
@@ -26,6 +28,14 @@ export async function checkProviders({ env = process.env, fetchImpl } = {}) {
     probe('wikipedia', async () => {
       const r = await fetchJson('https://en.wikipedia.org/api/rest_v1/page/summary/A._R._Rahman', { fetchImpl, timeoutMs: 6000, headers: WIKI_HEADERS });
       return { ok: r.status === 200, message: r.status === 200 ? null : `HTTP ${r.status}` };
+    }),
+    probe('itunes-charts', async () => {
+      const r = await fetchJson('https://itunes.apple.com/in/rss/topsongs/limit=1/json', { fetchImpl, timeoutMs: 6000 });
+      return { ok: r.status === 200 && Boolean(r.body?.feed), message: r.status === 200 ? null : `HTTP ${r.status}` };
+    }),
+    probe('archive', async () => {
+      const r = await fetchJson('https://archive.org/advancedsearch.php?q=collection%3Anetlabels&fl%5B%5D=identifier&rows=1&output=json', { fetchImpl, timeoutMs: 6000, headers: ARCHIVE_HEADERS });
+      return { ok: r.status === 200 && Array.isArray(r.body?.response?.docs), message: r.status === 200 ? null : `HTTP ${r.status}` };
     }),
   ];
   if (env.YOUTUBE_API_KEY) {

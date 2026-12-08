@@ -3,13 +3,20 @@ import { catalogue } from '../services/engine.js';
 /** Artwork seed so every track on the same album or soundtrack shares one cover. */
 export const artSeed = (track) => (track ? track.albumId ?? track.movieId ?? track.id : 'sk');
 
-const PROVIDER_KIND = { youtube: 'YouTube', jamendo: 'Jamendo' };
+const PROVIDER_KIND = { youtube: 'YouTube', jamendo: 'Jamendo', archive: 'Free release' };
+
+/** Page of a free netlabel release (Internet Archive). */
+export const freeReleasePath = (id) => `/free/release/${encodeURIComponent(id)}`;
 
 export function sourceOf(track) {
   if (!track) return null;
   if (track.provider === 'itunes') {
     const id = track.refs?.collectionId;
     return { label: track.movieTitle ?? track.album ?? 'Single', to: id ? `/discover/album/${id}` : null, kind: track.movieTitle ? 'Film' : 'Album' };
+  }
+  if (track.provider === 'archive') {
+    const id = track.sourceMeta?.itemId;
+    return { label: track.album ?? 'Free release', to: id ? freeReleasePath(id) : null, kind: PROVIDER_KIND.archive };
   }
   if (PROVIDER_KIND[track.provider]) {
     const label = track.album ?? track.sourceMeta?.channelTitle ?? PROVIDER_KIND[track.provider];

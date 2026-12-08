@@ -85,7 +85,7 @@ export function SourcePanel() {
     <aside className="sk-source-panel" aria-label="Playback source">
       <p className="sk-source-panel__title">
         <SourceBadge playbackType={source.playbackType} preview={Boolean(source.isPreview)} />
-        {source.playbackType === 'youtube_embed' ? 'Official YouTube player' : source.isPreview ? '30-second preview from Apple Music' : 'Licensed direct audio'}
+        {source.playbackType === 'youtube_embed' ? 'Official YouTube player' : source.isPreview ? '30-second preview from Apple Music' : source.provider === 'archive' ? 'Full-length free release (Creative Commons)' : 'Licensed direct audio'}
       </p>
       <p className="sk-source-panel__text">{rights.attribution}</p>
       <p className="sk-source-panel__text sk-subtle">
@@ -100,7 +100,7 @@ export function SourcePanel() {
           <>
             {' · '}
             <a className="sk-link" href={rights.sourceUrl} target="_blank" rel="noopener noreferrer">
-              {source.provider === 'youtube' ? 'Open on YouTube' : source.provider === 'itunes' ? 'Listen to the full song on Apple Music' : 'Open on Jamendo'}
+              {source.provider === 'youtube' ? 'Open on YouTube' : source.provider === 'itunes' ? 'Listen to the full song on Apple Music' : source.provider === 'archive' ? 'Open on the Internet Archive' : 'Open on Jamendo'}
             </a>
           </>
         )}

@@ -1,6 +1,6 @@
 # Testing
 
-**Last full run:** 2026-12-08, on `feature/sk-music-premium-upgrade` after the premium upgrade (discovery, previews, artwork, redesign, the conversational assistant). Status per feature: [UPGRADE_REPORT.md](UPGRADE_REPORT.md).
+**Last full run:** 2026-12-08, on `feature/sk-music-premium-upgrade` after the zero-budget phase (Free Music, charts, PWA, assistant commands). Status per feature: [FINAL_IMPLEMENTATION_REPORT.md](FINAL_IMPLEMENTATION_REPORT.md). Earlier round: [UPGRADE_REPORT.md](UPGRADE_REPORT.md).
 
 | | |
 | --- | --- |
@@ -16,12 +16,26 @@ These results come from actually running the commands at the end of this page.
 | Check | Command | Result |
 | --- | --- | --- |
 | Lint | `npm run lint` | **Pass**: 0 errors, 0 warnings |
-| Unit and integration tests | `npm test` | **Pass**: 311 tests in 26 files (240 before this round) |
-| Production build | `npm run build` | **Pass**: 2,392 modules. The entry chunk is 134 kB (43 kB gzip); the catalogue chunk is 187 kB (65 kB gzip), with artist articles in their own 141 kB chunk loaded only on artist views |
-| End-to-end tests | `npm run e2e` | **82 of 87** in one full run (10.5 min). The 5 that failed were timeouts: 4 ran while a unit-test run loaded the same machine, and 1 waited on a live YouTube lookup. **All 5 passed when run again on their own** (no code change), so every test has passed, but not all in one run. Offline mode (`SK_E2E_OFFLINE=1`) was not re-run this round |
+| Unit and integration tests | `npm test` | **Pass**: 338 tests (web 138, API 47, engine 116, contracts 8, functions and config 29). 311 before this round |
+| Production build | `npm run build` | **Pass**: 2,399 modules; entry chunk 148 kB (47.5 kB gzip), catalogue 196 kB (68 kB gzip); `precache.json` lists 79 files (1.36 MB) and `sw.js` is stamped with the build id. Earlier round: 2,392 modules. The entry chunk is 134 kB (43 kB gzip); the catalogue chunk is 187 kB (65 kB gzip), with artist articles in their own 141 kB chunk loaded only on artist views |
+| End-to-end tests | `npm run e2e` | **91 of 93** in one full run (8.3 min, 3 workers). The 2 failures were timeouts (the live YouTube embed re-measure, and the queue test at its 30 s limit); **both passed when run again on their own** (no code change). An earlier full run in this round, overlapping a unit-test run, also had 2 timeouts; one exposed a fragile wait in the new Free Music test, which was fixed. Every test has passed, but not all in one run |
 | Dependency audit | `npm audit` | Not re-run this round (no dependencies were added) |
 
-## Unit and integration tests (311)
+## Zero-budget round: what the new tests cover
+
+| Test | Kind | Covers |
+| --- | --- | --- |
+| `packages/music-engine/test/archive.test.js` | Unit, recorded archive.org shapes (**mocked**) | Licence names and rejection of non-CC licences; one MP3 per recording (best copy), release order and titles; only `netlabels` releases play; tracks pass the track contract; search query strips Lucene syntax so words cannot widen the search; iTunes chart feed parsing |
+| `test/discover.test.js` (new cases) | Function tests, **mocked** upstream | Chart shelf keeps chart order and caches 3 h; free search, shelf and release endpoints; id validation (400), unknown release (404), Archive busy (503) |
+| `packages/music-engine/test/assistant.test.js` (new cases) | Unit, rules only (no AI service) | The brief's conversation; mood, playlist add and remove, queue, recommend, search, "who sings this", Hinglish volume; mood and playlist follow-up questions; a number inside a playlist name |
+| `packages/music-engine/test/engine.test.js` (new case) | Unit | "Arijit Singh old songs" plays his earliest songs and says nothing matched exactly |
+| `apps/web/src/app/routes.test.jsx` (new cases) | Component (jsdom) | `/free` and an invalid release link; the **K** key opens SK; mood → choice → "add this song to road trip" → "which one?" |
+| `apps/web/e2e/free-music.spec.js` | Chromium; archive.org answers and audio **mocked** | Free Music → release page → licence and source links → the song's file is fetched and plays; free results in search; chart label on the Indian page |
+| `apps/web/e2e/pwa.spec.js` | Chromium with service workers on; **simulated** offline | Manifest and icons; after one visit `/library` opens offline with the offline notice; the cache holds no `/api/` answers, audio or other sites |
+
+Not covered by any automated test: real phones, JioSphere, lock screen, Bluetooth, calls, phone installation, and real microphones. See [BACKGROUND_PLAYBACK_TESTS.md](BACKGROUND_PLAYBACK_TESTS.md).
+
+## Unit and integration tests (311, before the zero-budget round)
 
 | Workspace | File | Tests | What it covers |
 | --- | --- | --- | --- |

@@ -7,6 +7,8 @@ import { discoverApi } from '../../services/streams/streamsApi.js';
 const NAMES = {
   itunes: 'Apple catalogue (metadata, artwork, previews)',
   wikipedia: 'Wikipedia / Wikimedia Commons (artist info, photos)',
+  'itunes-charts': 'iTunes Store charts (trending)',
+  archive: 'Internet Archive (free netlabel music)',
   youtube: 'YouTube Data API (search)',
   jamendo: 'Jamendo (licensed audio)',
 };

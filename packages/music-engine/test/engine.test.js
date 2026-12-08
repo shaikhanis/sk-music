@@ -195,3 +195,15 @@ describe('recommendations', () => {
     });
   });
 });
+
+describe('play requests for one artist', () => {
+  it('plays the artist’s earliest songs, and says so, when nothing matches exactly', async () => {
+    const { resolvePlayRequest, createSearchEngine, createRecommender } = await import('../src/index.js');
+    const r = resolvePlayRequest('Arijit Singh old songs', { catalogue, searchEngine: createSearchEngine(catalogue), recommender: createRecommender(catalogue) });
+    expect(r).toMatchObject({ kind: 'play', label: 'Arijit Singh’s earliest songs' });
+    expect(r.note).toMatch(/none of arijit singh’s songs .* match exactly/i);
+    expect(r.trackIds.length).toBeGreaterThan(0);
+    const years = catalogue.getTracks(r.trackIds).map((t) => t.year ?? 9999);
+    expect(years).toEqual([...years].sort((a, b) => a - b));
+  });
+});

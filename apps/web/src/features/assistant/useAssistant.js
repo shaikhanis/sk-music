@@ -2,7 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { useDispatch, useStore } from 'react-redux';
 import { hasDevanagari, transliterate } from '@sk/music-engine';
 import { createDialogue } from '@sk/music-engine/assistant/dialogue';
-import { REGION_PAGES } from '@sk/music-engine/discover/shelves';
+import { REGION_PAGES, SHELVES } from '@sk/music-engine/discover/shelves';
 import { validateCommand } from '@sk/api-contracts';
 import { MOODS_BY_ID, normalize } from '@sk/shared';
 import { assistantActions } from './assistantSlice.js';
@@ -49,13 +49,103 @@ const HELP = [
   '“Play Atif Aslam”',
   '“Play the second one”',
   '“Find new Pakistani songs”',
+  '“Top songs in India”',
+  '“Mood thoda sad hai”',
   '“Kuch sad sunao”',
   '“What is playing?”',
   '“Add it to favourites”',
+  '“Play my favourites”',
+  '“Add this song to Road Trip”',
+  '“Recommend something”',
   '“Play something like this”',
   '“Create a playlist”',
+  '“Volume kam karo”',
   '“Next song”, “Pause”, “Stop”',
 ];
+
+/** Kinds of music SK fills from live shelves rather than its own catalogue. */
+const SHELF_WORDS = [
+  [/\b(trending|top songs|top 50|top 40|charts?|chart toppers|viral|what'?s popular)\b/u, 'chart'],
+  [/\b(korean|k ?pop)\b/u, 'k-pop'],
+  [/\b(japanese|j ?pop|anime)\b/u, 'j-pop'],
+  [/\b(arabic|arab)\b/u, 'arabic'],
+  [/\b(latin|spanish|reggaeton)\b/u, 'latin'],
+  [/\b(indie|independent)\b/u, 'indian-indie'],
+];
+const FREE_WORDS = /\b(lo ?fi|lofi|free music|free songs|creative commons|netlabel)\b/u;
+const CHART_FOR = { IN: 'top-india', PK: 'top-india', AE: 'top-uae', GB: 'top-uk', US: 'top-us' };
+const shelfWordIn = (q) => SHELF_WORDS.find(([re]) => re.test(q))?.[1] ?? null;
+
+/** What SK offers when the listener says how they feel (each option is a play request). */
+const MOOD_OPTIONS = {
+  sad: {
+    en: 'Samajh gaya. Would you like some emotional Bollywood songs, or something peaceful?',
+    hi: 'Samajh gaya. Emotional Bollywood gaane sunenge, ya kuch shaant?',
+    options: [
+      { label: 'Emotional Bollywood', query: 'sad' },
+      { label: 'Peaceful music', query: 'peaceful' },
+      { label: 'Ghazals', query: 'ghazal' },
+    ],
+  },
+  heartbreak: {
+    en: 'I’m sorry. Songs that understand heartbreak, or something calm to help you breathe?',
+    hi: 'Main samajh sakta hoon. Dil toote gaane, ya kuch sukoon wala?',
+    options: [
+      { label: 'Heartbreak songs', query: 'heartbreak' },
+      { label: 'Peaceful music', query: 'peaceful' },
+      { label: 'Ghazals', query: 'ghazal' },
+    ],
+  },
+  happy: {
+    en: 'Love that! Something to dance to, or feel-good songs?',
+    hi: 'Badhiya! Naachne wale gaane, ya feel-good songs?',
+    options: [
+      { label: 'Dance songs', query: 'party' },
+      { label: 'Feel-good songs', query: 'happy' },
+      { label: 'Top songs today', shelf: 'chart' },
+    ],
+  },
+  relax: {
+    en: 'Let’s slow things down. Soft Bollywood, instrumentals, or free lo-fi?',
+    hi: 'Chaliye, thoda aaram. Soft Bollywood, instrumental, ya free lo-fi?',
+    options: [
+      { label: 'Soft Bollywood', query: 'peaceful' },
+      { label: 'Instrumentals', query: 'instrumental' },
+      { label: 'Free lo-fi (full length)', free: 'free-lofi' },
+    ],
+  },
+  romantic: {
+    en: 'Nice. New Bollywood romance, old classics, or ghazals?',
+    hi: 'Wah. Naya Bollywood romance, purane classics, ya ghazals?',
+    options: [
+      { label: 'Bollywood romance', query: 'romantic' },
+      { label: 'Old classics', query: 'romantic old' },
+      { label: 'Ghazals', query: 'ghazal' },
+    ],
+  },
+  party: {
+    en: 'Let’s go! Bollywood party songs, Punjabi, or English pop?',
+    hi: 'Chalo party! Bollywood, Punjabi, ya English pop?',
+    options: [
+      { label: 'Bollywood party', query: 'party' },
+      { label: 'Punjabi', query: 'punjabi' },
+      { label: 'English pop', query: 'party english' },
+    ],
+  },
+};
+function moodOptions(mood) {
+  if (MOOD_OPTIONS[mood]) return MOOD_OPTIONS[mood];
+  const label = MOODS_BY_ID[mood]?.label ?? 'Peaceful';
+  return {
+    en: `Got it. ${label} songs, old classics, or something peaceful?`,
+    hi: `Theek hai. ${label} gaane, purane classics, ya kuch shaant?`,
+    options: [
+      { label: `${label} songs`, query: mood },
+      { label: 'Old classics', query: `${mood} old` },
+      { label: 'Something peaceful', query: 'peaceful' },
+    ],
+  };
+}
 
 /** Friendly replies; Hinglish when the listener speaks Hinglish or Hindi. */
 const say = (language, en, hi) => (language === 'en' ? en : hi ?? en);
@@ -79,6 +169,20 @@ async function shelfSongs(shelfIds, { limit = 30 } = {}) {
   const results = await Promise.all(shelfIds.map((id) => discoverApi.shelf(id)));
   const songs = results.flatMap((r) => (r.ok ? r.data.songs : []));
   return { ok: results.some((r) => r.ok), ids: registerStreamTracks(songs).slice(0, limit) };
+}
+
+/**
+ * Full-length free songs from a curated Internet Archive shelf: the first release on the shelf
+ * that has playable tracks.
+ */
+async function freeShelfSongs(shelfId) {
+  const shelf = await discoverApi.freeShelf(shelfId);
+  if (!shelf.ok) return { ok: false, ids: [] };
+  for (const item of shelf.data.items.slice(0, 3)) {
+    const rel = await discoverApi.freeRelease(item.id);
+    if (rel.ok && rel.data.tracks.length) return { ok: true, ids: registerStreamTracks(rel.data.tracks), release: rel.data.item };
+  }
+  return { ok: true, ids: [] };
 }
 
 function shelvesFor(region, text, sort) {
@@ -181,6 +285,57 @@ export function useAssistant() {
     [dispatch, reply, store],
   );
 
+  /** Plays a live shelf ("korean", "trending") or a free full-length shelf ("free-lofi"). */
+  const playShelf = useCallback(
+    async (kind, ctx) => {
+      const { voice, meta } = ctx;
+      dispatch(assistantActions.setStatus('thinking'));
+      try {
+        if (kind.startsWith('free-')) {
+          const free = await freeShelfSongs(kind);
+          if (!free.ids.length) return reply(free.ok ? 'I couldn’t find free songs for that right now.' : 'I couldn’t reach the Internet Archive just now. Try again in a moment.', { voice, ...meta });
+          return playIds(free.ids, `“${free.release.title}”`, {
+            ...ctx,
+            intro: `Here’s a free, full-length release: “${free.release.title}” by ${free.release.artist}, shared under ${free.release.license} on the Internet Archive.`,
+          });
+        }
+        const country = store.getState().settings.discoveryCountry ?? 'IN';
+        const id = kind === 'chart' ? CHART_FOR[country] ?? 'top-india' : kind;
+        const def = SHELVES[id];
+        const found = await shelfSongs([id]);
+        if (!found.ids.length) return reply(found.ok ? 'There’s nothing on that shelf right now.' : 'I couldn’t reach the online music catalogue just now. Try again in a moment.', { voice, ...meta });
+        const note = kind === 'chart' && country === 'PK' ? ' Apple publishes no chart for Pakistan, so this is India’s.' : '';
+        return playIds(found.ids, def.title, { ...ctx, intro: `${def.title}, ${def.chart ? 'from the iTunes Store chart' : 'from Apple’s catalogue'}.${note}` });
+      } finally {
+        dispatch(assistantActions.setStatus('idle'));
+      }
+    },
+    [dispatch, playIds, reply, store],
+  );
+
+  /** Plays one of the options SK offered (after "mood thoda sad hai"). */
+  const playOption = useCallback(
+    (option, ctx) => {
+      if (option.free) return playShelf(option.free, ctx);
+      if (option.shelf) return playShelf(option.shelf, ctx);
+      const result = engine.resolvePlay(option.query);
+      if (result.kind === 'play') return playIds(result.trackIds, option.label.toLowerCase(), ctx);
+      return reply('I couldn’t find songs for that just now. Try naming a singer.', { voice: ctx.voice, ...ctx.meta });
+    },
+    [playIds, playShelf, reply],
+  );
+
+  /** Adds the playing song to one of the listener's playlists. */
+  const addCurrentTo = useCallback(
+    (playlist, track, { voice, meta }) => {
+      const link = { to: `/playlist/${playlist.id}`, label: 'Open playlist' };
+      if (playlist.trackIds.includes(track.id)) return reply(`“${track.title}” is already in “${playlist.name}”.`, { voice, ...meta, link });
+      dispatch(libraryActions.addTracksToPlaylist({ id: playlist.id, trackIds: [track.id] }));
+      return reply(`Added “${track.title}” to “${playlist.name}”.`, { voice, ...meta, link });
+    },
+    [dispatch, reply],
+  );
+
   /** Runs one validated command, using the conversation so far. */
   const execute = useCallback(
     async (command, text, { voice = false } = {}) => {
@@ -199,6 +354,13 @@ export function useAssistant() {
         const pl = library.playlists.find((p) => p.id === answer.playlist.id);
         return pl?.trackIds.length ? playIds(pl.trackIds, `your playlist “${pl.name}”`, ctx) : reply('That playlist is empty.', { voice, ...meta });
       }
+      if (answer?.kind === 'mood-refine') return playOption(answer.option, ctx);
+      if (answer?.kind === 'pick-playlist-add') {
+        const pl = library.playlists.find((p) => p.id === answer.playlist.id);
+        const track = catalogue.getTrack(answer.trackId);
+        if (!pl || !track) return reply('That playlist or song is no longer there.', { voice, ...meta });
+        return addCurrentTo(pl, track, ctx);
+      }
 
       switch (intent) {
         case 'wake':
@@ -209,6 +371,14 @@ export function useAssistant() {
             if (!library.likedTrackIds.length) return reply('Your Liked Songs list is empty. Tap the heart on any song to save it.', { voice, ...meta });
             return playIds([...library.likedTrackIds].reverse(), 'your Liked Songs', ctx);
           }
+          // Kinds of music outside the SK catalogue: live shelves, charts and free full-length music.
+          const nq = normalize(q);
+          if (FREE_WORDS.test(nq)) {
+            const free = /piano/u.test(nq) ? 'free-piano' : /jazz/u.test(nq) ? 'free-jazz' : /(ambient|focus)/u.test(nq) ? 'free-ambient' : /(hip ?hop|beats)/u.test(nq) ? 'free-hiphop' : 'free-lofi';
+            return playShelf(free, ctx);
+          }
+          const kind = shelfWordIn(nq);
+          if (kind && !engine.parseQuery(q).artistIds.length) return playShelf(kind, ctx);
           // "Play Atif Aslam": ask which songs, like a person would.
           const parsed = engine.parseQuery(q);
           const artistOnly = parsed.artistIds.length === 1 && !parsed.movieId && !Object.keys(parsed.filters).length && !parsed.text;
@@ -228,7 +398,7 @@ export function useAssistant() {
             if (shelf.ids.length) return playIds(shelf.ids, 'Pakistani music from Coke Studio and Pakistani pop', ctx);
           }
           const result = engine.resolvePlay(q);
-          if (result.kind === 'play') return playIds(result.trackIds, result.label, ctx);
+          if (result.kind === 'play') return playIds(result.trackIds, result.label, result.note ? { ...ctx, intro: result.note } : ctx);
           // Not in the SK catalogue: look in Apple's catalogue for the artist or the song.
           dispatch(assistantActions.setStatus('thinking'));
           const online = await onlineSongs(q, { country: settings.discoveryCountry }).finally(() => dispatch(assistantActions.setStatus('idle')));
@@ -360,13 +530,107 @@ export function useAssistant() {
         case 'mute':
           dispatch(playerActions.setMuted(params.enabled));
           return reply(params.enabled ? 'Muted.' : 'Sound is back on.', { voice, ...meta });
+        case 'mood': {
+          const opts = moodOptions(params.mood ?? 'peaceful');
+          dialogue.setPending({ kind: 'mood-refine', options: opts.options });
+          return reply(say(language, opts.en, opts.hi), { voice, expectsAnswer: true, quickReplies: opts.options.map((o) => o.label), ...meta });
+        }
+        case 'recommend': {
+          const { personalised, preferredLanguages } = settings;
+          const hasSignals = library.likedTrackIds.length || library.history.length || library.followedArtistIds?.length;
+          if (personalised && hasSignals) {
+            const mixes = engine.recommend.madeForYou({
+              likedIds: library.likedTrackIds,
+              historyIds: library.history.map((h) => h.trackId),
+              followedArtistIds: library.followedArtistIds ?? [],
+              preferredLanguages,
+            });
+            const mix = mixes.find((m) => m.trackIds?.length);
+            if (mix) return playIds(mix.trackIds, mix.title, { ...ctx, intro: `Here’s “${mix.title}”, picked from what you play and like. It’s worked out on your device.` });
+          }
+          const hour = new Date().getHours();
+          const mood = hour >= 22 || hour < 5 ? 'late-night' : hour < 11 ? 'peaceful' : hour < 17 ? 'happy' : 'romantic';
+          const mix = engine.recommend.moodMix({ mood, minutes: 45 });
+          const why = personalised ? 'You haven’t liked or played much yet, so' : 'Personal picks are off in Settings › Privacy, so';
+          return playIds(mix.trackIds, `${MOODS_BY_ID[mood].label.toLowerCase()} picks`, { ...ctx, intro: `${why} here’s a ${MOODS_BY_ID[mood].label.toLowerCase()} mix for this time of day.` });
+        }
+        case 'queue': {
+          const q = params.query ?? '';
+          const result = engine.resolvePlay(q);
+          let id = result.kind === 'play' ? result.trackIds[0] : result.kind === 'clarify' ? result.options[0] : null;
+          if (!id) {
+            dispatch(assistantActions.setStatus('thinking'));
+            const online = await onlineSongs(q, { country: settings.discoveryCountry, limit: 1 }).finally(() => dispatch(assistantActions.setStatus('idle')));
+            id = online.ids[0] ?? null;
+          }
+          const track = id ? catalogue.getTrack(id) : null;
+          if (!track) return reply(`I couldn’t find “${q}”.`, { voice, ...meta });
+          dispatch(playerActions.addToQueue([track.id]));
+          return reply(say(language, `Added “${track.title}” by ${primaryArtist(track)} to the queue.`, `“${track.title}” queue mein daal diya.`), { voice, ...meta, trackIds: [track.id] });
+        }
+        case 'addToPlaylist': {
+          if (!current) return reply('Play a song first, then I can add it to a playlist.', { voice, ...meta });
+          const lists = library.playlists;
+          if (params.name) {
+            const wanted = normalize(params.name);
+            const exact = lists.find((p) => normalize(p.name) === wanted);
+            if (exact) return addCurrentTo(exact, current, ctx);
+            const close = lists.filter((p) => normalize(p.name).includes(wanted) || wanted.includes(normalize(p.name)));
+            if (close.length === 1) return addCurrentTo(close[0], current, ctx);
+            if (close.length > 1) {
+              // "Road trip" fits "Road Trip" and "Road Trip 2": ask instead of guessing.
+              const options = close.slice(0, 4).map((p) => ({ id: p.id, name: p.name }));
+              dialogue.setPending({ kind: 'pick-playlist-add', options, trackId: current.id });
+              return reply(`Which one? ${options.map((o, i) => `${i + 1}. ${o.name}`).join(', ')}.`, { voice, expectsAnswer: true, quickReplies: options.map((o) => o.name), ...meta });
+            }
+            const name = params.name.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 80);
+            const action = libraryActions.createPlaylist({ name, description: 'Created by SK.', trackIds: [current.id] });
+            dispatch(action);
+            return reply(`You didn’t have a playlist called “${name}”, so I made one and added “${current.title}”.`, { voice, ...meta, link: { to: `/playlist/${action.payload.id}`, label: 'Open playlist' } });
+          }
+          if (!lists.length) return reply('You don’t have a playlist yet. Say “add this song to” and a name, and I’ll make one.', { voice, ...meta });
+          if (lists.length === 1) return addCurrentTo(lists[0], current, ctx);
+          const options = lists.slice(0, 4).map((p) => ({ id: p.id, name: p.name }));
+          dialogue.setPending({ kind: 'pick-playlist-add', options, trackId: current.id });
+          return reply(`Which playlist? ${options.map((o, i) => `${i + 1}. ${o.name}`).join(', ')}.`, { voice, expectsAnswer: true, quickReplies: options.map((o) => o.name), ...meta });
+        }
+        case 'removeFromPlaylist': {
+          if (!current) return reply('Play the song you want to remove first.', { voice, ...meta });
+          const lists = library.playlists;
+          const holding = lists.filter((p) => p.trackIds.includes(current.id));
+          const named = params.name ? lists.find((p) => normalize(p.name).includes(normalize(params.name)) || normalize(params.name).includes(normalize(p.name))) : null;
+          const playingFrom = player.context?.type === 'playlist' ? lists.find((p) => p.id === player.context.id) : null;
+          const pl = params.name ? named : playingFrom ?? (holding.length === 1 ? holding[0] : null);
+          if (!pl) {
+            if (params.name) return reply(`I couldn’t find a playlist called “${params.name}”.`, { voice, ...meta });
+            if (!holding.length) return reply(`“${current.title}” isn’t in any of your playlists.`, { voice, ...meta });
+            return reply(`It’s in ${holding.map((p) => `“${p.name}”`).join(' and ')}. Say “remove this song from” and the playlist’s name.`, { voice, ...meta });
+          }
+          if (!pl.trackIds.includes(current.id)) return reply(`“${current.title}” isn’t in “${pl.name}”.`, { voice, ...meta });
+          dispatch(libraryActions.removeTrackFromPlaylist({ id: pl.id, trackId: current.id }));
+          return reply(`Removed “${current.title}” from “${pl.name}”.`, { voice, ...meta, link: { to: `/playlist/${pl.id}`, label: 'Open playlist' } });
+        }
+        case 'search': {
+          const q = params.query ?? '';
+          const found = engine.search(q);
+          let ids = found.trackIds.slice(0, 5);
+          if (ids.length < 5) {
+            dispatch(assistantActions.setStatus('thinking'));
+            const online = await onlineSongs(q, { country: settings.discoveryCountry, limit: 10 }).finally(() => dispatch(assistantActions.setStatus('idle')));
+            ids = [...ids, ...online.ids.filter((id) => !ids.includes(id))].slice(0, 5);
+          }
+          const link = { to: `/search?q=${encodeURIComponent(q)}`, label: 'See all results' };
+          if (!ids.length) return reply(`I couldn’t find anything for “${q}”.`, { voice, ...meta, link });
+          dialogue.setResults(ids);
+          return reply(`Here’s what I found for “${q}”. Say “play number 1”, or open all the results.`, { voice, ...meta, trackIds: ids, numbered: true, link });
+        }
         case 'help':
           return reply(`Here are things you can say: ${HELP.join(' · ')}`, { voice: false, ...meta });
         default:
           return reply('Sorry, I did not catch that. Try “play Atif Aslam” or “next song”.', { voice, ...meta });
       }
     },
-    [createPlaylistFrom, dispatch, playArtist, playIds, reply, store],
+    [addCurrentTo, createPlaylistFrom, dispatch, playArtist, playIds, playOption, playShelf, reply, store],
   );
 
   /**

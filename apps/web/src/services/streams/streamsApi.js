@@ -33,7 +33,8 @@ export function createStreamsApi({ fetchImpl } = {}) {
 }
 
 /**
- * Discovery beyond the SK catalogue (Apple metadata, Wikipedia artist data) through SK's own
+ * Discovery beyond the SK catalogue (Apple metadata, Wikipedia artist data, Internet Archive
+ * netlabel music) through SK's own
  * /api/discover function. Successful answers are kept for the session, and identical requests in
  * flight are shared, so pages and the assistant never ask twice.
  */
@@ -55,6 +56,10 @@ export function createDiscoverApi({ fetchImpl, maxEntries = 120 } = {}) {
     album: (id, country = 'IN') => get(`/api/discover/album?${qs({ id, country })}`),
     artist: (id, country = 'IN') => get(`/api/discover/artist?${qs({ id, country })}`),
     artistInfo: (name) => get(`/api/discover/artist-info?${qs({ name: name.slice(0, 120) })}`),
+    // Free, full-length netlabel music from the Internet Archive (Creative Commons).
+    freeSearch: (q, page = 1) => get(`/api/discover/free-search?${qs({ q: q.slice(0, 120), page })}`),
+    freeShelf: (id) => get(`/api/discover/free-shelf?${qs({ id })}`),
+    freeRelease: (id) => get(`/api/discover/free-release?${qs({ id })}`),
     health: () => getJson('/api/health/providers', { fetchImpl, timeoutMs: 20_000 }),
   };
 }

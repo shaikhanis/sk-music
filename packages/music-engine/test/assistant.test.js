@@ -80,6 +80,11 @@ describe('conversation', () => {
     expect(pickOption('the second one', options, (o) => o.name)).toBe(options[1]);
     expect(pickOption('road trip', options, (o) => o.name)).toBe(options[0]);
     expect(pickOption('something else', options, (o) => o.name)).toBeNull();
+    // A number that is part of a name is the name, not a position.
+    const trips = [{ name: 'Road Trip 2' }, { name: 'Road Trip' }];
+    expect(pickOption('road trip 2', trips, (o) => o.name)).toBe(trips[0]);
+    expect(pickOption('road trip', trips, (o) => o.name)).toBe(trips[1]);
+    expect(pickOption('the second one', trips, (o) => o.name)).toBe(trips[1]);
   });
 
   it('continues the last question, then forgets it', () => {
@@ -106,5 +111,67 @@ describe('conversation', () => {
     expect(d.resultAt(1)).toBe('b');
     expect(d.resultAt(49)).toBe('c');
     expect(d.resultAt(7)).toBeNull();
+  });
+});
+
+describe('the brief’s conversation (rules only, no AI service)', () => {
+  it('hears a mood and asks what kind of music', () => {
+    expect(intentOf('Mood thoda sad hai')).toMatchObject({ intent: 'mood', params: { mood: 'sad' } });
+    expect(intentOf('I am feeling low')).toMatchObject({ intent: 'mood', params: { mood: 'sad' } });
+    expect(intentOf('aaj mood accha hai')).toMatchObject({ intent: 'mood', params: { mood: 'happy' } });
+    // A request to play is a request, not a mood statement.
+    expect(intentOf('I’m in the mood for romantic songs')).toMatchObject({ intent: 'play', params: { query: 'romantic songs' } });
+  });
+
+  it('plays a singer, the favourites, and changes the volume in Hinglish', () => {
+    expect(intentOf('Atif Aslam ke songs play karo')).toMatchObject({ intent: 'play', params: { query: 'atif aslam songs' } });
+    for (const t of ['Mere favourite songs play karo', 'play my favourites', 'favourite gaane bajao']) expect(intentOf(t), t).toMatchObject({ intent: 'play', params: { query: 'favourites' } });
+    expect(intentOf('Volume kam karo')).toMatchObject({ intent: 'volume', params: { direction: 'down' } });
+    expect(intentOf('thoda dheere')).toMatchObject({ intent: 'volume', params: { direction: 'down' } });
+    expect(intentOf('zara tez karo')).toMatchObject({ intent: 'volume', params: { direction: 'up' } });
+    expect(intentOf('Next song')).toMatchObject({ intent: 'next' });
+  });
+
+  it('adds to and removes from a named playlist', () => {
+    expect(intentOf('add this song to road trip')).toMatchObject({ intent: 'addToPlaylist', params: { name: 'road trip' } });
+    expect(intentOf('add this to my road trip playlist')).toMatchObject({ intent: 'addToPlaylist', params: { name: 'road trip' } });
+    expect(intentOf('yeh gaana road trip mein daalo')).toMatchObject({ intent: 'addToPlaylist', params: { name: 'road trip' } });
+    expect(intentOf('add to playlist')).toMatchObject({ intent: 'addToPlaylist', params: {} });
+    expect(intentOf('add this to favourites')).toMatchObject({ intent: 'like' });
+    expect(intentOf('remove this song from road trip')).toMatchObject({ intent: 'removeFromPlaylist', params: { name: 'road trip' } });
+    expect(intentOf('is gaane ko road trip se hatao')).toMatchObject({ intent: 'removeFromPlaylist', params: { name: 'road trip' } });
+  });
+
+  it('queues, recommends, searches and explains the current song', () => {
+    expect(intentOf('add kesariya to the queue')).toMatchObject({ intent: 'queue', params: { query: 'kesariya' } });
+    for (const t of ['recommend songs', 'kuch accha sunao', 'surprise me']) expect(intentOf(t).intent, t).toBe('recommend');
+    expect(intentOf('recommend some sad songs')).toMatchObject({ intent: 'play', params: { query: 'sad' } });
+    expect(intentOf('search singer Shreya Ghoshal')).toMatchObject({ intent: 'search', params: { query: 'shreya ghoshal' } });
+    expect(intentOf('search movie Rockstar')).toMatchObject({ intent: 'search', params: { query: 'rockstar' } });
+    for (const t of ['what song is this', 'tell me about this song', 'who sings this', 'kisne gaaya', 'which movie is this from']) expect(intentOf(t).intent, t).toBe('nowPlaying');
+  });
+
+  it('only produces commands the shared contract accepts', () => {
+    const samples = ['Mood thoda sad hai', 'add this song to road trip', 'add to playlist', 'is gaane ko road trip se hatao', 'add kesariya to the queue', 'kuch accha sunao', 'search singer Shreya Ghoshal', 'Mere favourite songs play karo'];
+    for (const s of samples) expect(validateCommand(intentOf(s)), s).toEqual({ valid: true, errors: [] });
+    expect(validateCommand({ intent: 'mood', params: { mood: '<script>' } }).valid).toBe(false);
+  });
+
+  it('follows up a mood with the listener’s choice', () => {
+    const d = createDialogue();
+    const options = [{ label: 'Emotional Bollywood', query: 'sad bollywood' }, { label: 'Peaceful music', free: 'free-piano' }];
+    d.setPending({ kind: 'mood-refine', options });
+    expect(d.answer('peaceful', parseCommand('peaceful'))).toEqual({ kind: 'mood-refine', option: options[1] });
+    d.setPending({ kind: 'mood-refine', options });
+    expect(d.answer('haan', parseCommand('haan'))).toEqual({ kind: 'mood-refine', option: options[0] });
+    d.setPending({ kind: 'mood-refine', options });
+    expect(d.answer('the second one', parseCommand('the second one'))).toEqual({ kind: 'mood-refine', option: options[1] });
+  });
+
+  it('asks which playlist when several could hold the song', () => {
+    const d = createDialogue();
+    const options = [{ id: 'p1', name: 'Road Trip' }, { id: 'p2', name: 'Road Trip 2' }];
+    d.setPending({ kind: 'pick-playlist-add', options, trackId: 't1' });
+    expect(d.answer('road trip 2', parseCommand('road trip 2'))).toEqual({ kind: 'pick-playlist-add', playlist: options[1], trackId: 't1' });
   });
 });

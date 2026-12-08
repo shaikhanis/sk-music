@@ -21,6 +21,8 @@ export default defineConfig({
     baseURL: remote ?? 'http://localhost:4173',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // Requests a service worker answers bypass page.route(); pwa.spec.js turns it back on.
+    serviceWorkers: 'block',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...(channel ? { channel } : {}) } }],
   webServer: remote ? undefined : {

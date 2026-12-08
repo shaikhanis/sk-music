@@ -12,7 +12,7 @@ Allowed intents and params:
 ${Object.entries(COMMAND_INTENTS)
   .map(([k, v]) => `- ${k}: ${v.params.join(', ') || '(none)'}`)
   .join('\n')}
-Rules: "query" is the song/artist/film/mood text to search, in the listener's words (max 200 chars). "filters" may only use mood, language, genre, decade (e.g. "1990s"). repeat.mode is off|all|one. volume.direction is up|down|set, level 0..1. Never invent song ids. If the request is not about music playback or search, use "unknown" with a short reason.`;
+Rules: "query" is the song/artist/film/mood text to search, in the listener's words (max 200 chars). "name" is a playlist name. "mood" is one of: romantic, sad, happy, heartbreak, motivation, travel, party, workout, relax, focus, rainy-day, late-night, devotional, peaceful. "filters" may only use mood, language, genre, decade (e.g. "1990s"). repeat.mode is off|all|one. volume.direction is up|down|set, level 0..1. Never invent song ids. If the request is not about music playback or search, use "unknown" with a short reason.`;
 
 const SCHEMA = {
   name: 'sk_command',
@@ -26,9 +26,11 @@ const SCHEMA = {
       params: {
         type: 'object',
         additionalProperties: false,
-        required: ['query', 'mode', 'direction', 'level', 'enabled', 'reason', 'filters'],
+        required: ['query', 'name', 'mood', 'mode', 'direction', 'level', 'enabled', 'reason', 'filters'],
         properties: {
           query: { type: ['string', 'null'] },
+          name: { type: ['string', 'null'] },
+          mood: { type: ['string', 'null'] },
           mode: { type: ['string', 'null'], enum: ['off', 'all', 'one', null] },
           direction: { type: ['string', 'null'], enum: ['up', 'down', 'set', null] },
           level: { type: ['number', 'null'] },
