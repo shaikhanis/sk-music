@@ -31,7 +31,7 @@ export function normalizeSongQuery(query) {
 }
 
 /** Different renditions, penalised unless the request names them too. */
-export const PENALISED = ['cover', 'remix', 'karaoke', 'lyrics', 'lyrical', 'reaction', 'slowed', 'reverb', '8d', 'status', 'lofi', 'lo fi', 'sped up', 'mashup', 'instrumental', 'ringtone', 'shorts', 'whatsapp status', 'female version', 'male version', 'jukebox', 'nonstop'];
+export const PENALISED = ['cover', 'remix', 'mix', 'dance mix', 'club mix', 'dj', 'reprise', 'unplugged', 'acoustic', 'live', 'recreated', 'version', 'karaoke', 'lyrics', 'lyrical', 'reaction', 'slowed', 'reverb', '8d', 'status', 'lofi', 'lo fi', 'sped up', 'mashup', 'instrumental', 'ringtone', 'shorts', 'whatsapp status', 'female version', 'male version', 'jukebox', 'nonstop'];
 // Label channels publish their own "lyrical" videos of the original recording: a small penalty only.
 const SOFT_ON_OFFICIAL = new Set(['lyrics', 'lyrical']);
 const SONG_LENGTH = { min: 90, max: 12 * 60 };
@@ -58,6 +58,20 @@ export function channelKind(channel, queryText = '') {
 const KIND_SCORE = { topic: 40, vevo: 36, label: 32, artist: 28 };
 
 /**
+ * True when one part of the video title IS the request: "Kesariya (From Brahmastra)" or
+ * "Coke Studio | Season 14 | Pasoori | Ali Sethi x Shae Gill" for "pasoori", but not
+ * "Pasoori Nu (Full) SatyaPrem Ki Katha" (a different, later song).
+ */
+export function titlePartIs(title, request) {
+  const want = flat(request);
+  if (!want) return false;
+  return String(title ?? '')
+    .split(/[|()[\]\-–—:"“”]+| x | ft\.? | feat\.? /i)
+    .map((part) => flat(part).replace(/\b(official|video|audio|song|full|lyrical|lyrics?|hd|4k)\b/g, ' ').replace(/\s+/g, ' ').trim())
+    .some((part) => part === want);
+}
+
+/**
  * @param {string} query the listener's request (normalised here)
  * @param {object[]} tracks YouTube tracks (SK contract) from the Data API
  * @returns {{ranked: {track: object, score: number, official: boolean, why: string}[], best: object|null, alternates: object[]}}
@@ -77,11 +91,23 @@ export function rankYouTubeResults(query, tracks = [], { limit = 3 } = {}) {
     if (ratio < 0.5) continue;
     const kind = channelKind(channel, q);
     let score = ratio * 50 + (KIND_SCORE[kind] ?? 0);
+    // A Topic channel of an artist the request does not name may be another song with this title.
+    const topicArtist = kind === 'topic' ? flat(channel.replace(/\s-\s*topic$/i, '')) : '';
+    if (kind === 'topic' && topicArtist && !has(q, topicArtist)) score -= 10;
+    const views = track.sourceMeta?.viewCount;
+    if (Number.isFinite(views) && views >= 0) score += Math.min(12, Math.log10(views + 1) * 1.5);
     const why = [kind ? `official ${kind === 'artist' ? 'artist' : kind} channel` : 'unverified channel'];
     for (const word of PENALISED) {
       if (!has(title, word) || has(q, word)) continue;
       score -= kind && SOFT_ON_OFFICIAL.has(word) ? 6 : 60;
       why.push(`marked “${word}”`);
+    }
+    // The request names the song: a title part that is exactly it beats a longer, different title.
+    if (titlePartIs(track.title, q)) {
+      score += 15;
+      why.push('title is the song asked for');
+    } else if (words.length <= 3) {
+      score -= 8;
     }
     if (track.duration >= 150 && track.duration <= 420) score += 4;
     if (track.sourceMeta?.licensedContent) score += 2;

@@ -7,9 +7,10 @@ import { pickReason, resolveTrack, sourceBadge } from '../src/playback/resolveTr
 import { selectSource } from '../src/playback/selectSource.js';
 
 // Data API and Audius response shapes (recorded, trimmed). No network.
-const yt = (id, title, channelTitle, seconds = 240) =>
+const yt = (id, title, channelTitle, seconds = 240, views) =>
   normalizeYouTubeVideo({
     id,
+    ...(views !== undefined && { statistics: { viewCount: String(views) } }),
     snippet: { title, channelTitle, thumbnails: {} },
     contentDetails: { duration: `PT${Math.floor(seconds / 60)}M${seconds % 60}S` },
     status: { embeddable: true, privacyStatus: 'public', uploadStatus: 'processed' },
@@ -50,9 +51,12 @@ describe('YouTube result ranking', () => {
 
   it('puts official channels first and returns 2–3 ranked alternates', () => {
     const { best, alternates, ranked } = rankYouTubeResults('Kesariya chalao', results);
-    expect(best.providerTrackId).toBe('Topic000001');
-    expect(alternates.map((t) => t.providerTrackId)).toEqual(['Label000001']);
+    // Both are official originals; without the artist named, the label's upload leads.
+    expect(best.providerTrackId).toBe('Label000001');
+    expect(alternates.map((t) => t.providerTrackId)).toEqual(['Topic000001']);
     expect(ranked.every((r) => r.official)).toBe(true);
+    // Naming the artist picks their own Topic upload.
+    expect(rankYouTubeResults('kesariya arijit singh', results).best.providerTrackId).toBe('Topic000001');
   });
 
   it('pushes out covers, slowed edits and lyric re-uploads, and odd lengths', () => {
@@ -67,6 +71,24 @@ describe('YouTube result ranking', () => {
 
   it('needs the words of the request in the result', () => {
     expect(rankYouTubeResults('tum hi ho', results).best).toBeNull();
+  });
+
+  it('prefers the original over an official dance mix, and the song over a later remake', () => {
+    const kesariya = [yt('DanceMix001', 'Kesariya (From "Brahmastra") (Dance Mix)', 'Pritam - Topic'), yt('Original001', 'Kesariya (From "Brahmastra")', 'Pritam - Topic')];
+    expect(rankYouTubeResults('Kesariya chalao', kesariya).best.providerTrackId).toBe('Original001');
+    const pasoori = [
+      yt('Remake00001', 'Pasoori Nu (Full) SatyaPrem Ki Katha | Kartik, Kiara | Arijit, Tulsi', 'T-Series'),
+      yt('CokeStudio1', 'Coke Studio | Season 14 | Pasoori | Ali Sethi x Shae Gill', 'Coke Studio'),
+    ];
+    expect(rankYouTubeResults('pasoori', pasoori).best.providerTrackId).toBe('CokeStudio1');
+    expect(rankYouTubeResults('kesariya dance mix', kesariya).best.providerTrackId).toBe('DanceMix001');
+  });
+
+  it('prefers the well-known original over another artist’s song with the same title', () => {
+    const results = [yt('OtherBand01', 'Kesariya', 'ReaLL AMIGOS - Topic', 240, 12_000), yt('SonyOrig001', 'Kesariya - Brahmāstra | Ranbir Kapoor, Alia Bhatt | Pritam | Arijit Singh', 'Sony Music India', 268, 600_000_000)];
+    expect(rankYouTubeResults('Kesariya chalao', results).best.providerTrackId).toBe('SonyOrig001');
+    // Naming the other artist picks their song.
+    expect(rankYouTubeResults('kesariya reall amigos', results).best.providerTrackId).toBe('OtherBand01');
   });
 
   it('names how official a channel is', () => {

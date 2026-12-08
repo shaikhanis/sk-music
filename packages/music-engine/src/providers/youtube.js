@@ -74,6 +74,9 @@ export function normalizeYouTubeVideo(video, { regionCode = null } = {}) {
       channelTitle: channel,
       channelId: snippet.channelId ?? null,
       licensedContent: Boolean(video.contentDetails?.licensedContent),
+      // Public view count (videos.list `statistics`, no extra quota): ranks the well-known
+      // original above a little-known song that shares its title.
+      viewCount: Number.isFinite(Number(video.statistics?.viewCount)) && video.statistics?.viewCount !== undefined ? Number(video.statistics.viewCount) : null,
     },
   };
 }
