@@ -13,7 +13,7 @@ import { playerActions } from '../../features/player/playerSlice.js';
 import { useCurrentTrack, usePlaybackStatus } from '../../hooks/usePlayback.js';
 import { useTrackActions } from '../../hooks/useTrackActions.js';
 import { catalogue } from '../../services/engine.js';
-import { artSeed, sourceOf } from '../../utils/media.js';
+import { artSeed, sourceOf, trackArtwork } from '../../utils/media.js';
 
 function Credit({ label, ids }) {
   if (!ids?.length) return null;
@@ -71,7 +71,7 @@ export function FullscreenPlayer() {
               // The official YouTube player is positioned over this slot (see YouTubeStage).
               <div className="sk-fs__video-slot" ref={setVideoSlot} data-testid="fs-video-slot" />
             ) : (
-              <Artwork seed={artSeed(track)} src={track.artwork} title={source?.label} showTitle rounded="lg" className="sk-fs__art" label={`Artwork for ${source?.label ?? track.title}`} />
+              <Artwork seed={artSeed(track)} src={trackArtwork(track)} title={source?.label} showTitle rounded="lg" className="sk-fs__art" label={`Artwork for ${source?.label ?? track.title}`} />
             )}
             <div className="sk-fs__bars" aria-hidden="true">
               {Array.from({ length: 24 }, (_, i) => (

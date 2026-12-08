@@ -179,8 +179,8 @@
   padding: 0 var(--sk-space-4);
   border: 0;
   border-radius: var(--sk-radius-pill);
-  background: var(--sk-gradient-signature);
-  color: #fff;
+  background: var(--sk-accent);
+  color: var(--sk-on-accent);
   font-weight: var(--sk-weight-semibold);
   font-size: var(--sk-text-sm);
   cursor: pointer;
@@ -404,7 +404,7 @@
 }
 .sk-fs__halo {
   position: absolute;
-  inset: -12%;
+  inset: -8%; /* with the breathing scale it must stay inside a 360px-wide screen */
   border-radius: 50%;
   background: radial-gradient(circle, var(--sk-fs-a), transparent 65%);
   opacity: 0.55;
@@ -416,7 +416,7 @@
 }
 @keyframes sk-breathe {
   50% {
-    transform: scale(1.08);
+    transform: scale(1.05);
     opacity: 0.8;
   }
 }
@@ -752,5 +752,31 @@
 @media (min-width: 1280px) {
   .sk-dock__badge-inline {
     display: none;
+  }
+}
+
+/* Dock leaves room for the Now Playing panel; preview badge */
+@media (min-width: 1280px) {
+  .sk-app.has-panel .sk-dock {
+    right: 12px;
+  }
+}
+.sk-dock__panel-toggle {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .sk-dock__panel-toggle {
+    display: inline-flex;
+  }
+}
+.sk-source-badge--preview {
+  border-color: rgba(var(--sk-accent-rgb), 0.5);
+  color: var(--sk-accent-text);
+}
+
+/* With the Now Playing panel open, YouTube's player sits left of it (it must stay visible). */
+@media (min-width: 1280px) {
+  .sk-app.has-panel .sk-yt-stage {
+    right: calc(var(--sk-panel-width) + 24px);
   }
 }

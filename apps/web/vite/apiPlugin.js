@@ -15,7 +15,10 @@ const ROUTES = {
   '/api/youtube/search': 'api/youtube/search.js',
   '/api/youtube/oembed': 'api/youtube/oembed.js',
   '/api/jamendo/search': 'api/jamendo/search.js',
+  '/api/health/providers': 'api/health/providers.js',
 };
+// Dynamic Vercel routes: every path under the prefix goes to one function.
+const PREFIX_ROUTES = [['/api/discover/', 'api/discover/[op].js']];
 const SERVER_KEYS = ['YOUTUBE_API_KEY', 'JAMENDO_CLIENT_ID', 'MONGODB_URI', 'JWT_ACCESS_SECRET', 'ADMIN_EMAILS', 'RESEND_API_KEY', 'EMAIL_FROM', 'OPENAI_API_KEY', 'OPENAI_MODEL', 'CRON_SECRET', 'APP_ORIGINS', 'PUBLIC_APP_URL'];
 
 /** The Express API (apps/api), created once on first use. */
@@ -43,7 +46,7 @@ export function skApiPlugin({ repoRoot }) {
         return undefined;
       }
     }
-    const file = ROUTES[pathname];
+    const file = ROUTES[pathname] ?? PREFIX_ROUTES.find(([prefix]) => pathname.startsWith(prefix) && pathname.length > prefix.length)?.[1];
     if (!file) {
       res.statusCode = 404;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');

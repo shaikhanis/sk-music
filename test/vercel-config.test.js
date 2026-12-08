@@ -20,6 +20,21 @@ describe('vercel.json', () => {
     expect(csp).not.toMatch(/unsafe-eval/);
   });
 
+  it('allows only the image and audio hosts SK uses for artwork, photos and previews', () => {
+    const directive = (name) =>
+      header('Content-Security-Policy')
+        .split(';')
+        .map((d) => d.trim())
+        .find((d) => d.startsWith(`${name} `))
+        ?.split(' ') ?? [];
+    for (const host of ['https://*.mzstatic.com', 'https://upload.wikimedia.org', 'https://thumb.wikimedia.org']) expect(directive('img-src')).toContain(host);
+    expect(directive('media-src')).toContain('https://audio-ssl.itunes.apple.com');
+    for (const name of ['img-src', 'media-src']) {
+      expect(directive(name)).not.toContain('https:');
+      expect(directive(name)).not.toContain('*');
+    }
+  });
+
   it('routes the API to the function before the SPA fallback, and builds the web app', () => {
     expect(config.rewrites[0]).toEqual({ source: '/api/v1/:path*', destination: '/api/v1' });
     expect(config.rewrites.at(-1).source).toBe('/((?!api/).*)');

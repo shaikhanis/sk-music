@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../../test/renderApp.jsx';
@@ -35,6 +35,9 @@ class FakeRecognition {
   }
 }
 
+// The assistant page is a lazy chunk; compile it once before the first test's timeout starts.
+beforeAll(() => import('../../pages/assistant/AssistantPage.jsx'), 60_000);
+
 describe('voice input (stubbed speech recognition)', () => {
   afterEach(() => {
     delete window.SpeechRecognition;
@@ -54,10 +57,10 @@ describe('voice input (stubbed speech recognition)', () => {
 
     act(() => FakeRecognition.last.say('play kishore', false));
     expect(screen.getByText('“play kishore”')).toBeInTheDocument();
-    await act(async () => FakeRecognition.last.say('play kishore kumar songs'));
+    await act(async () => FakeRecognition.last.say('play kishore kumar romantic songs'));
     await vi.waitFor(() => expect(store.getState().player.isPlaying).toBe(true));
     const said = store.getState().assistant.messages.find((m) => m.role === 'user');
-    expect(said).toMatchObject({ text: 'play kishore kumar songs', via: 'voice' });
+    expect(said).toMatchObject({ text: 'play kishore kumar romantic songs', via: 'voice' });
   });
 
   it('explains a blocked microphone', async () => {

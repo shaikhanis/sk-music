@@ -3,7 +3,7 @@ import { normalizeYouTubeOEmbed, normalizeYouTubeVideo } from '@sk/music-engine'
 import { createAppStore } from '../../app/store.js';
 import { settingsActions } from '../../features/settings/settingsSlice.js';
 import { catalogue } from '../engine.js';
-import { createSourceResolver } from './sourceResolver.js';
+import { createSourceResolver, PREVIEW_WHY } from './sourceResolver.js';
 
 // One catalogue song gets a curated official upload in these tests; the real list is data.
 const CURATED = { trackId: 'tum-hi-ho', videoId: 'Cur00000001' };
@@ -47,10 +47,47 @@ function setup({ providers = { youtube: { search: true }, jamendo: { search: fal
   return { store, resolver, calls };
 }
 
+/**
+ * When no full-length source can play, a song with an Apple preview of the same recording falls
+ * back to it: a separate direct-audio source, marked as a preview, with the reason in `why`.
+ */
+const previewOf = (track, reason) => ({
+  status: 'resolved',
+  source: expect.objectContaining({ id: expect.stringMatching(/^itunes-preview:/), playbackType: 'direct_audio', isPreview: true, title: track.title }),
+  why: PREVIEW_WHY[reason],
+});
+// A catalogue song Apple had no match for: nothing to fall back to.
+const bare = catalogue.allTracks().find((t) => !t.preview && t.id !== CURATED.trackId);
+const noProviders = { youtube: { search: false }, jamendo: { search: false } };
+
 describe('source resolver', () => {
-  it('reports "not configured" when no provider has credentials', async () => {
-    const { resolver } = setup({ providers: { youtube: { search: false }, jamendo: { search: false } } });
+  it('reports "not configured" when no provider has credentials and there is no preview', async () => {
+    const { resolver } = setup({ providers: noProviders });
+    expect(bare).toBeTruthy();
+    expect(await resolver.resolve(bare.id)).toEqual({ status: 'unavailable', reason: 'not_configured' });
+  });
+
+  it('falls back to Apple’s labelled preview of the same recording when no full source exists', async () => {
+    const { resolver } = setup({ providers: noProviders });
+    expect(song.preview?.url).toMatch(/^https:\/\/audio-ssl\.itunes\.apple\.com\//);
+    expect(await resolver.resolve(song.id)).toEqual(previewOf(song, 'not_configured'));
+  });
+
+  it('shows "Playback unavailable" instead of a preview when the listener turned previews off', async () => {
+    const { resolver, store } = setup({ providers: noProviders });
+    store.dispatch(settingsActions.updateSettings({ allowPreviews: false, preferBackgroundAudio: true }));
     expect(await resolver.resolve(song.id)).toEqual({ status: 'unavailable', reason: 'not_configured' });
+  });
+
+  it('plays the preview first when the listener prefers audio that keeps playing with the screen off', async () => {
+    const official = video('Res00000010', song.title, `${artist} - Topic`);
+    const { resolver, store, calls } = setup({ youtube: { ok: true, data: [official] } });
+    store.dispatch(settingsActions.updateSettings({ preferBackgroundAudio: true }));
+    expect(await resolver.resolve(song.id)).toEqual(previewOf(song, 'preferred'));
+    expect(calls.youtube).toBe(0);
+    store.dispatch(settingsActions.updateSettings({ preferBackgroundAudio: false }));
+    const full = await resolver.resolve(song.id);
+    expect(full.source.playbackType).toBe('youtube_embed');
   });
 
   it('chooses the official Topic upload and caches the decision', async () => {
@@ -67,18 +104,18 @@ describe('source resolver', () => {
 
   it('never substitutes a different recording', async () => {
     const { resolver } = setup({ youtube: { ok: true, data: [video('Res00000003', `${song.title} karaoke`, 'Karaoke World'), video('Res00000004', 'Completely Different Song', `${artist} - Topic`)] } });
-    expect(await resolver.resolve(song.id)).toEqual({ status: 'unavailable', reason: 'no_authorized_match' });
+    expect(await resolver.resolve(song.id)).toEqual(previewOf(song, 'no_authorized_match'));
   });
 
   it('maps a used-up quota to a clear reason', async () => {
     const { resolver } = setup({ youtube: { ok: false, error: { code: 'quota_exceeded' } } });
-    expect(await resolver.resolve(song.id)).toEqual({ status: 'unavailable', reason: 'quota_exceeded' });
+    expect(await resolver.resolve(song.id)).toEqual(previewOf(song, 'quota_exceeded'));
   });
 
   it('respects the listener turning the YouTube player off', async () => {
     const { resolver, store } = setup({ youtube: { ok: true, data: [video('Res00000005', song.title, `${artist} - Topic`)] } });
     store.dispatch(settingsActions.updateSettings({ allowYouTube: false }));
-    expect(await resolver.resolve(song.id)).toEqual({ status: 'unavailable', reason: 'youtube_disabled' });
+    expect(await resolver.resolve(song.id)).toEqual(previewOf(song, 'youtube_disabled'));
   });
 });
 
@@ -103,7 +140,7 @@ describe('curated official uploads', () => {
 
   it('checks the upload again: a removed or blocked video is not used', async () => {
     const { resolver } = setup({ providers: noSearch, lookup: () => ({ ok: false, error: { code: 'not_embeddable' } }) });
-    expect(await resolver.resolve(CURATED.trackId)).toEqual({ status: 'unavailable', reason: 'not_configured' });
+    expect(await resolver.resolve(CURATED.trackId)).toEqual(previewOf(curatedSong, 'not_configured'));
   });
 
   it('still plays the verified upload when the check cannot run right now', async () => {
@@ -125,7 +162,7 @@ describe('curated official uploads', () => {
     ];
     for (const [title, author] of cases) {
       const { resolver } = setup({ providers: noSearch, lookup: () => oembed(title, author) });
-      expect(await resolver.resolve(CURATED.trackId)).toEqual({ status: 'unavailable', reason: 'not_configured' });
+      expect(await resolver.resolve(CURATED.trackId)).toEqual(previewOf(curatedSong, 'not_configured'));
     }
   });
 
@@ -146,7 +183,7 @@ describe('curated official uploads', () => {
   it('respects the YouTube player being turned off', async () => {
     const { resolver, store, calls } = setup({ providers: noSearch, lookup: () => oembed(curatedSong.title, topic) });
     store.dispatch(settingsActions.updateSettings({ allowYouTube: false }));
-    expect(await resolver.resolve(CURATED.trackId)).toEqual({ status: 'unavailable', reason: 'youtube_disabled' });
+    expect(await resolver.resolve(CURATED.trackId)).toEqual(previewOf(curatedSong, 'youtube_disabled'));
     expect(calls.lookups).toEqual([]);
   });
 });

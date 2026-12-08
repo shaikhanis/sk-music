@@ -6,6 +6,8 @@ const uiSlice = createSlice({
     toasts: [],
     addToPlaylist: null,
     assistantOpen: false,
+    // Wide screens: the Now Playing panel on the right (the listener can hide it).
+    nowPlayingPanel: typeof localStorage === 'undefined' || localStorage.getItem('sk.panel') !== 'off',
   },
   reducers: {
     showToast: {
@@ -24,6 +26,14 @@ const uiSlice = createSlice({
     },
     closeAddToPlaylist(state) {
       state.addToPlaylist = null;
+    },
+    setNowPlayingPanel(state, { payload }) {
+      state.nowPlayingPanel = typeof payload === 'boolean' ? payload : !state.nowPlayingPanel;
+      try {
+        localStorage.setItem('sk.panel', state.nowPlayingPanel ? 'on' : 'off');
+      } catch {
+        // private mode: the choice lasts for this visit only
+      }
     },
     setAssistantOpen(state, { payload }) {
       state.assistantOpen = typeof payload === 'boolean' ? payload : !state.assistantOpen;

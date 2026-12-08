@@ -1,8 +1,11 @@
 /**
  * Collects console errors and uncaught page errors so each test can assert there were none.
  * Messages logged inside YouTube's embedded player (its own iframe) are YouTube's, not SK's.
+ * A cover or photo that Apple's or Wikimedia's servers do not deliver (offline, a network filter)
+ * is replaced by SK's generated artwork, so its failed load is not an SK error either. CSP
+ * violations are reported against SK's page, not these hosts, so they are still caught.
  */
-const THIRD_PARTY = /^https:\/\/([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com|ytimg\.com|google\.com|googlevideo\.com|doubleclick\.net)\//;
+const THIRD_PARTY = /^https:\/\/([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com|ytimg\.com|google\.com|googlevideo\.com|doubleclick\.net|mzstatic\.com|wikimedia\.org|itunes\.apple\.com)\//;
 
 /**
  * Chrome logs every 4xx response. A curated video that YouTube no longer serves answers 404/422
@@ -98,8 +101,18 @@ export async function signInViaUi(page, { email, password = TEST_PASSWORD, next 
  * Simulates a deployment with no authorised source for catalogue songs: no provider search
  * (no API keys) and the curated official uploads unavailable (as if removed from YouTube).
  * Links the listener pastes (`allowIds`) are still looked up for real.
+ * Apple's 30-second previews are switched off (Settings › Audio) unless `previews` is true, so
+ * these tests see the "Playback unavailable" path; discovery.spec.js covers previews.
  */
-export async function noAuthorisedSource(page, { allowIds = [] } = {}) {
+export async function noAuthorisedSource(page, { allowIds = [], previews = false } = {}) {
+  if (!previews) {
+    await page.addInitScript(() => {
+      const KEY = 'sk-music-universe/v1';
+      const saved = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') ?? {};
+      if (saved.settings?.allowPreviews === false) return;
+      window.localStorage.setItem(KEY, JSON.stringify({ ...saved, settings: { ...saved.settings, allowPreviews: false } }));
+    });
+  }
   await page.route('**/api/providers', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: { youtube: { search: false, embed: true, links: true }, jamendo: { search: false } } }) }),
   );

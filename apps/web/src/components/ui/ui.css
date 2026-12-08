@@ -44,8 +44,8 @@
   background: var(--sk-accent-hover);
 }
 .sk-btn--glow {
-  background: var(--sk-gradient-signature);
-  color: #fff;
+  background: var(--sk-accent);
+  color: var(--sk-on-accent);
   box-shadow: var(--sk-glow-accent);
 }
 .sk-btn--glow:hover:not(:disabled) {
@@ -132,13 +132,13 @@
   transform: scale(1.05);
 }
 .sk-icon-btn--accent {
-  background: var(--sk-gradient-signature);
-  color: #fff;
+  background: var(--sk-accent);
+  color: var(--sk-on-accent);
   box-shadow: var(--sk-glow-accent);
 }
 .sk-icon-btn--accent:hover:not(:disabled) {
-  background: var(--sk-gradient-signature);
-  color: #fff;
+  background: var(--sk-accent);
+  color: var(--sk-on-accent);
   transform: scale(1.06);
 }
 

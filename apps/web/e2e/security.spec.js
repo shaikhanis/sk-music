@@ -44,10 +44,17 @@ test('the official YouTube embed plays under the production CSP', async ({ page 
   expect(violations).toEqual([]);
 });
 
-test('no request leaves the origin unless the listener asks for a recording, and passwords are never stored', async ({ page }) => {
+// Cover art (Apple) and artist photos (Wikimedia Commons) load from those CDNs as plain images,
+// without cookies or a Referer, so search terms in SK's URLs never reach them.
+const ARTWORK_HOST = /^https:\/\/([a-z0-9-]+\.)*(mzstatic\.com|wikimedia\.org)\//;
+
+test('nothing but artwork leaves the origin unless the listener asks for a recording, and passwords are never stored', async ({ page }) => {
   const external = [];
+  const artwork = [];
   page.on('request', (req) => {
-    if (!req.url().startsWith('http://localhost:4173')) external.push(req.url());
+    if (req.url().startsWith('http://localhost:4173')) return;
+    if (ARTWORK_HOST.test(req.url()) && req.resourceType() === 'image') artwork.push(req);
+    else external.push(req.url());
   });
   await page.goto('/');
   await page.goto('/search?q=lag%20ja%20gale');
@@ -57,6 +64,11 @@ test('no request leaves the origin unless the listener asks for a recording, and
   await page.getByRole('button', { name: /^sign in$/i }).click();
   await expect(page.getByRole('alert')).toContainText(/incorrect/i);
   expect(external).toEqual([]);
+  for (const req of artwork) {
+    const headers = await req.allHeaders();
+    expect(headers.referer, req.url()).toBeUndefined();
+    expect(headers.cookie, req.url()).toBeUndefined();
+  }
   const stored = await page.evaluate(() => JSON.stringify(window.localStorage));
   expect(stored).not.toContain('not-a-real-password-123');
 });

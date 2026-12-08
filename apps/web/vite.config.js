@@ -20,7 +20,8 @@ export default defineConfig({
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: 'state-router', test: /node_modules[\\/](@reduxjs|redux|react-redux|immer|reselect|react-router|react-router-dom|use-sync-external-store)[\\/]/ },
-            { name: 'catalogue', test: /packages[\\/](music-engine|shared|api-contracts)[\\/]/ },
+            // Artist articles are large and needed only on artist views: they stay a lazy chunk.
+            { name: 'catalogue', test: /packages[\\/](music-engine|shared|api-contracts)[\\/](?!.*artistBios)/ },
           ],
         },
       },

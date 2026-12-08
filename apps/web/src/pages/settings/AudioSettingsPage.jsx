@@ -6,6 +6,14 @@ import { playerActions } from '../../features/player/playerSlice.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { ProviderStatus } from './settingsShared.jsx';
 
+const COUNTRIES = [
+  { id: 'IN', label: 'India' },
+  { id: 'PK', label: 'Pakistan' },
+  { id: 'AE', label: 'UAE' },
+  { id: 'GB', label: 'United Kingdom' },
+  { id: 'US', label: 'United States' },
+];
+
 const VOICE_LANGUAGES = [
   { id: 'en-IN', label: 'English (India)' },
   { id: 'hi-IN', label: 'हिन्दी (Hindi)' },
@@ -43,7 +51,30 @@ export default function AudioSettingsPage() {
           <input id="set-volume" className="sk-range" type="range" min="0" max="100" step="5" value={percent} style={{ '--sk-range-fill': `${percent}%` }} onChange={(e) => dispatch(playerActions.setVolume(Number(e.target.value) / 100))} />
           <p className="sk-subtle">The YouTube player follows this volume too.</p>
         </div>
-        <p className="sk-subtle">SK plays only authorised recordings. If none is found, the song shows “Playback unavailable” — another recording is never substituted.</p>
+        <Switch
+          label="Play 30-second previews when the full song is unavailable"
+          description="If SK finds no authorised full-length source, it plays Apple’s 30-second preview of the same recording, labelled “Preview · 30 s”. Off: the song shows “Playback unavailable” instead."
+          checked={s.allowPreviews !== false}
+          onChange={(v) => set({ allowPreviews: v, ...(v ? {} : { preferBackgroundAudio: false }) })}
+        />
+        <Switch
+          label="Prefer audio that keeps playing with the screen off"
+          disabled={s.allowPreviews === false}
+          description="Phones pause the YouTube player when the screen turns off. With this on, SK plays Apple’s 30-second preview (a direct audio file that keeps playing) when it is available, instead of the full song on YouTube. Previews are always labelled."
+          checked={Boolean(s.preferBackgroundAudio)}
+          onChange={(v) => set({ preferBackgroundAudio: v })}
+        />
+        <p className="sk-subtle">SK plays only authorised recordings: an official YouTube upload, licensed audio, or Apple’s labelled 30-second preview. If none is found, the song shows “Playback unavailable”. Another recording is never substituted.</p>
+      </Section>
+
+      <Section id="set-discovery" title="Discovery" description="Which country’s Apple catalogue SK searches for songs, albums and new releases outside the SK catalogue. Release lists differ by country.">
+        <div className="sk-chip-row" role="group" aria-label="Discovery country">
+          {COUNTRIES.map((c) => (
+            <Chip key={c.id} selected={(s.discoveryCountry ?? 'IN') === c.id} onClick={() => set({ discoveryCountry: c.id })}>
+              {c.label}
+            </Chip>
+          ))}
+        </div>
       </Section>
 
       <Section id="set-voice" title="Voice assistant" description="The language you speak to Ask SK. Recognition runs in your browser’s speech service.">
@@ -54,6 +85,14 @@ export default function AudioSettingsPage() {
             </Chip>
           ))}
         </div>
+        <Switch label="Speak SK’s replies" description="When you ask by voice, SK reads its answer aloud using your device’s speech voice." checked={s.speakReplies !== false} onChange={(v) => set({ speakReplies: v })} />
+        <Switch
+          label="Hands-free “Hey SK”"
+          description={`Listens for “Hey SK” while this tab is open and visible. The microphone stays on in that time and your browser’s speech service hears what is said. It stops when you leave the tab or lock the phone.${s.voiceConsent ? '' : ' Switch it on first in SK AI, where you agree to microphone use.'}`}
+          checked={Boolean(s.handsFree)}
+          disabled={!s.voiceConsent && !s.handsFree}
+          onChange={(v) => set({ handsFree: v })}
+        />
       </Section>
 
       <Section id="set-providers" title="Streaming providers" description="Configured on the server by the administrator. Keys are never sent to your browser.">

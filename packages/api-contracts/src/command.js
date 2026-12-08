@@ -19,11 +19,20 @@ export const COMMAND_INTENTS = {
   volume: { params: ['direction', 'level'] },
   mute: { params: ['enabled'] },
   search: { params: ['query'] },
+  // Conversation (added for the SK voice assistant). Each still maps to a fixed client action.
+  wake: { params: [] }, // "SK" on its own: SK answers that it is listening
+  stop: { params: [] }, // stop playback completely (pause keeps the place)
+  nowPlaying: { params: [] }, // "what is playing?"
+  playIndex: { params: ['index'] }, // "play the second one" (0-based, from the last list SK showed)
+  discover: { params: ['query', 'region', 'sort'] }, // "find new Pakistani songs": live search beyond the catalogue
+  similar: { params: [] }, // "play something like this"
+  playPlaylist: { params: ['name'] }, // "play my playlist" / "play my Evening Chai playlist"
   help: { params: [] },
   unknown: { params: ['reason'] },
 };
 
 const REPEAT_MODES = ['off', 'all', 'one'];
+export const DISCOVER_REGIONS = ['any', 'indian', 'pakistani', 'regional', 'international'];
 const VOLUME_DIRECTIONS = ['up', 'down', 'set'];
 const FILTER_KEYS = ['mood', 'language', 'genre', 'decade', 'yearFrom', 'yearTo', 'artistId', 'movieId', 'composerId'];
 
@@ -51,6 +60,9 @@ export function validateCommand(command) {
   if (params.name !== undefined && (typeof params.name !== 'string' || params.name.length > 80)) {
     errors.push('playlist name must be a string up to 80 characters');
   }
+  if (params.index !== undefined && !(Number.isInteger(params.index) && params.index >= 0 && params.index < 50)) errors.push('index must be an integer from 0 to 49');
+  if (params.region !== undefined && !DISCOVER_REGIONS.includes(params.region)) errors.push('region is invalid');
+  if (params.sort !== undefined && !['recent', 'relevance'].includes(params.sort)) errors.push('sort is invalid');
   if (params.filters !== undefined) {
     for (const key of Object.keys(params.filters)) {
       if (!FILTER_KEYS.includes(key)) errors.push(`filter "${key}" is not allowed`);

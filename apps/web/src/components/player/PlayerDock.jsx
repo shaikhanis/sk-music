@@ -1,5 +1,5 @@
 import { useDispatch, useSelector } from 'react-redux';
-import { Heart, ListMusic, Maximize2, Pause, Play, SkipForward, Sparkles } from 'lucide-react';
+import { Heart, ListMusic, Maximize2, PanelRight, Pause, Play, SkipForward } from 'lucide-react';
 import { Artwork } from '../artwork/Artwork.jsx';
 import { ArtistLinks } from '../media/ArtistLinks.jsx';
 import { IconButton } from '../ui/Button.jsx';
@@ -9,7 +9,7 @@ import { playerActions } from '../../features/player/playerSlice.js';
 import { uiActions } from '../../features/ui/uiSlice.js';
 import { useCurrentTrack, usePlaybackStatus } from '../../hooks/usePlayback.js';
 import { useTrackActions } from '../../hooks/useTrackActions.js';
-import { artSeed } from '../../utils/media.js';
+import { artSeed, isPreviewSource, trackArtwork } from '../../utils/media.js';
 
 /**
  * Persistent player. Desktop/tablet: full dock. Mobile: mini-player that opens the
@@ -23,17 +23,11 @@ export function PlayerDock() {
   const { toggleLike } = useTrackActions();
   const playback = usePlaybackStatus();
   const sourceType = playback.trackId === track?.id && playback.status !== 'unavailable' ? playback.playbackType : null;
+  const preview = sourceType === 'direct_audio' && isPreviewSource(playback.sourceId);
+  const panelOpen = useSelector((s) => s.ui.nowPlayingPanel);
 
-  if (!track) {
-    return (
-      <div className="sk-dock sk-dock--idle" role="region" aria-label="Player">
-        <p className="sk-dock__idle-text">Nothing playing yet. Pick a song, or let SK choose.</p>
-        <button type="button" className="sk-dock__idle-cta" onClick={() => dispatch(uiActions.setAssistantOpen(true))}>
-          <Sparkles size={16} aria-hidden="true" /> Ask SK
-        </button>
-      </div>
-    );
-  }
+  // Nothing chosen yet: no empty bar taking up space on every page.
+  if (!track) return null;
 
   const openFullscreen = () => dispatch(playerActions.setFullscreen(true));
 
@@ -42,7 +36,7 @@ export function PlayerDock() {
       <ProgressBar compact />
       <div className="sk-dock__now">
         <button type="button" className="sk-dock__art" onClick={openFullscreen} aria-label={`Open full-screen player for ${track.title}`}>
-          <Artwork seed={artSeed(track)} src={track.artwork} size="sm" rounded="sm" />
+          <Artwork seed={artSeed(track)} src={trackArtwork(track)} size="sm" rounded="sm" />
         </button>
         <div className="sk-dock__titles">
           <button type="button" className="sk-dock__title sk-truncate" onClick={openFullscreen}>
@@ -52,7 +46,7 @@ export function PlayerDock() {
             <ArtistLinks ids={track.artistIds} max={2} fallback={track.artist} />
           </span>
           <span className="sk-dock__status">
-            <SourceBadge playbackType={sourceType} className="sk-dock__badge-inline" />
+            <SourceBadge playbackType={sourceType} preview={preview} className="sk-dock__badge-inline" />
             <PlaybackStatusLine compact />
           </span>
         </div>
@@ -65,7 +59,8 @@ export function PlayerDock() {
       </div>
 
       <div className="sk-dock__right">
-        <SourceBadge playbackType={sourceType} />
+        <SourceBadge playbackType={sourceType} preview={preview} />
+        <IconButton icon={PanelRight} label={panelOpen ? 'Hide Now Playing view' : 'Show Now Playing view'} size="sm" active={panelOpen} aria-pressed={panelOpen} onClick={() => dispatch(uiActions.setNowPlayingPanel())} className="sk-dock__panel-toggle" />
         <IconButton icon={ListMusic} label={queueOpen ? 'Close queue' : 'Open queue'} size="sm" active={queueOpen} aria-pressed={queueOpen} onClick={() => dispatch(playerActions.setQueueOpen())} />
         <VolumeControl />
         <IconButton icon={Maximize2} label="Open full-screen player" size="sm" onClick={openFullscreen} />

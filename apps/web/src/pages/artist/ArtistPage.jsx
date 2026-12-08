@@ -15,6 +15,41 @@ import { useTrackActions } from '../../hooks/useTrackActions.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { catalogue, engine } from '../../services/engine.js';
 import { NotInCatalogue } from '../system/NotFoundPage.jsx';
+import { PhotoCredit, WikipediaSource } from '../../components/discover/Credits.jsx';
+import { DiscoverNote, SongCarousel } from '../../components/discover/Discover.jsx';
+import { discoverErrorText, useDiscover, useInView } from '../../hooks/useDiscover.js';
+import { useArtistInfo } from '../../hooks/useArtistInfo.js';
+import { discoverApi } from '../../services/streams/streamsApi.js';
+
+const squash = (v = '') => v.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '');
+
+/** More of this artist's songs from Apple's catalogue, loaded when the section comes into view. */
+function MoreFromApple({ artist }) {
+  const [ref, seen] = useInView();
+  const country = useSelector((s) => s.settings.discoveryCountry ?? 'IN');
+  const { status, ids, error } = useDiscover(seen ? `artist-songs:${artist.id}:${country}` : null, () =>
+    discoverApi
+      .search(artist.name, { country, limit: 40 })
+      .then((res) => (res.ok ? { ok: true, data: { songs: res.data.songs.filter((s) => squash(s.artist).includes(squash(artist.name))) } } : res)),
+  );
+  const own = new Set(artist.trackIds);
+  const fresh = ids.filter((id) => !own.has(id));
+  return (
+    <div ref={ref}>
+      <Section id="artist-more" eyebrow="From Apple’s catalogue" title={`More songs by ${artist.name}`}>
+        {status === 'ready' &&
+          (fresh.length ? (
+            <SongCarousel ids={fresh} context={{ type: 'apple-artist-songs', id: artist.id, label: `${artist.name} · Apple catalogue` }} label={`More songs by ${artist.name}`} />
+          ) : (
+            <p className="sk-subtle">No other songs found.</p>
+          ))}
+        {status === 'error' && <p className="sk-subtle">{discoverErrorText(error)}</p>}
+        {(status === 'loading' || status === 'idle') && <p className="sk-subtle">Loading…</p>}
+        {status === 'ready' && fresh.length > 0 && <DiscoverNote />}
+      </Section>
+    </div>
+  );
+}
 
 function roleOf(artist) {
   if (artist.kind === 'band') return 'Band';
@@ -71,6 +106,7 @@ export default function ArtistPage() {
   const artist = catalogue.getArtist(id);
   const following = useSelector((s) => s.library.followedArtistIds.includes(id));
   const { playList, share } = useTrackActions();
+  const { info } = useArtistInfo({ artistId: artist?.id ?? null, name: artist?.name ?? null });
   useDocumentTitle(artist?.name ?? 'Artist');
 
   const collaborators = useMemo(() => {
@@ -98,7 +134,7 @@ export default function ArtistPage() {
       <header className="sk-hero" style={{ '--sk-hero-a': `hsl(${p.a} 70% 50%)`, '--sk-hero-b': `hsl(${p.b} 70% 40%)` }}>
         <div className="sk-hero__bg" aria-hidden="true" />
         <div className="sk-hero__media">
-          <ArtistPortrait id={artist.id} name={artist.name} size="xl" />
+          <ArtistPortrait id={artist.id} name={artist.name} src={info?.image?.url ?? artist.photo ?? null} size="xl" />
         </div>
         <div className="sk-hero__body">
           <p className="sk-eyebrow">{roleOf(artist)}</p>
@@ -129,8 +165,20 @@ export default function ArtistPage() {
       <div className="sk-artist-about">
         <div className="sk-card">
           <h2 className="sk-card__title">About</h2>
-          {artist.note ? <p>{artist.note}</p> : <p className="sk-muted">A full biography will appear when a licensed metadata provider is connected.</p>}
-          <p className="sk-subtle sk-artist-about__src">{artist.note ? 'SK editorial note, written for this demo — not a licensed biography.' : 'Profile generated from track credits.'}</p>
+          {info?.extract ? (
+            <>
+              <p>{info.extract}</p>
+              <WikipediaSource info={info} />
+              <PhotoCredit image={info.image ?? null} />
+            </>
+          ) : artist.note ? (
+            <>
+              <p>{artist.note}</p>
+              <p className="sk-subtle sk-artist-about__src">SK editorial note.</p>
+            </>
+          ) : (
+            <p className="sk-muted">No biography found for this artist yet.</p>
+          )}
         </div>
         <div className="sk-card">
           <h2 className="sk-card__title">Languages & genres</h2>
@@ -177,7 +225,7 @@ export default function ArtistPage() {
         <Section id="artist-albums" title="Albums">
           <Carousel label="Albums">
             {albums.map((a) => (
-              <MediaCard key={a.id} to={`/album/${a.id}`} seed={a.id} title={a.title} subtitle={`${a.year} · ${a.type === 'ep' ? 'EP' : 'Album'}`} trackIds={a.trackIds} context={{ type: 'album', id: a.id, label: a.title }} />
+              <MediaCard key={a.id} to={`/album/${a.id}`} seed={a.id} src={a.artwork ?? null} title={a.title} subtitle={`${a.year} · ${a.type === 'ep' ? 'EP' : 'Album'}`} trackIds={a.trackIds} context={{ type: 'album', id: a.id, label: a.title }} />
             ))}
           </Carousel>
         </Section>
@@ -200,6 +248,7 @@ export default function ArtistPage() {
           </Carousel>
         </Section>
       )}
+      <MoreFromApple artist={artist} />
       <Section id="artist-timeline" title="Release timeline" description="Songs in the SK catalogue by year.">
         <Timeline trackIds={allTrackIds} />
       </Section>

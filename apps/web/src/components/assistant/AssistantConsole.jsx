@@ -1,48 +1,52 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { ArrowUp, Loader2, Mic, MicOff, RotateCcw, Square } from 'lucide-react';
+import { ArrowUp, Loader2, Mic, MicOff, RotateCcw, Square, VolumeX } from 'lucide-react';
 import { Artwork } from '../artwork/Artwork.jsx';
 import { Button, IconButton } from '../ui/Button.jsx';
 import { Modal } from '../ui/Modal.jsx';
-import { Chip } from '../ui/Primitives.jsx';
+import { Chip, Switch } from '../ui/Primitives.jsx';
+import { useHandsFreeState, useSpeaking } from '../../hooks/useVoiceState.js';
+import { stopSpeaking } from '../../services/voice/speech.js';
 import { useAssistant } from '../../features/assistant/useAssistant.js';
 import { assistantActions } from '../../features/assistant/assistantSlice.js';
 import { useSpeechRecognition } from '../../features/assistant/useSpeechRecognition.js';
 import { settingsActions } from '../../features/settings/settingsSlice.js';
 import { catalogue } from '../../services/engine.js';
-import { artSeed } from '../../utils/media.js';
+import { artSeed, trackArtwork } from '../../utils/media.js';
 
 export const ASSISTANT_SUGGESTIONS = [
-  'Play something beautiful',
+  'Play Atif Aslam',
+  'Find new Pakistani songs',
   'Arijit Singh ke gaane bajao',
   'Play music from Rockstar',
-  'Play 90s Bollywood hits',
-  'Kishore Kumar romantic songs',
   'Kuch sad sunao',
-  'Play Sunn Raha Hai',
-  'Create a road trip playlist',
+  'Play Coke Studio',
+  'What is playing?',
+  'Play something like this',
+  'Create a playlist',
   'Next song',
-  'Lower the volume',
 ];
 
-function TrackPill({ id, onClick, disabled }) {
+function TrackPill({ id, onClick, disabled, number = null }) {
   const track = catalogue.getTrack(id);
   if (!track) return null;
+  const artists = track.artistIds?.length ? catalogue.names(track.artistIds).slice(0, 2).join(', ') : track.artist;
   const content = (
     <>
-      <Artwork seed={artSeed(track)} size="xs" rounded="sm" />
+      {number && <span className="sk-convo__num" aria-hidden="true">{number}</span>}
+      <Artwork seed={artSeed(track)} src={trackArtwork(track)} size="xs" rounded="sm" />
       <span className="sk-convo__pill-text">
         <span className="sk-truncate">{track.title}</span>
         <span className="sk-subtle sk-truncate">
-          {catalogue.names(track.artistIds).slice(0, 2).join(', ')}
+          {artists}
           {track.year ? ` · ${track.year}` : ''}
         </span>
       </span>
     </>
   );
   return onClick ? (
-    <button type="button" className="sk-convo__pill" onClick={onClick} disabled={disabled}>
+    <button type="button" className="sk-convo__pill" onClick={onClick} disabled={disabled} aria-label={number ? `Play number ${number}: ${track.title}` : undefined}>
       {content}
     </button>
   ) : (
@@ -73,8 +77,17 @@ function Message({ message, onChoose, onSuggest }) {
         )}
         {message.trackIds?.length > 0 && (
           <div className="sk-convo__pills">
-            {message.trackIds.map((id) => (
-              <TrackPill key={id} id={id} />
+            {message.trackIds.map((id, i) =>
+              message.numbered ? <TrackPill key={id} id={id} number={i + 1} onClick={() => onSuggest(`Play number ${i + 1}`)} /> : <TrackPill key={id} id={id} />,
+            )}
+          </div>
+        )}
+        {message.quickReplies?.length > 0 && (
+          <div className="sk-chip-row" role="group" aria-label="Quick answers">
+            {message.quickReplies.map((q) => (
+              <Chip key={q} onClick={() => onSuggest(q)}>
+                {q}
+              </Chip>
             ))}
           </div>
         )}
@@ -105,9 +118,23 @@ function Message({ message, onChoose, onSuggest }) {
 }
 
 /** Live state of voice input and interpretation, announced to screen readers. */
-function VoiceStatus({ voice, thinking, enabled, language }) {
+function VoiceStatus({ voice, thinking, enabled, language, speaking }) {
   let content = null;
-  if (thinking) {
+  if (speaking) {
+    content = (
+      <>
+        <span className="sk-voice-wave is-speaking" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        SK is speaking…
+        <button type="button" className="sk-voice-stop" onClick={stopSpeaking}>
+          <VolumeX size={14} aria-hidden="true" /> Stop speaking
+        </button>
+      </>
+    );
+  } else if (thinking) {
     content = (
       <>
         <Loader2 size={14} className="sk-spin" aria-hidden="true" /> Understanding…
@@ -145,11 +172,15 @@ export function AssistantConsole({ compact = false, autoFocus = false }) {
   const dispatch = useDispatch();
   const messages = useSelector((s) => s.assistant.messages);
   const thinking = useSelector((s) => s.assistant.status === 'thinking');
-  const { voiceLanguage, voiceConsent } = useSelector((s) => s.settings);
+  const { voiceLanguage, voiceConsent, handsFree: handsFreeOn, speakReplies } = useSelector((s) => s.settings);
+  const speaking = useSpeaking();
+  const handsFreeState = useHandsFreeState();
   const voiceEnabled = useSelector((s) => s.admin.flags.voiceInput);
   const { run, choose } = useAssistant();
   const [value, setValue] = useState('');
-  const [consentOpen, setConsentOpen] = useState(false);
+  const [consentFor, setConsentFor] = useState(null); // 'mic' | 'handsfree'
+  const consentOpen = consentFor !== null;
+  const setConsentOpen = (open) => setConsentFor(open === true ? 'mic' : open || null);
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const onFinal = useCallback((text) => run(text, { via: 'voice' }), [run]);
@@ -222,7 +253,22 @@ export function AssistantConsole({ compact = false, autoFocus = false }) {
         />
         <IconButton icon={ArrowUp} label="Send" variant="accent" type="submit" disabled={!value.trim() || thinking} />
       </form>
-      <VoiceStatus voice={voice} thinking={thinking} enabled={voiceEnabled} language={voiceLanguage} />
+      <VoiceStatus voice={voice} thinking={thinking} enabled={voiceEnabled} language={voiceLanguage} speaking={speaking} />
+      {voiceEnabled && voice.supported && !compact && (
+        <div className="sk-convo__voice-settings">
+          <Switch
+            checked={handsFreeOn}
+            onChange={(on) => (on && !voiceConsent ? setConsentFor('handsfree') : dispatch(settingsActions.updateSettings({ handsFree: on })))}
+            label="Hands-free: say “Hey SK”"
+            description={
+              handsFreeOn && handsFreeState.state === 'paused'
+                ? 'Paused while this tab is hidden. It starts again when you come back.'
+                : 'Listens only while this tab is open and visible, and shows an indicator at the top. Browsers stop the microphone when the screen locks.'
+            }
+          />
+          <Switch checked={speakReplies} onChange={(on) => dispatch(settingsActions.updateSettings({ speakReplies: on }))} label="Speak SK’s replies" description="Answers to spoken requests are read aloud." />
+        </div>
+      )}
       <Modal
         open={consentOpen}
         onClose={() => setConsentOpen(false)}
@@ -237,9 +283,10 @@ export function AssistantConsole({ compact = false, autoFocus = false }) {
               variant="primary"
               icon={Mic}
               onClick={() => {
-                dispatch(settingsActions.updateSettings({ voiceConsent: true }));
-                setConsentOpen(false);
-                voice.start();
+                const forHandsFree = consentFor === 'handsfree';
+                dispatch(settingsActions.updateSettings(forHandsFree ? { voiceConsent: true, handsFree: true } : { voiceConsent: true }));
+                setConsentFor(null);
+                if (!forHandsFree) voice.start();
               }}
             >
               Allow and start
@@ -248,7 +295,8 @@ export function AssistantConsole({ compact = false, autoFocus = false }) {
         }
       >
         <ul className="sk-consent-list">
-          <li>Your browser asks for microphone permission. SK listens only after you tap the mic, and stops after one sentence.</li>
+          <li>Your browser asks for microphone permission. With tap-to-talk, SK listens only after you tap the mic, and stops after one sentence.</li>
+          <li>With hands-free on, the microphone stays on while this tab is open and visible, waiting for “Hey SK”. An indicator shows at the top of the page, and one tap turns it off. It stops when the tab is hidden or the screen locks.</li>
           <li>In Chrome and Edge, the audio is sent to the browser maker’s speech service to be turned into text. SK itself never receives or stores audio.</li>
           <li>Only the recognised text is used, exactly like typing it. You can change the language in Settings → Audio.</li>
         </ul>

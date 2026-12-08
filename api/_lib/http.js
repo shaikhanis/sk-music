@@ -76,10 +76,10 @@ export class UpstreamError extends Error {
 }
 
 /** GET JSON from a provider with a timeout. Never includes the request URL (which may hold a key) in errors. */
-export async function fetchJson(url, { timeoutMs = 8000, fetchImpl = globalThis.fetch } = {}) {
+export async function fetchJson(url, { timeoutMs = 8000, fetchImpl = globalThis.fetch, headers = {} } = {}) {
   let response;
   try {
-    response = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs), headers: { Accept: 'application/json' } });
+    response = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs), headers: { Accept: 'application/json', ...headers } });
   } catch (err) {
     throw new UpstreamError(err?.name === 'TimeoutError' ? 'upstream_timeout' : 'upstream_unreachable', 504, 'The music provider did not respond.');
   }

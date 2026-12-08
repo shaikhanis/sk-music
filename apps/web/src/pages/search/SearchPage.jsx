@@ -18,6 +18,7 @@ import { catalogue, engine } from '../../services/engine.js';
 import { artSeed } from '../../utils/media.js';
 import { parseYouTubeUrl } from '@sk/music-engine/providers/youtube';
 import { StreamingResults } from './StreamingResults.jsx';
+import { AppleResults } from './AppleResults.jsx';
 
 const CATEGORIES = [
   { id: 'all', label: 'All' },
@@ -174,6 +175,7 @@ function Results({ query }) {
           </span>
         )}
       </EmptyState>
+      <AppleResults query={query} showAll />
       <StreamingResults query={query} autoRun />
       </>
     );
@@ -295,7 +297,7 @@ function Results({ query }) {
           <div className="sk-grid-cards">
             {result.albumIds.map((id) => {
               const a = catalogue.getAlbum(id);
-              return <MediaCard key={id} to={`/album/${id}`} seed={id} title={a.title} subtitle={`${a.year} · ${catalogue.names(a.artistIds).join(', ')}`} trackIds={a.trackIds} context={{ type: 'album', id, label: a.title }} />;
+              return <MediaCard key={id} to={`/album/${id}`} seed={id} src={a.artwork ?? null} title={a.title} subtitle={`${a.year} · ${catalogue.names(a.artistIds).join(', ')}`} trackIds={a.trackIds} context={{ type: 'album', id, label: a.title }} />;
             })}
           </div>
         </Section>
@@ -311,6 +313,7 @@ function Results({ query }) {
         </Section>
       )}
       {category !== 'all' && counts[category] === 0 && <EmptyState title={`No ${CATEGORIES.find((c) => c.id === category).label.toLowerCase()} for this search`}>Try “All” to see every match.</EmptyState>}
+      {(category === 'all' || category === 'songs') && <AppleResults query={query} catalogueTrackIds={result.trackIds} />}
       {(category === 'all' || category === 'songs') && <StreamingResults query={query} />}
     </>
   );

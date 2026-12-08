@@ -25,12 +25,12 @@ export function CardPlayButton({ trackIds, context, label }) {
 }
 
 /** Square card for albums, playlists and mixes. */
-export function MediaCard({ to, seed, title, subtitle, trackIds, context, badge, showArtTitle = false }) {
+export function MediaCard({ to, seed, src = null, cover = null, title, subtitle, trackIds, context, badge, showArtTitle = false }) {
   return (
     <article className="sk-media-card">
       <Link to={to} className="sk-media-card__link">
         <div className="sk-media-card__art">
-          <Artwork seed={seed} title={title} showTitle={showArtTitle} />
+          {cover ?? <Artwork seed={seed} src={src} title={title} showTitle={showArtTitle && !src} />}
           {badge && <span className="sk-media-card__badge">{badge}</span>}
         </div>
         <h3 className="sk-media-card__title sk-truncate">{title}</h3>
@@ -45,13 +45,13 @@ export function MediaCard({ to, seed, title, subtitle, trackIds, context, badge,
   );
 }
 
-export function ArtistCard({ artist, subtitle }) {
+export function ArtistCard({ artist, subtitle, to = null, photo = undefined }) {
   return (
     <article className="sk-artist-card">
-      <Link to={`/artist/${artist.id}`} className="sk-artist-card__link">
-        <ArtistPortrait id={artist.id} name={artist.name} />
+      <Link to={to ?? `/artist/${artist.id}`} className="sk-artist-card__link">
+        <ArtistPortrait id={artist.id} name={artist.name} src={photo === undefined ? artist.photo ?? null : photo} />
         <h3 className="sk-artist-card__name sk-truncate">{artist.name}</h3>
-        <p className="sk-artist-card__sub sk-truncate">{subtitle ?? `${artist.trackIds.length} songs`}</p>
+        <p className="sk-artist-card__sub sk-truncate">{subtitle ?? `${artist.trackIds?.length ?? 0} songs`}</p>
       </Link>
     </article>
   );

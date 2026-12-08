@@ -63,6 +63,12 @@ export function createPlaybackController({
   const dispatchLater = (action) => schedule(() => store.dispatch(action));
   const setStatus = (patch) => dispatchLater(playbackActions.setPlayback(patch));
 
+  let lastReportedDuration = 0;
+  function reportPosition(p = position) {
+    lastReportedDuration = duration;
+    if (active?.source.playbackType === 'direct_audio') media?.setPosition?.(p, duration);
+  }
+
   function startTicker() {
     if (ticker) return;
     ticker = setIntervalFn(() => {
@@ -75,6 +81,8 @@ export function createPlaybackController({
         changed = true;
       }
       if (p !== position) {
+        // Lock-screen progress every few seconds (and whenever the length becomes known).
+        if (Math.floor(p / 5) !== Math.floor(position / 5) || duration !== lastReportedDuration) reportPosition(p);
         position = p;
         changed = true;
       }
@@ -338,6 +346,7 @@ export function createPlaybackController({
       const target = Math.min(Math.max(0, seconds), duration || seconds);
       position = target;
       active?.adapter.seek(target);
+      reportPosition(target);
       emitClock();
     },
     /** "Previous" restarts the song after 3 seconds, like a physical player. */

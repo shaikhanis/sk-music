@@ -171,3 +171,66 @@
   height: 100%;
   object-fit: cover;
 }
+
+/* ---------- Real images (Apple covers, Wikipedia photos) ---------- */
+.sk-art__img {
+  z-index: 2;
+}
+.sk-art:has(.sk-art__img)::after {
+  display: none;
+}
+.sk-art--mosaic {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  background: var(--sk-surface-2);
+}
+.sk-art--mosaic::after {
+  display: none;
+}
+.sk-art__tile {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sk-portrait__img {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+  border-radius: inherit;
+}
+.sk-portrait.has-photo .sk-portrait__rings {
+  display: none;
+}
+.sk-poster__cover {
+  position: absolute;
+  inset: 0 0 auto 0;
+  aspect-ratio: 1;
+  z-index: 1;
+  overflow: hidden;
+}
+.sk-poster__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sk-poster:has(.sk-poster__img) .sk-poster__year {
+  display: none;
+}
+.sk-poster:has(.sk-poster__img) .sk-poster__motif {
+  opacity: 0.25;
+}
+.sk-poster:has(.sk-poster__img) .sk-poster__title {
+  font-size: clamp(0.8rem, 0.7rem + 0.3vw, 0.95rem);
+  text-transform: none;
+  -webkit-line-clamp: 2;
+}
+.sk-poster:has(.sk-poster__img) {
+  padding: 0 9% 8%;
+}

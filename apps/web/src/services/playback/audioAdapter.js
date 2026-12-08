@@ -7,6 +7,25 @@ export function createAudioAdapter({ createElement = () => new Audio() } = {}) {
   let audio = null;
   let current = null;
   let emit = () => {};
+  let target = { volume: 1, muted: false };
+  let fadeTimer = null;
+  let fadePending = false;
+
+  /** Starts each new song with a short fade-in instead of a hard cut. */
+  function fadeIn() {
+    clearInterval(fadeTimer);
+    if (!audio || target.muted) return;
+    const steps = 8;
+    let i = 0;
+    audio.volume = 0;
+    fadeTimer = setInterval(() => {
+      i += 1;
+      if (!audio) return clearInterval(fadeTimer);
+      audio.volume = Math.min(1, Math.max(0, (target.volume * i) / steps));
+      if (i >= steps) clearInterval(fadeTimer);
+      return undefined;
+    }, 40);
+  }
 
   const fire = (type, extra) => {
     if (current) emit({ type, ...extra });
@@ -16,7 +35,13 @@ export function createAudioAdapter({ createElement = () => new Audio() } = {}) {
     if (audio) return audio;
     audio = createElement();
     audio.preload = 'auto';
-    audio.addEventListener('playing', () => fire('playing'));
+    audio.addEventListener('playing', () => {
+      if (fadePending) {
+        fadePending = false;
+        fadeIn();
+      }
+      fire('playing');
+    });
     audio.addEventListener('pause', () => {
       if (!audio.ended) fire('paused');
     });
@@ -37,6 +62,7 @@ export function createAudioAdapter({ createElement = () => new Audio() } = {}) {
     load(source, { autoplay }) {
       const el = ensure();
       current = source.id;
+      fadePending = true;
       fire('loading');
       el.src = source.streamUrl;
       el.load();
@@ -55,6 +81,7 @@ export function createAudioAdapter({ createElement = () => new Audio() } = {}) {
     },
     stop() {
       current = null; // silence events before tearing down
+      clearInterval(fadeTimer);
       if (!audio) return;
       audio.pause();
       audio.removeAttribute('src');
@@ -64,8 +91,10 @@ export function createAudioAdapter({ createElement = () => new Audio() } = {}) {
       if (audio && current && Number.isFinite(seconds)) audio.currentTime = Math.max(0, seconds);
     },
     setVolume(volume, muted) {
+      target = { volume: Math.min(1, Math.max(0, volume)), muted };
       if (!audio) return;
-      audio.volume = Math.min(1, Math.max(0, volume));
+      clearInterval(fadeTimer);
+      audio.volume = target.volume;
       audio.muted = muted;
     },
     getPosition: () => (audio && current ? audio.currentTime || 0 : 0),

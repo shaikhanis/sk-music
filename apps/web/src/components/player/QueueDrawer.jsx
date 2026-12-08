@@ -10,14 +10,14 @@ import { Artwork } from '../artwork/Artwork.jsx';
 import { Equalizer } from '../media/TrackList.jsx';
 import { playerActions } from '../../features/player/playerSlice.js';
 import { catalogue } from '../../services/engine.js';
-import { artSeed } from '../../utils/media.js';
+import { artSeed, trackArtwork } from '../../utils/media.js';
 
 function QueueItem({ track, position, current, isPlaying, canUp, canDown, suggested = false }) {
   const dispatch = useDispatch();
   return (
     <li className={`sk-queue-item ${current ? 'is-current' : ''}`}>
       <button type="button" className="sk-queue-item__main" onClick={() => dispatch(playerActions.jumpTo(position))} aria-label={`Play ${track.title}`}>
-        <Artwork seed={artSeed(track)} src={track.artwork} size="xs" rounded="sm" />
+        <Artwork seed={artSeed(track)} src={trackArtwork(track)} size="xs" rounded="sm" />
         <span className="sk-queue-item__titles">
           <span className="sk-queue-item__title sk-truncate">{track.title}</span>
           <span className="sk-queue-item__sub sk-truncate">

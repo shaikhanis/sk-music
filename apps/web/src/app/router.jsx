@@ -35,6 +35,12 @@ const AudioSettingsPage = lazy(() => import('../pages/settings/AudioSettingsPage
 const PrivacySettingsPage = lazy(() => import('../pages/settings/PrivacySettingsPage.jsx'));
 const AdminLayout = lazy(() => import('../pages/admin/AdminLayout.jsx'));
 const NotFoundPage = lazy(() => import('../pages/system/NotFoundPage.jsx'));
+const RegionPage = lazy(() => import('../pages/discover/RegionPage.jsx'));
+const MadeForYouPage = lazy(() => import('../pages/discover/MadeForYouPage.jsx'));
+const DiscoverAlbumPage = lazy(() => import('../pages/discover/DiscoverAlbumPage.jsx'));
+const DiscoverArtistPage = lazy(() => import('../pages/discover/DiscoverArtistPage.jsx'));
+const AlbumsPage = lazy(() => import('../pages/album/AlbumsPage.jsx'));
+const PlaylistsPage = lazy(() => import('../pages/library/PlaylistsPage.jsx'));
 
 export const routes = [
   {
@@ -45,6 +51,12 @@ export const routes = [
       { index: true, element: <HomePage /> },
       { path: 'search', element: <SearchPage /> },
       { path: 'explore', element: <ExplorePage /> },
+      { path: 'new', element: <RegionPage region="new" /> },
+      { path: 'made-for-you', element: <MadeForYouPage /> },
+      { path: 'music/:region', element: <RegionPage /> },
+      { path: 'albums', element: <AlbumsPage /> },
+      { path: 'discover/album/:id', element: <DiscoverAlbumPage /> },
+      { path: 'discover/artist/:id', element: <DiscoverArtistPage /> },
       { path: 'explore/:kind/:id', element: <CollectionPage /> },
       { path: 'artists', element: <ArtistsPage /> },
       { path: 'artist/:id', element: <ArtistPage /> },
@@ -56,6 +68,7 @@ export const routes = [
       { path: 'shared/:shareId', element: <SharedPlaylistPage /> },
       { path: 'library', element: <LibraryPage /> },
       { path: 'library/liked', element: <LikedPage /> },
+      { path: 'library/playlists', element: <PlaylistsPage /> },
       { path: 'library/history', element: <HistoryPage /> },
       { path: 'family', element: <FamilyPage /> },
       { path: 'assistant', element: <AssistantPage /> },

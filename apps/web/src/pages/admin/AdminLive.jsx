@@ -1,3 +1,4 @@
+import { ProviderHealth } from './ProviderHealth.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Check, ChevronLeft, ChevronRight, RefreshCw, Search, X } from 'lucide-react';
@@ -260,6 +261,7 @@ export function LiveProviders() {
           )}
         </Loading>
       </Section>
+      <ProviderHealth />
       <Section id="adm-sync" title="New-release sync" description="Daily job: looks for new uploads on official artist and label channels and queues them for review. Runs by Vercel Cron, or on demand here.">
         <div className="sk-settings-actions">
           <Button icon={RefreshCw} onClick={run} disabled={running}>

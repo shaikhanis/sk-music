@@ -7,7 +7,7 @@ import { createPlaybackController } from './controller.js';
 import { createSourceResolver } from './sourceResolver.js';
 import { createAudioAdapter } from './audioAdapter.js';
 import { createYouTubeAdapter } from './youtubeAdapter.js';
-import { bindMediaActions, setMediaMetadata, setMediaPlaybackState } from './mediaSession.js';
+import { bindMediaActions, setMediaMetadata, setMediaPlaybackState, setMediaPosition } from './mediaSession.js';
 
 /**
  * The one playback service for the whole app.
@@ -61,10 +61,11 @@ const media = {
       title: track.title,
       artist: track.artist || catalogue.names(track.artistIds).join(', '),
       album: track.album ?? catalogue.getAlbum(track.albumId)?.title ?? 'Single',
-      artwork: artwork ? [{ src: artwork, sizes: '300x300' }] : [],
+      artwork: artwork ? [{ src: artwork, sizes: '600x600', type: 'image/jpeg' }] : [],
     });
   },
   setState: setMediaPlaybackState,
+  setPosition: setMediaPosition,
 };
 
 let youTubeSearchOn = false;
@@ -130,6 +131,9 @@ export function initPlayback(appStore) {
     nexttrack: () => store.dispatch(playerActions.next()),
     previoustrack: previousOrRestart,
     seekto: (details) => seek(details.seekTime ?? 0),
+    seekbackward: (details) => seek(getPosition() - (details.seekOffset ?? 10)),
+    seekforward: (details) => seek(getPosition() + (details.seekOffset ?? 10)),
+    stop: () => controller?.stop(),
   });
 }
 
