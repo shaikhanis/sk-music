@@ -86,6 +86,19 @@ describe('playback controller', () => {
     expect(ctx.store.getState().playback.status).toBe('playing');
   });
 
+  it('a YouTube video waiting for a tap gets a hint but is not paused', async () => {
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [ytTrack.id] }));
+    await flush();
+    ctx.yt.emit({ type: 'needs_tap' });
+    await flush();
+    expect(ctx.store.getState().playback).toMatchObject({ status: 'loading', needsGesture: true });
+    expect(ctx.store.getState().player.isPlaying).toBe(true);
+    expect(ctx.yt.names()).not.toContain('pause');
+    ctx.yt.emit({ type: 'playing' });
+    await flush();
+    expect(ctx.store.getState().playback).toMatchObject({ status: 'playing', needsGesture: false });
+  });
+
   it('plays licensed audio in the direct audio adapter', async () => {
     ctx.store.dispatch(playerActions.playTracks({ trackIds: [jmTrack.id] }));
     await flush();

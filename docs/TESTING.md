@@ -16,12 +16,12 @@ These results come from actually running the commands at the end of this page.
 | Check | Command | Result |
 | --- | --- | --- |
 | Lint | `npm run lint` | **Pass**: 0 errors, 0 warnings |
-| Unit and integration tests | `npm test` | **Pass**: 230 tests in 22 files |
+| Unit and integration tests | `npm test` | **Pass**: 231 tests in 22 files |
 | Production build | `npm run build` | **Pass**: 2,367 modules. The entry chunk is 106 kB (34 kB gzip) |
 | End-to-end tests | `npm run e2e` | **Pass**: 79 of 79 in one run (4.1 min), including the 7 live-YouTube tests. Offline mode (`SK_E2E_OFFLINE=1`) was not re-run this round |
 | Dependency audit | `npm audit` | **0 vulnerabilities** |
 
-## Unit and integration tests (230)
+## Unit and integration tests (231)
 
 | Workspace | File | Tests | What it covers |
 | --- | --- | --- | --- |

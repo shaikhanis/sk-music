@@ -171,6 +171,11 @@ export function createPlaybackController({ store, adapters, resolve, catalogue, 
         media?.setState('paused');
         if (state.player.isPlaying) dispatchLater(playerActions.pause());
         break;
+      case 'needs_tap':
+        // YouTube has not started yet, perhaps waiting for a tap on its own player: say so and keep
+        // waiting (it may simply be slow). Its 'playing' event clears the hint.
+        setStatus({ needsGesture: true });
+        break;
       case 'blocked':
         setStatus({ status: 'paused', needsGesture: true });
         if (state.player.isPlaying) dispatchLater(playerActions.pause());

@@ -8,9 +8,13 @@
  */
 const API_SRC = 'https://www.youtube.com/iframe_api';
 const PLAYER_HOST = 'https://www.youtube-nocookie.com';
-// A video that has not even started buffering after this long was blocked by the browser's
-// autoplay rules (iPhone Safari and others need one tap on the video itself).
+// Browsers that block autoplay (iPhone Safari and others need one tap on the video itself) leave
+// YouTube's player unstarted, sometimes after a short "buffering". It is watched until it plays:
+// unstarted or cued after 3 s, or still buffering after 8 s, probably means it is waiting for that
+// tap. A slow network looks the same, so this only shows a hint and never pauses the video.
 const BLOCKED_AFTER_MS = 3000;
+const STUCK_BUFFERING_MS = 8000;
+const WATCH_FOR_MS = 20_000;
 
 let apiPromise = null;
 /** Loads the IFrame Player API script once. */
@@ -57,9 +61,25 @@ export function createYouTubeAdapter({ getHost, loadApi = loadYouTubeIframeApi }
     if (current) emit({ type, ...extra });
   };
   const clearBlocked = () => {
-    clearTimeout(blockedTimer);
+    clearInterval(blockedTimer);
     blockedTimer = null;
   };
+  function watchForBlockedStart(sourceId) {
+    clearBlocked();
+    const started = Date.now();
+    blockedTimer = setInterval(() => {
+      const elapsed = Date.now() - started;
+      if (current !== sourceId || !wantPlaying || elapsed > WATCH_FOR_MS) return clearBlocked();
+      if (elapsed < BLOCKED_AFTER_MS) return undefined;
+      const S = window.YT.PlayerState;
+      const state = player.getPlayerState?.();
+      if ([S.UNSTARTED, S.CUED].includes(state) || (state === S.BUFFERING && elapsed >= STUCK_BUFFERING_MS)) {
+        clearBlocked();
+        fire('needs_tap');
+      }
+      return undefined;
+    }, 500);
+  }
 
   function onStateChange({ data }) {
     // YouTube's own state code, exposed for diagnostics and end-to-end checks.
@@ -126,12 +146,7 @@ export function createYouTubeAdapter({ getHost, loadApi = loadYouTubeIframeApi }
       else player.unMute();
       if (wantPlaying) {
         player.loadVideoById({ videoId: id });
-        clearBlocked();
-        // Browsers may block autoplay with sound (notably iOS); then ask for a tap.
-        blockedTimer = setTimeout(() => {
-          const state = player.getPlayerState?.();
-          if (current === source.id && wantPlaying && [window.YT.PlayerState.UNSTARTED, window.YT.PlayerState.CUED].includes(state)) fire('blocked');
-        }, BLOCKED_AFTER_MS);
+        watchForBlockedStart(source.id);
       } else {
         player.cueVideoById({ videoId: id });
       }
