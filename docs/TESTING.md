@@ -18,7 +18,7 @@ These results come from actually running the commands at the end of this page.
 | Lint | `npm run lint` | **Pass**: 0 errors, 0 warnings |
 | Unit and integration tests | `npm test` | **Pass**: 231 tests in 22 files |
 | Production build | `npm run build` | **Pass**: 2,367 modules. The entry chunk is 106 kB (34 kB gzip) |
-| End-to-end tests | `npm run e2e` | **Pass**: 79 of 79 in one run (4.1 min), including the 7 live-YouTube tests. Offline mode (`SK_E2E_OFFLINE=1`) was not re-run this round |
+| End-to-end tests | `npm run e2e` | **Pass**: 79 of 79 in one run (4.2 min), including the 7 live-YouTube tests. Offline mode (`SK_E2E_OFFLINE=1`) was not re-run this round |
 | Dependency audit | `npm audit` | **0 vulnerabilities** |
 
 ## Unit and integration tests (231)
@@ -34,7 +34,7 @@ These results come from actually running the commands at the end of this page.
 | `@sk/api` | `platform.test.js` | 11 | Health (booleans only), clean degradation without a database, `/accounts`, a production start without a strong secret is refused, security headers and no caching, JSON errors for bad input and huge bodies, CORS only for allowed origins, sign-in rate limiting, music search, the assistant uses rules without a key and accepts only schema-valid commands from the AI provider (recorded response), and notifications are private. The cron secret is tested in `admin.test.js`. |
 | `@sk/web` | `src/app/routes.test.jsx` | 45 | Every route renders through the real router with no React console errors, including the new account, settings, notifications and shared-playlist routes. **Account flows against a stand-in API:** client validation, the server's error shown, the password never kept in state, sign-in loads the account library, the guest-import box is off by default, an external `next` link is never followed, a like is mirrored to the API, and the "accounts not available" state. **Admin gate:** guests and non-admins are refused, and the sample preview appears only without accounts. |
 | `@sk/web` | `src/features/assistant/voice.test.jsx` | 5 | Voice input with a **stand-in SpeechRecognition** (jsdom has none): the consent notice, the live transcript, a spoken command runs and is marked as voice, a blocked microphone is explained, the Hindi recogniser, and a clear message when the browser has no speech support. A Devanagari request resolves to catalogue songs. |
-| `@sk/web` | `src/services/playback/controller.test.js` | 14 | One active adapter, generation tokens, no substitution, queue rules, YouTube control sync, history consent, and the new "stop after each song" setting. |
+| `@sk/web` | `src/services/playback/controller.test.js` | 15 | One active adapter, generation tokens, no substitution, queue rules, YouTube control sync, history consent, the "stop after each song" setting, and **a YouTube video waiting for a tap gets a hint but is never paused**. |
 | `@sk/web` | `slices.test.js`, `persistence.test.js`, `sourceResolver.test.js` | 21 + 4 + 11 | Reducer rules, persistence safety, source selection. **Curated official uploads:** play with no API key, are checked again before use, are refused if removed or no longer official, fall back to search, respect the YouTube-off setting, and **still play when the check itself fails (offline, rate limited, YouTube busy)**. |
 | `@sk/music-engine` | `engine.test.js`, `providers.test.js`, `transliterate.test.js`, `officialVideos.test.js` | 35 + 20 + 3 + 2 | Catalogue contract, search, intents, source selection (**fan channels that use an artist's name, club mixes, BPM edits, re-recordings and dubs are refused; the composer's Topic channel is accepted**; open YouTube search keeps only Topic, VEVO and label uploads of song length), the curated-upload list (real songs, valid unique ids), Devanagari → Hinglish transliteration ("अरिजीत सिंह" → "arijit singh" plays Arijit Singh). |
 | `@sk/api-contracts` | `contracts.test.js` | 8 | Track, provider and command validators. |
@@ -74,11 +74,13 @@ Against <https://sk-music-plum.vercel.app>, guest mode (no database or keys conf
 
 The accounts spec was not run live, for the same reason.
 
+**Mobile round, against the live site after deploying commit f322008:** `PW_BASE_URL=https://sk-music-plum.vercel.app npx playwright test` with the mobile, mobile-autoplay, playback, smoke and responsive specs: **58 of 58 pass**, including the live iPhone-style tap-to-start test. It was this live run that found the missed "buffering" state, fixed in f322008.
+
 ## Defects found in the mobile round and fixed
 
 1. **A verified song showed *Playback unavailable* when the check failed.** The oEmbed endpoint reported every non-200 answer from YouTube (including 429 and 5xx) as "not found", and the player then gave up. A busy YouTube now answers 502, and a failed check falls back to the verified upload; YouTube's own player still reports a removed video.
 2. **No way back on phones.** Inner pages (film, artist, album, playlist, settings…) had no Back button on mobile. Added to the top bar below 1024 px.
-3. **iPhone-style browsers looked stuck on "Buffering…" for 6 s**, then said "Press play", which did nothing because only a tap on YouTube's player counts. The app now says *Tap ▶ on the video* after 3 s and highlights the video.
+3. **iPhone-style browsers looked stuck on "Buffering…" for 6 s**, then said "Press play", which did nothing because only a tap on YouTube's player counts. The app now watches YouTube's player for up to 20 s and says *Tap ▶ on the video* (highlighting it) when it stays unstarted, or keeps buffering for 8 s. The hint never pauses the video, because a slow network looks the same. Found by running the live test against production, where YouTube briefly reports "buffering" before it waits for the tap.
 
 ## Defects found by these tests and fixed (earlier round)
 
