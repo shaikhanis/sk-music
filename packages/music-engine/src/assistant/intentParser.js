@@ -12,14 +12,63 @@ const POLITE = /\b(please|pls|plz|zara|jara|kripya)\b/gu;
 // Word lists are normalised the same way as input so Devanagari nukta forms still match.
 const has = (text, words) => words.some((w) => new RegExp(`(^|\\s)${normalize(w)}(\\s|$)`, 'u').test(text));
 
-const PLAY_WORDS = ['play', 'bajao', 'baja', 'bajaa', 'bajado', 'chalao', 'chala do', 'chalado', 'sunao', 'suna do', 'sunado', 'lagao', 'laga do', 'put on', 'start', 'बजाओ', 'सुनाओ', 'चलाओ', 'लगाओ'];
+const PLAY_WORDS = ['play', 'play kar', 'play karo', 'play kar do', 'bajao', 'baja', 'bajaa', 'baja do', 'bajado', 'chalao', 'chala do', 'chalado', 'sunao', 'sunaao', 'suna do', 'sunado', 'lagao', 'laga do', 'lagado', 'put on', 'start', 'start karo', 'shuru karo', 'बजाओ', 'सुनाओ', 'चलाओ', 'लगाओ', 'बजा दो', 'लगा दो', 'सुना दो'];
 const PAUSE_WORDS = ['pause', 'ruko', 'roko', 'rok do', 'rokdo', 'ruk jao', 'band karo', 'band kar do', 'hold', 'रोको', 'रुको', 'बंद करो'];
 const RESUME_WORDS = ['resume', 'continue', 'unpause', 'phir se chalao', 'chalu karo', 'chalu', 'wapas chalao', 'जारी रखो', 'फिर से चलाओ'];
 const NEXT_WORDS = ['next', 'skip', 'agla', 'agle', 'aage', 'next song', 'अगला', 'आगे'];
 const PREV_WORDS = ['previous', 'prev', 'go back', 'back', 'pichla', 'pichhla', 'peeche', 'last song', 'पिछला', 'पीछे'];
 const DOWN_WORDS = ['lower', 'decrease', 'reduce', 'down', 'softer', 'quieter', 'kam', 'dheere', 'dhire', 'halka', 'कम', 'धीमे', 'धीरे'];
-const UP_WORDS = ['raise', 'increase', 'up', 'louder', 'badhao', 'badha do', 'tez', 'zor se', 'unchi', 'ज़्यादा', 'बढ़ाओ', 'तेज़'];
+const UP_WORDS = ['raise', 'increase', 'up', 'louder', 'badhao', 'badha do', 'tez', 'zor se', 'unchi', 'zyada', 'jyada', 'ज़्यादा', 'ज्यादा', 'बढ़ाओ', 'तेज़'];
 const VOLUME_WORDS = ['volume', 'sound', 'awaaz', 'awaz', 'aawaz', 'आवाज़', 'आवाज'];
+
+// Alexa-style controls (voice assistant upgrade).
+const WAKE_ONLY = /^(suno|sunno|suniye|listen|सुनो|सुनिए)$/u;
+const YES = /^(yes|yeah|yep|yup|haan|han|ha|haa|haan ji|ji haan|ji|correct|sahi|sahi hai|bilkul|right|exactly|haan wahi|हाँ|हां|हाँ जी|जी)( please| ji| bhai)?$/u;
+const NO = /^(no|nope|nahi|nahin|nahi nahi|na|naa|galat|wrong|not that|nahi yaar|नहीं|ना|गलत)$/u;
+const SEEK_UNIT = /(\d{1,3})\s*(seconds?|secs?|sec|second|sekand|s|minutes?|mins?|min|minute|मिनट|सेकंड)(?=\s|$)/u;
+const SEEK_FWD = /(^|\s)(forward|fast forward|skip ahead|ahead|aage|aage badhao|aage karo|आगे)(\s|$)/u;
+const SEEK_BACK = /(^|\s)(rewind|back|backward|go back|peeche|piche|pichhe|peeche karo|पीछे)(\s|$)/u;
+const SEEK_BARE = /^(fast forward|skip ahead|thoda aage( karo| badhao)?|aage badhao|rewind|thoda peeche( karo)?|peeche karo)$/u;
+const RESTART = /^(restart|restart (the |this )?(song|track)|start over|start again|from the (start|beginning)|play (it|this|that|the song|this song) again|play again|once more|one more time|replay|ek baar (aur|phir)( (bajao|chalao|sunao|lagao))?|shuru se( (bajao|chalao|lagao|sunao))?|(isko |ise |ye |yeh )?(dobara|dubara) (bajao|chalao|sunao|lagao)|phir se (bajao|sunao|lagao)|फिर से बजाओ|दोबारा बजाओ)$/u;
+const CLEAR_QUEUE = /^((clear|empty|reset)( the| my)? queue|queue (clear|khali|saaf) (karo|kar do|kardo)|queue khali|clear queue|क्यू खाली करो)$/u;
+const PLAY_NEXT = [
+  /^(?:play|bajao|chalao|lagao|sunao|queue) (.+?) (?:next|after this|iske baad)$/u,
+  /^(.+?) (?:next|iske baad|uske baad|after this) (?:play|bajao|chalao|lagao|sunao)(?: (?:karo|kar do|kardo))?$/u,
+  /^(?:iske baad|after this) (.+?) (?:play|bajao|chalao|lagao|sunao)(?: (?:karo|kar do|kardo))?$/u,
+  /^play next (.+)$/u,
+];
+const SAME_ARTIST = /(same (singer|artist)|isi (singer|artist|gayak|gaayak)( ka| ke| ki)?|(this|is|iss) (singer|artist) (ka|ke|ki) (aur|agla|doosra|dusra)|more (songs )?(from|by) (this|the same) (singer|artist)|(another|next) (song|one) (by|from) (this|the same|same) (singer|artist))/u;
+const SINGER_Q = /(who (sings|sang|is singing) (this|it)|who is (the )?singer|singer kaun|kisne (gaaya|gaya|gayi|gaayi)|kaun (gaa|ga) raha|कौन गा रहा|किसने गाया)/u;
+const MOVIE_Q = /(which (movie|film) is (this|it)( song)? from|(this|the) song is from which (movie|film)|(ye|yeh) (gaana|gana|song) kis (film|movie) (ka|se) hai|kis (film|movie) ka (gaana|gana|song) hai|kaunsi (film|movie) ka hai|किस फिल्म)/u;
+const NAV_VERB = /^(open|go to|show( me)?|take me to|navigate to)\s|\s(kholo|khol do|kholiye|dikhao|dikha do|pe jao|par jao|पर जाओ|खोलो|दिखाओ)$/u;
+const NAV_PAGES = [
+  ['home', /^(home|home page|ghar|homepage|होम)$/u],
+  ['search', /^(search|search page|khoj)$/u],
+  ['explore', /^(explore|browse|explore page)$/u],
+  ['library', /^((my |meri |mera )?library)$/u],
+  ['playlists', /^((my |meri |mere )?playlists?( list)?|playlist list)$/u],
+  ['liked', /^((my |meri |mere )?(liked songs|liked|favou?rites?|pasand ke gaane))$/u],
+  ['history', /^((my |meri )?(history|recently played|listening history))$/u],
+  ['settings', /^(settings?|setting page|settings page|preferences|सेटिंग्स?)$/u],
+  ['queue', /^((the |my )?queue|up next)$/u],
+  ['free', /^(free music|free songs)$/u],
+  ['actors', /^(heroes|actors|heroines|hero list|stars)$/u],
+  ['assistant', /^(assistant|sk ai|sk assistant)$/u],
+];
+
+function navigation(text) {
+  if (!NAV_VERB.test(text)) return null;
+  const target = text
+    .replace(/^(open|go to|show me|show|take me to|navigate to)\s+/u, '')
+    .replace(/\s+(kholo|khol do|kholiye|dikhao|dikha do|pe jao|par jao|पर जाओ|खोलो|दिखाओ)$/u, '')
+    .replace(/^the\s+/u, '')
+    .trim();
+  for (const [page, re] of NAV_PAGES) if (re.test(target)) return { page };
+  // "Arijit Singh ka page", "singer Arijit Singh", "Arijit Singh page", "movie Rockstar"
+  const named = target.match(/^(?:(singer|artist|movie|film)\s+)?(.+?)(?:\s+(?:ka|ki|ke))?(?:\s+(page|profile))?$/u);
+  if (named && (named[1] || named[3]) && named[2].length >= 2) return { page: /movie|film/u.test(named[1] ?? '') ? 'movie' : 'artist', query: named[2].slice(0, 200) };
+  return null;
+}
 
 function stripWake(text) {
   return stripWakePhrase(text).replace(POLITE, ' ').replace(/\s+/g, ' ').trim();
@@ -118,9 +167,13 @@ function discoverQuery(text) {
 
 function playQuery(text) {
   let q = ` ${text} `;
-  for (const w of [...PLAY_WORDS, 'i am in the mood for', 'im in the mood for', 'in the mood for', 'i want to listen to', 'i want to hear', 'i want', 'can you', 'could you', 'mujhe', 'sunna hai', 'sunna', 'hai', 'koi', 'kuch', 'aaj', 'abhi', 'today', 'right now', 'some', 'karo', 'kar do', 'kardo', 'kijiye']) {
+  // Longest first, so "baja do" goes before "baja" and leaves no stray "do".
+  const words = [...PLAY_WORDS, 'i am in the mood for', 'im in the mood for', 'in the mood for', 'i want to listen to', 'i want to hear', 'i want', 'can you', 'could you', 'mujhe', 'sunna hai', 'sunna', 'hai', 'koi', 'kuch', 'aaj', 'abhi', 'today', 'right now', 'some', 'karo', 'kar do', 'kardo', 'kijiye'].sort((a, b) => b.length - a.length);
+  for (const w of words) {
     q = q.replace(new RegExp(`\\s${normalize(w)}\\s`, 'gu'), ' ');
   }
+  // "kuch sad sa lagao" → "sad"; "kesariya gaana bajao" → "kesariya".
+  q = q.replace(/\s(sa|si|se wala|wala|waala|vala|gaana|gana|geet|song|track)(?=\s)/gu, ' ');
   // "Atif Aslam ke songs" → "Atif Aslam songs".
   q = q.replace(/\s(ke|ki|ka|wale|waale)\s(?=(songs?|gaane|gane|gaana|gana|hits)\s)/gu, ' ');
   return q.replace(/\s+/g, ' ').trim();
@@ -148,11 +201,33 @@ export function parseCommand(input) {
   };
 
   if (!text) return command(hadWake ? 'wake' : 'help');
+  if (hadWake && WAKE_ONLY.test(text)) return command('wake'); // "SK suno"
   if (/(what can you do|help|kya kar sakte|madad|मदद)/u.test(text)) return command('help');
+  if (YES.test(text)) return command('confirm', { answer: 'yes' });
+  if (NO.test(text)) return command('confirm', { answer: 'no' });
 
   // Conversation
   if (STOP.test(text)) return command('stop');
-  if (NOW_PLAYING.test(text)) return command('nowPlaying');
+  if (SINGER_Q.test(text)) return command('nowPlaying', { aspect: 'singer' });
+  if (MOVIE_Q.test(text)) return command('nowPlaying', { aspect: 'movie' });
+  if (NOW_PLAYING.test(text)) return command('nowPlaying', { aspect: 'song' });
+
+  // Seeking, restarting, the queue and the page
+  const unit = text.match(SEEK_UNIT);
+  if (unit && (SEEK_FWD.test(text) || SEEK_BACK.test(text)) && text.split(' ').length <= 7) {
+    const amount = Math.min(600, Number(unit[1]) * (/^(m|मि)/u.test(unit[2]) ? 60 : 1));
+    if (amount > 0) return command('seek', { seconds: SEEK_BACK.test(text) && !SEEK_FWD.test(text) ? -amount : amount });
+  }
+  if (SEEK_BARE.test(text)) return command('seek', { seconds: /(rewind|peeche)/u.test(text) ? -10 : 10 });
+  if (RESTART.test(text)) return command('restart');
+  if (CLEAR_QUEUE.test(text)) return command('clearQueue');
+  const nav = navigation(text);
+  if (nav) return command('navigate', nav);
+  if (SAME_ARTIST.test(text)) return command('sameArtist');
+  for (const re of PLAY_NEXT) {
+    const m = text.match(re);
+    if (m && !/^(song|track|gaana|gana|one|wala|the next song)$/u.test(m[1])) return command('playNext', { query: (playQuery(m[1]) || m[1]).slice(0, 200) });
+  }
   const ordinal = text.match(ORDINAL_PHRASE);
   if (ordinal) {
     const index = ordinal[1] ? Number(ordinal[1]) - 1 : ORDINALS[ordinal[2]];

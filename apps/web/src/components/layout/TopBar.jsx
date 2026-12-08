@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { ArrowLeft, Bell, LogIn, LogOut, Mic, Moon, Settings, Shield, Sun, User, UserPlus, Users } from 'lucide-react';
 import { Logo } from '../brand/Logo.jsx';
-import { HandsFreeIndicator } from '../assistant/HandsFree.jsx';
+import { HandsFreeIndicator, HeardChip } from '../assistant/HandsFree.jsx';
 import { CommandBar } from '../search/CommandBar.jsx';
 import { IconButton } from '../ui/Button.jsx';
 import { Avatar } from '../ui/Primitives.jsx';
@@ -91,6 +91,7 @@ export function TopBar() {
         <CommandBar />
       </div>
       <div className="sk-topbar__actions">
+        <HeardChip />
         <HandsFreeIndicator />
         <button type="button" className="sk-ask-btn" onClick={() => dispatch(uiActions.setAssistantOpen(true))} aria-label="Ask SK AI">
           <span className="sk-ask-btn__orb" aria-hidden="true">

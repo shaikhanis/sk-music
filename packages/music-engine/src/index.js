@@ -8,6 +8,7 @@ import { createRecommender } from './recommend/recommend.js';
 import { createSearchEngine } from './search/searchEngine.js';
 import { parseCommand } from './assistant/intentParser.js';
 import { resolvePlayRequest } from './assistant/resolvePlay.js';
+import { createFuzzyIndex } from './assistant/fuzzy.js';
 
 export { createCatalogue, createProviderRegistry, createRecommender, createSearchEngine, parseCommand, resolvePlayRequest };
 export { DEMO_PROVIDER, PLANNED_PROVIDERS, STREAMING_PROVIDERS };
@@ -21,6 +22,7 @@ export * from './playback/youtubeRank.js';
 export * from './playback/resolveTrack.js';
 export { SHELVES, SHELF_IDS, REGION_PAGES } from './discover/shelves.js';
 export { createDialogue } from './assistant/dialogue.js';
+export { createFuzzyIndex, similarity, FUZZY } from './assistant/fuzzy.js';
 export * from './playback/selectSource.js';
 export { OFFICIAL_VIDEOS, officialVideoFor } from './playback/officialVideos.js';
 export { hasDevanagari, transliterate } from './assistant/transliterate.js';
@@ -45,6 +47,17 @@ export function createMusicEngine() {
   });
   const searchEngine = createSearchEngine(catalogue);
   const recommender = createRecommender(catalogue);
+  // Names the voice assistant matches misheard words against (built on first use).
+  let fuzzy = null;
+  const fuzzyFind = (query, options) => {
+    fuzzy ??= createFuzzyIndex([
+      ...catalogue.allTracks().map((t) => ({ kind: 'track', id: t.id, name: t.title.replace(/\(.*?\)/g, '').trim() })),
+      ...catalogue.allArtists().map((a) => ({ kind: 'artist', id: a.id, name: a.name })),
+      ...catalogue.allMovies().map((m) => ({ kind: 'movie', id: m.id, name: m.title })),
+      ...catalogue.allActors().map((a) => ({ kind: 'actor', id: a.id, name: a.name })),
+    ]);
+    return fuzzy(query, options);
+  };
 
   return {
     registry,
@@ -55,5 +68,6 @@ export function createMusicEngine() {
     recommend: recommender,
     parseCommand,
     resolvePlay: (query) => resolvePlayRequest(query, { catalogue, searchEngine, recommender }),
+    fuzzyFind,
   };
 }

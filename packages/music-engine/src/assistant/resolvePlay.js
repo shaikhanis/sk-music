@@ -6,6 +6,10 @@ const VIBE_WORDS = [
   [/\b(nostalgic|nostalgia|yaadein|yaad)\b/u, 'romantic'],
   [/\b(energetic|energy|pump|upbeat|josh)\b/u, 'motivation'],
   [/\b(chill|relaxing|calm)\b/u, 'relax'],
+  [/\b(sleep|sleepy|neend|lori|lullaby|bedtime)\b/u, 'peaceful'],
+  [/\b(study|studying|padhai|concentration)\b/u, 'focus'],
+  [/\b(gym|exercise|running|kasrat)\b/u, 'workout'],
+  [/\b(drive|driving|safar)\b/u, 'travel'],
 ];
 
 function describe(parsed, catalogue) {

@@ -423,3 +423,24 @@ button.sk-convo__pill:disabled {
   font-size: var(--sk-text-2xs);
   font-weight: var(--sk-weight-bold);
 }
+
+/* What SK heard (spoken commands), shown briefly in the top bar. */
+.sk-heard-chip {
+  margin: 0;
+  max-width: min(46vw, 420px);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--sk-accent-soft);
+  color: var(--sk-text);
+  font-size: var(--sk-text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sk-heard-chip__label {
+  font-weight: var(--sk-weight-semibold);
+  margin-right: 4px;
+}
+.sk-heard-chip__answer {
+  color: var(--sk-text-muted, inherit);
+}

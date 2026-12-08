@@ -21,7 +21,8 @@
     "./discover/shelves": "./src/discover/shelves.js",
     "./catalogue/artistBios": "./src/catalogue/artistBios.js",
     "./assistant/wakeWord": "./src/assistant/wakeWord.js",
-    "./assistant/dialogue": "./src/assistant/dialogue.js"
+    "./assistant/dialogue": "./src/assistant/dialogue.js",
+    "./assistant/fuzzy": "./src/assistant/fuzzy.js"
   },
   "scripts": {
     "test": "vitest run"

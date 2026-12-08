@@ -16,7 +16,7 @@ const assistantSlice = createSlice({
         if (state.messages.length > 60) state.messages.splice(1, state.messages.length - 60);
       },
       prepare(message) {
-        return { payload: { id: nanoid(8), ...message } };
+        return { payload: { id: nanoid(8), at: Date.now(), ...message } };
       },
     },
     resolveClarification(state, { payload: messageId }) {

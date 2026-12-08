@@ -50,7 +50,7 @@ export function pickOption(text, options, nameOf = (o) => o) {
   return byName ?? null;
 }
 
-const TRANSPORT = new Set(['pause', 'resume', 'next', 'previous', 'stop', 'volume', 'mute', 'shuffle', 'repeat', 'like', 'nowPlaying', 'help', 'wake']);
+const TRANSPORT = new Set(['pause', 'resume', 'next', 'previous', 'stop', 'volume', 'mute', 'shuffle', 'repeat', 'like', 'nowPlaying', 'help', 'wake', 'seek', 'restart', 'clearQueue', 'navigate']);
 
 export function createDialogue({ ttlMs = PENDING_TTL_MS, now = () => Date.now() } = {}) {
   let pending = null;
@@ -93,6 +93,12 @@ export function createDialogue({ ttlMs = PENDING_TTL_MS, now = () => Date.now() 
       if (!p) return null;
       if (command && TRANSPORT.has(command.intent)) {
         pending = null;
+        return null;
+      }
+      if (p.kind === 'confirm') {
+        // "Did you say Kesariya?" — yes plays it; no (or anything else) drops the question.
+        pending = null;
+        if (command?.intent === 'confirm') return { kind: 'confirm', yes: command.params.answer === 'yes', target: p.target };
         return null;
       }
       if (p.kind === 'artist-refine') {

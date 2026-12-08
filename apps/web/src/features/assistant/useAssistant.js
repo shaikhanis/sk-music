@@ -9,7 +9,9 @@ import { assistantActions } from './assistantSlice.js';
 import { playerActions } from '../player/playerSlice.js';
 import { libraryActions } from '../library/librarySlice.js';
 import { engine, catalogue } from '../../services/engine.js';
-import { previousOrRestart, registerStreamTracks, stopPlayback } from '../../services/playback/playbackService.js';
+import { getPosition, playRequest, previousOrRestart, registerStreamTracks, seek, stopPlayback } from '../../services/playback/playbackService.js';
+import { FUZZY } from '@sk/music-engine/assistant/fuzzy';
+import { navigateTo } from '../../services/navigation.js';
 import { discoverApi } from '../../services/streams/streamsApi.js';
 import { speak, stopSpeaking } from '../../services/voice/speech.js';
 import { handsFree } from '../../services/voice/handsFree.js';
@@ -27,6 +29,20 @@ function checkServerAi() {
     });
   return serverAi.checking;
 }
+
+/** What SK says when no catalogue knows a song and YouTube could not be asked. */
+const YOUTUBE_FALLBACK_REPLY = {
+  not_configured: 'I couldn’t find that in SK’s catalogues. To find any song on YouTube, the site owner needs to add a free YOUTUBE_API_KEY (pasted YouTube links still work).',
+  quota_low: 'I’ve used today’s free YouTube searches. Songs found before still play; new searches work again tomorrow.',
+  quota_exceeded: 'I’ve used today’s free YouTube searches. Songs found before still play; new searches work again tomorrow.',
+  rate_limited: 'That’s a lot of new searches at once. Give me a minute and ask again.',
+  youtube_disabled: 'That song is only on YouTube, and the YouTube player is turned off in Settings.',
+  no_authorized_match: null,
+  network_error: 'I couldn’t reach YouTube just now. Try again in a moment.',
+};
+
+/** Pages SK can open by voice. */
+const PAGE_PATHS = { home: '/', search: '/search', explore: '/explore', library: '/library', playlists: '/library/playlists', liked: '/library/liked', history: '/library/history', settings: '/settings', actors: '/actors', free: '/free', assistant: '/assistant' };
 
 /** One conversation per tab: what SK asked last and which list it showed. */
 export const dialogue = createDialogue();
@@ -46,7 +62,14 @@ export function localise(command, text) {
 }
 
 const HELP = [
+  '“Hey SK, Kesariya chalao”',
   '“Play Atif Aslam”',
+  '“Forward 30 seconds”',
+  '“Play it again”',
+  '“Who sings this?”',
+  '“Next song by the same singer”',
+  '“Play Kesariya next”',
+  '“Open settings”',
   '“Play the second one”',
   '“Find new Pakistani songs”',
   '“Top songs in India”',
@@ -336,6 +359,35 @@ export function useAssistant() {
     [dispatch, reply],
   );
 
+  /** Plays what a name (heard, perhaps misheard) points to: a song, singer, film or actor. */
+  const playTarget = useCallback(
+    (target, ctx) => {
+      if (target.kind === 'track') {
+        const similar = engine.recommend.similarTracks(target.id, 14);
+        return playIds([target.id, ...similar], `“${target.name}”`, ctx);
+      }
+      if (target.kind === 'movie') return playIds(catalogue.getMovie(target.id)?.trackIds ?? [], `songs from ${target.name}`, ctx);
+      if (target.kind === 'actor') return playIds(catalogue.getActor(target.id)?.trackIds ?? [], `${target.name}’s film songs`, ctx);
+      const result = engine.resolvePlay(target.name);
+      return result.kind === 'play' ? playIds(result.trackIds, result.label, ctx) : reply(`I couldn’t find songs for ${target.name}.`, { voice: ctx.voice, ...ctx.meta });
+    },
+    [playIds, reply],
+  );
+
+  /** Any song by name on YouTube, in this page's official player (ads may play). */
+  const playFromYouTube = useCallback(
+    async (q, ctx) => {
+      dispatch(assistantActions.setStatus('thinking'));
+      const result = await playRequest(q).finally(() => dispatch(assistantActions.setStatus('idle')));
+      if (result.status === 'resolved') {
+        const t = result.source;
+        return reply(say(ctx.language, `Playing “${t.title}” from YouTube (official player; YouTube may show ads).`, `“${t.title}” YouTube se chala raha hoon.`), { voice: ctx.voice, ...ctx.meta, trackIds: [t.id] });
+      }
+      return reply(YOUTUBE_FALLBACK_REPLY[result.reason] ?? `I couldn’t find “${q}” anywhere I can play it. Try a singer, a film or a mood.`, { voice: ctx.voice, ...ctx.meta });
+    },
+    [dispatch, reply],
+  );
+
   /** Runs one validated command, using the conversation so far. */
   const execute = useCallback(
     async (command, text, { voice = false } = {}) => {
@@ -355,6 +407,10 @@ export function useAssistant() {
         return pl?.trackIds.length ? playIds(pl.trackIds, `your playlist “${pl.name}”`, ctx) : reply('That playlist is empty.', { voice, ...meta });
       }
       if (answer?.kind === 'mood-refine') return playOption(answer.option, ctx);
+      if (answer?.kind === 'confirm') {
+        if (answer.yes) return playTarget(answer.target, ctx);
+        return reply(say(language, 'Okay. Say the song, singer or film again, a bit slower.', 'Theek hai. Gaane ka naam phir se boliye.'), { voice, expectsAnswer: true, ...meta });
+      }
       if (answer?.kind === 'pick-playlist-add') {
         const pl = library.playlists.find((p) => p.id === answer.playlist.id);
         const track = catalogue.getTrack(answer.trackId);
@@ -392,6 +448,9 @@ export function useAssistant() {
               ...meta,
             });
           }
+          // "Shah Rukh Khan songs": songs from the films of a hero or heroine.
+          const actor = !parsed.artistIds.length && !parsed.movieId ? engine.fuzzyFind(q, { kinds: ['actor'], min: FUZZY.play })[0] : null;
+          if (actor) return playTarget(actor, ctx);
           if (PAKISTANI.test(normalize(q))) {
             dispatch(assistantActions.setStatus('thinking'));
             const shelf = await shelfSongs(shelvesFor('pakistani', normalize(q), 'relevance')).finally(() => dispatch(assistantActions.setStatus('idle')));
@@ -399,6 +458,15 @@ export function useAssistant() {
           }
           const result = engine.resolvePlay(q);
           if (result.kind === 'play') return playIds(result.trackIds, result.label, result.note ? { ...ctx, intro: result.note } : ctx);
+          // A name the recogniser may have misheard ("kesaria", "arjit singh"): play it, or ask.
+          if (result.kind !== 'clarify') {
+            const [guess] = engine.fuzzyFind(q, { min: FUZZY.ask });
+            if (guess && guess.confidence >= FUZZY.play) return playTarget(guess, ctx);
+            if (guess) {
+              dialogue.setPending({ kind: 'confirm', target: guess });
+              return reply(say(language, `Did you say “${guess.name}”?`, `Kya aapne “${guess.name}” kaha?`), { voice, expectsAnswer: true, quickReplies: ['Yes', 'No'], ...meta });
+            }
+          }
           // Not in the SK catalogue: look in Apple's catalogue for the artist or the song.
           dispatch(assistantActions.setStatus('thinking'));
           const online = await onlineSongs(q, { country: settings.discoveryCountry }).finally(() => dispatch(assistantActions.setStatus('idle')));
@@ -417,8 +485,8 @@ export function useAssistant() {
             return reply(`${result.prompt} You can say “the first one” or “the second one”.`, { voice, ...meta, options: result.options, expectsAnswer: true });
           }
           if (online.ids.length) return playIds(online.ids, `results for “${q}”`, { ...ctx, intro: `I found “${q}” in Apple’s catalogue.` });
-          if (!online.ok) return reply('I couldn’t reach the online music catalogue just now, and that isn’t in the SK catalogue. Try again in a moment.', { voice, ...meta });
-          return reply(`${result.message ?? `I couldn’t find “${q}”.`} Try a singer, a film or a mood.`, { voice, ...meta, suggestions: result.suggestions ?? [] });
+          // Nowhere else: find it on YouTube and play it here, in the official player.
+          return playFromYouTube(q, ctx);
         }
         case 'playIndex': {
           const id = dialogue.resultAt(params.index);
@@ -436,6 +504,13 @@ export function useAssistant() {
           return reply(say(language, 'Stopped.', 'Band kar diya.'), { voice: false, ...meta });
         case 'nowPlaying': {
           if (!current) return reply('Nothing is playing right now.', { voice, ...meta });
+          if (params.aspect === 'singer') return reply(say(language, `“${current.title}” is sung by ${artistNamesOf(current)}.`, `“${current.title}” ${artistNamesOf(current)} ne gaaya hai.`), { voice, ...meta, trackIds: [current.id] });
+          if (params.aspect === 'movie') {
+            const movie = current.movieId ? catalogue.getMovie(current.movieId) : null;
+            if (movie) return reply(say(language, `It’s from the film ${movie.title} (${movie.year}).`, `Ye ${movie.title} (${movie.year}) film ka gaana hai.`), { voice, ...meta, link: { to: `/movie/${movie.id}`, label: 'Open film' } });
+            const album = current.album ?? catalogue.getAlbum(current.albumId)?.title;
+            return reply(album ? `I don’t know a film for it; it’s from “${album}”.` : 'I don’t know which film this is from.', { voice, ...meta });
+          }
           const source = store.getState().playback;
           const album = current.album ?? catalogue.getAlbum(current.albumId)?.title;
           const how = source.trackId === current.id && source.sourceId?.startsWith('itunes-preview:') ? ' You’re hearing Apple’s 30-second preview.' : '';
@@ -624,13 +699,77 @@ export function useAssistant() {
           dialogue.setResults(ids);
           return reply(`Here’s what I found for “${q}”. Say “play number 1”, or open all the results.`, { voice, ...meta, trackIds: ids, numbered: true, link });
         }
+        case 'seek': {
+          if (!hasTrack) return reply('Nothing is playing right now.', { voice, ...meta });
+          seek(Math.max(0, getPosition() + params.seconds));
+          const n = Math.abs(params.seconds);
+          return reply(params.seconds > 0 ? say(language, `Forward ${n} seconds.`, `${n} second aage.`) : say(language, `Back ${n} seconds.`, `${n} second peeche.`), { voice: false, ...meta });
+        }
+        case 'restart': {
+          if (hasTrack) {
+            seek(0);
+            dispatch(playerActions.play());
+            return reply(say(language, `Playing “${current.title}” again.`, `“${current.title}” phir se.`), { voice, ...meta });
+          }
+          const last = library.history[0]?.trackId;
+          if (!last || !catalogue.getTrack(last)) return reply('There’s nothing to play again yet.', { voice, ...meta });
+          return playIds([last], `“${catalogue.getTrack(last).title}” again`, ctx);
+        }
+        case 'clearQueue':
+          dispatch(playerActions.clearUpcoming());
+          return reply(say(language, 'Cleared the songs coming up next.', 'Queue khali kar di.'), { voice, ...meta });
+        case 'playNext': {
+          const q = params.query ?? '';
+          const result = engine.resolvePlay(q);
+          let id = result.kind === 'play' ? result.trackIds[0] : result.kind === 'clarify' ? result.options[0] : null;
+          if (!id) id = engine.fuzzyFind(q, { kinds: ['track'], min: FUZZY.play })[0]?.id ?? null;
+          if (!id) {
+            dispatch(assistantActions.setStatus('thinking'));
+            const online = await onlineSongs(q, { country: settings.discoveryCountry, limit: 1 }).finally(() => dispatch(assistantActions.setStatus('idle')));
+            id = online.ids[0] ?? null;
+          }
+          const track = id ? catalogue.getTrack(id) : null;
+          if (!track) return reply(`I couldn’t find “${q}”.`, { voice, ...meta });
+          dispatch(hasTrack ? playerActions.playNext([track.id]) : playerActions.playTracks({ trackIds: [track.id], context: { type: 'assistant', id: 'next', label: 'SK' } }));
+          return reply(say(language, `“${track.title}” will play next.`, `“${track.title}” iske baad bajega.`), { voice, ...meta, trackIds: [track.id] });
+        }
+        case 'sameArtist': {
+          if (!current) return reply('Play a song first, then I can find more by the same singer.', { voice, ...meta });
+          const name = primaryArtist(current);
+          const artistId = current.artistIds?.[0];
+          const own = artistId ? (catalogue.getArtist(artistId)?.trackIds ?? []).filter((id) => id !== current.id) : [];
+          if (own.length) return playIds(own, `more from ${name}`, ctx);
+          const online = await onlineSongs(name, { country: settings.discoveryCountry, artistName: name });
+          const ids = online.ids.filter((id) => id !== current.id);
+          return ids.length ? playIds(ids, `more from ${name}`, ctx) : reply(`I couldn’t find more songs by ${name} just now.`, { voice, ...meta });
+        }
+        case 'navigate': {
+          let path = PAGE_PATHS[params.page] ?? null;
+          let label = params.page;
+          if (params.page === 'queue') {
+            dispatch(playerActions.setQueueOpen(true));
+            return reply('Here’s your queue.', { voice: false, ...meta });
+          }
+          if (params.page === 'artist' || params.page === 'movie') {
+            const kind = params.page === 'movie' ? 'movie' : 'artist';
+            const [hit] = engine.fuzzyFind(params.query ?? '', { kinds: [kind], min: FUZZY.ask });
+            if (!hit) return reply(`I couldn’t find a ${kind === 'movie' ? 'film' : 'singer'} called “${params.query}”.`, { voice, ...meta });
+            path = `/${kind}/${hit.id}`;
+            label = hit.name;
+          }
+          if (!path) return reply('I can’t open that page.', { voice, ...meta });
+          navigateTo(path);
+          return reply(say(language, `Opening ${label}.`, `${label} khol raha hoon.`), { voice: false, ...meta, link: { to: path, label: 'Open' } });
+        }
+        case 'confirm':
+          return reply('There’s nothing to confirm right now. Ask me for a song, a singer or a mood.', { voice, ...meta });
         case 'help':
           return reply(`Here are things you can say: ${HELP.join(' · ')}`, { voice: false, ...meta });
         default:
           return reply('Sorry, I did not catch that. Try “play Atif Aslam” or “next song”.', { voice, ...meta });
       }
     },
-    [addCurrentTo, createPlaylistFrom, dispatch, playArtist, playIds, playOption, playShelf, reply, store],
+    [addCurrentTo, createPlaylistFrom, dispatch, playArtist, playFromYouTube, playIds, playOption, playShelf, playTarget, reply, store],
   );
 
   /**

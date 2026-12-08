@@ -1,5 +1,5 @@
 import { validateTrack } from '@sk/api-contracts';
-import { decadeOf, LANGUAGES_BY_ID, normalize } from '@sk/shared';
+import { decadeOf, LANGUAGES_BY_ID, normalize, slugify } from '@sk/shared';
 import { unpackArtwork, unpackTrackMedia } from './mediaPack.js';
 
 const MOVIE_ALIASES = {
@@ -256,6 +256,28 @@ export function createCatalogue({ provider, people, tracks, movies, albums, feat
     getPlaylist: (id) => playlistMap.get(id) ?? null,
     allTracks: () => [...trackMap.values()],
     allMovies: () => movieList.filter((m) => m.trackIds.length > 0),
+    /** Heroes and heroines: the cast of the catalogue's films, with the songs from those films. */
+    allActors() {
+      const byId = new Map();
+      for (const m of movieList) {
+        if (!m.trackIds.length) continue;
+        for (const name of m.cast ?? []) {
+          const id = slugify(name);
+          const actor = byId.get(id) ?? { id, name, movieIds: [], trackIds: [] };
+          actor.movieIds.push(m.id);
+          actor.trackIds.push(...m.trackIds.filter((t) => !actor.trackIds.includes(t)));
+          byId.set(id, actor);
+        }
+      }
+      return [...byId.values()].sort((a, b) => b.trackIds.length - a.trackIds.length || a.name.localeCompare(b.name));
+    },
+    getActor(id) {
+      return catalogue.allActors().find((a) => a.id === id) ?? null;
+    },
+    /** Hindi film songs released in one year, most popular first ("Bollywood best of 2013"). */
+    yearTracks(year, { language = 'hindi' } = {}) {
+      return [...trackMap.values()].filter((t) => t.year === year && (!language || t.language === language)).sort(byPopularity);
+    },
     allAlbums: () => [...albumMap.values()],
     allPlaylists: () => [...playlistMap.values()],
     /** Performers with at least one track, featured first. */

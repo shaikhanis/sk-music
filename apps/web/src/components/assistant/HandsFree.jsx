@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Mic, MicOff, Volume2 } from 'lucide-react';
 import { useAssistant } from '../../features/assistant/useAssistant.js';
@@ -43,6 +43,31 @@ export function HandsFreeManager() {
     [dispatch],
   );
   return null;
+}
+
+/**
+ * What SK heard, and what it did, for a few seconds after a spoken command: the listener always
+ * sees how SK understood them (speech recognisers mishear names).
+ */
+export function HeardChip({ showForMs = 8000 }) {
+  const heard = useSelector((s) => [...s.assistant.messages].reverse().find((m) => m.role === 'user' && m.via === 'voice') ?? null);
+  const answer = useSelector((s) => {
+    const list = s.assistant.messages;
+    const i = heard ? list.findIndex((m) => m.id === heard.id) : -1;
+    return i >= 0 ? list.slice(i + 1).find((m) => m.role === 'sk') ?? null : null;
+  });
+  const [expiredId, setExpiredId] = useState(null);
+  useEffect(() => {
+    if (!heard?.id) return undefined;
+    const t = setTimeout(() => setExpiredId(heard.id), Math.max(0, (heard.at ?? 0) + showForMs - Date.now()));
+    return () => clearTimeout(t);
+  }, [heard?.id, heard?.at, showForMs]);
+  if (!heard || expiredId === heard.id) return null;
+  return (
+    <p className="sk-heard-chip" role="status" aria-live="polite" title={answer?.text ?? ''}>
+      <span className="sk-heard-chip__label">SK heard</span> “{heard.text}”{answer ? <span className="sk-heard-chip__answer"> · {answer.text}</span> : null}
+    </p>
+  );
 }
 
 /** Visible whenever the microphone may be in use for hands-free, with a one-tap off switch. */

@@ -1,5 +1,6 @@
 import { Suspense, useEffect } from 'react';
-import { Outlet, ScrollRestoration } from 'react-router-dom';
+import { Outlet, ScrollRestoration, useNavigate } from 'react-router-dom';
+import { setNavigator } from '../../services/navigation.js';
 import { useSelector } from 'react-redux';
 import { NavRail } from './NavRail.jsx';
 import { TopBar } from './TopBar.jsx';
@@ -45,6 +46,8 @@ export function AppShell() {
   const panel = useSelector((s) => s.ui.nowPlayingPanel) && hasTrack;
   usePreferenceAttributes();
   useGlobalShortcuts();
+  const navigate = useNavigate();
+  useEffect(() => setNavigator(navigate), [navigate]);
   return (
     <div className={`sk-app ${hasTrack ? 'has-track' : ''} ${panel ? 'has-panel' : ''}`}>
       <a className="sk-skip-link" href="#main">

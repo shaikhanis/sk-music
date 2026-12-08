@@ -22,7 +22,7 @@ export const COMMAND_INTENTS = {
   // Conversation (added for the SK voice assistant). Each still maps to a fixed client action.
   wake: { params: [] }, // "SK" on its own: SK answers that it is listening
   stop: { params: [] }, // stop playback completely (pause keeps the place)
-  nowPlaying: { params: [] }, // "what is playing?"
+  nowPlaying: { params: ['aspect'] }, // "what is playing?" / "who sings this?" / "which movie is this from?"
   playIndex: { params: ['index'] }, // "play the second one" (0-based, from the last list SK showed)
   discover: { params: ['query', 'region', 'sort'] }, // "find new Pakistani songs": live search beyond the catalogue
   similar: { params: [] }, // "play something like this"
@@ -33,6 +33,14 @@ export const COMMAND_INTENTS = {
   queue: { params: ['query'] }, // "add Kesariya to the queue"
   recommend: { params: [] }, // "recommend something": SK's on-device recommender
   mood: { params: ['mood'] }, // "mood thoda sad hai": SK asks what kind of music would help
+  // Alexa-style voice control (added with the voice assistant upgrade). Still fixed client actions.
+  seek: { params: ['seconds'] }, // "forward 30 seconds" (+), "10 second peeche" (−)
+  restart: { params: [] }, // "play it again", "shuru se"
+  clearQueue: { params: [] }, // "clear the queue"
+  playNext: { params: ['query'] }, // "play Kesariya next"
+  navigate: { params: ['page', 'query'] }, // "open settings", "Arijit Singh ka page kholo"
+  sameArtist: { params: [] }, // "next song by the same singer"
+  confirm: { params: ['answer'] }, // "yes" / "haan" / "no" / "nahi" to "Did you say Kesariya?"
   help: { params: [] },
   unknown: { params: ['reason'] },
 };
@@ -40,6 +48,8 @@ export const COMMAND_INTENTS = {
 const REPEAT_MODES = ['off', 'all', 'one'];
 export const DISCOVER_REGIONS = ['any', 'indian', 'pakistani', 'regional', 'international'];
 const VOLUME_DIRECTIONS = ['up', 'down', 'set'];
+export const NAV_PAGES = ['home', 'search', 'explore', 'library', 'playlists', 'liked', 'history', 'settings', 'artist', 'movie', 'actors', 'queue', 'free', 'assistant'];
+const NOW_PLAYING_ASPECTS = ['song', 'singer', 'movie'];
 const FILTER_KEYS = ['mood', 'language', 'genre', 'decade', 'yearFrom', 'yearTo', 'artistId', 'movieId', 'composerId'];
 
 /**
@@ -57,6 +67,10 @@ export function validateCommand(command) {
   }
   if (params.mode !== undefined && !REPEAT_MODES.includes(params.mode)) errors.push('repeat mode is invalid');
   if (params.direction !== undefined && !VOLUME_DIRECTIONS.includes(params.direction)) errors.push('volume direction is invalid');
+  if (params.seconds !== undefined && !(Number.isInteger(params.seconds) && params.seconds !== 0 && Math.abs(params.seconds) <= 600)) errors.push('seconds must be a non-zero integer from -600 to 600');
+  if (params.page !== undefined && !NAV_PAGES.includes(params.page)) errors.push('page is invalid');
+  if (params.answer !== undefined && !['yes', 'no'].includes(params.answer)) errors.push('answer must be yes or no');
+  if (params.aspect !== undefined && !NOW_PLAYING_ASPECTS.includes(params.aspect)) errors.push('aspect is invalid');
   if (params.level !== undefined && !(Number.isFinite(params.level) && params.level >= 0 && params.level <= 1)) {
     errors.push('volume level must be between 0 and 1');
   }
