@@ -77,6 +77,8 @@ The accounts spec was not run live, for the same reason.
 
 **Mobile round, against the live site after deploying commit f322008:** `PW_BASE_URL=https://sk-music-plum.vercel.app npx playwright test` with the mobile, mobile-autoplay, playback, smoke and responsive specs: **58 of 58 pass**, including the live iPhone-style tap-to-start test. It was this live run that found the missed "buffering" state, fixed in f322008.
 
+**Second mobile round, against the live site after deploying commit 94e2447:** the mobile, mobile-autoplay, player, playback, smoke and responsive specs: **63 of 63 pass**. The live CSS keeps the standard `backdrop-filter`.
+
 ## Defects found in the second mobile round and fixed
 
 1. **Every frosted-glass bar lost its blur on Android.** The production CSS minifier kept only `-webkit-backdrop-filter` when it came after `backdrop-filter`, and Chrome ignores the prefixed one, so text scrolling under the tab bar, the player and the top bar showed through. The order is swapped everywhere and `test/css.test.js` guards it.
