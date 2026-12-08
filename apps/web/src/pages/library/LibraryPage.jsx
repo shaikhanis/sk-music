@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { selectSignedIn } from '../../features/auth/authSlice.js';
 import { Bookmark, Heart, History, ListMusic, Plus, Search, Trash2, Upload, Users } from 'lucide-react';
 import { MediaCard, ArtistCard, MovieCard } from '../../components/media/Cards.jsx';
+import { PlaylistCover } from '../../components/artwork/Artwork.jsx';
 import { Button, IconButton } from '../../components/ui/Button.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { DemoNotice, EmptyState, TabPanel, Tabs } from '../../components/ui/Primitives.jsx';
@@ -11,7 +12,7 @@ import { libraryActions } from '../../features/library/librarySlice.js';
 import { showToast } from '../../features/ui/uiSlice.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { catalogue } from '../../services/engine.js';
-import { relativeTime } from '../../utils/media.js';
+import { relativeTime, trackArtwork } from '../../utils/media.js';
 
 function CreatePlaylistModal({ open, onClose }) {
   const signedIn = useSelector(selectSignedIn);
@@ -133,8 +134,8 @@ export default function LibraryPage() {
                   key={p.id}
                   to={`/playlist/${p.id}`}
                   seed={p.id}
+                  cover={<PlaylistCover seed={p.id} trackIds={p.trackIds} artworkOf={trackArtwork} />}
                   title={p.name}
-                  showArtTitle
                   subtitle={`${p.trackIds.length} songs · updated ${relativeTime(p.updatedAt)}`}
                   trackIds={p.trackIds}
                   context={{ type: 'user-playlist', id: p.id, label: p.name }}

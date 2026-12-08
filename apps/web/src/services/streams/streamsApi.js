@@ -32,4 +32,33 @@ export function createStreamsApi({ fetchImpl } = {}) {
   };
 }
 
+/**
+ * Discovery beyond the SK catalogue (Apple metadata, Wikipedia artist data) through SK's own
+ * /api/discover function. Successful answers are kept for the session, and identical requests in
+ * flight are shared, so pages and the assistant never ask twice.
+ */
+export function createDiscoverApi({ fetchImpl, maxEntries = 120 } = {}) {
+  const cache = new Map();
+  const get = (path) => {
+    if (cache.has(path)) return cache.get(path);
+    const p = getJson(path, { fetchImpl, timeoutMs: 15_000 }).then((res) => {
+      if (!res.ok) cache.delete(path); // a failure is retried next time
+      return res;
+    });
+    cache.set(path, p);
+    if (cache.size > maxEntries) cache.delete(cache.keys().next().value);
+    return p;
+  };
+  return {
+    search: (q, { country = 'IN', limit = 30 } = {}) => get(`/api/discover/search?${qs({ q: q.slice(0, 120), country, limit })}`),
+    shelf: (id) => get(`/api/discover/shelf?${qs({ id })}`),
+    album: (id, country = 'IN') => get(`/api/discover/album?${qs({ id, country })}`),
+    artist: (id, country = 'IN') => get(`/api/discover/artist?${qs({ id, country })}`),
+    artistInfo: (name) => get(`/api/discover/artist-info?${qs({ name: name.slice(0, 120) })}`),
+    health: () => getJson('/api/health/providers', { fetchImpl, timeoutMs: 20_000 }),
+  };
+}
+
+export const discoverApi = createDiscoverApi();
+
 export const streamsApi = createStreamsApi();

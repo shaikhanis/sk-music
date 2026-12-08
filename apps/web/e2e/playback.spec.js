@@ -116,7 +116,7 @@ test.describe('official YouTube embedded player (live)', () => {
       // The full-screen sheet animates in; under parallel load the last re-measure can take a while.
     }, { timeout: 15_000 }).toBe(true);
     expect(await stage.locator('iframe').getAttribute('id')).toBe(iframeId);
-    await expect(page.getByRole('complementary', { name: 'Playback source' })).toContainText('YouTube Terms of Service');
+    await expect(page.getByRole('dialog').getByLabel('Playback source')).toContainText('YouTube Terms of Service');
     await page.keyboard.press('Escape');
 
     // Closing the YouTube player stops playback (never plays hidden).
@@ -178,7 +178,7 @@ test.describe('no authorised source', () => {
     expect(await page.locator('iframe').count()).toBe(0);
 
     await dock.getByRole('button', { name: 'Open full-screen player', exact: true }).click();
-    const panel = page.getByRole('complementary', { name: 'Playback source' });
+    const panel = page.getByRole('dialog').getByLabel('Playback source');
     await expect(panel).toContainText('No streaming provider is connected');
     await expect(panel).toContainText('never plays a different recording');
     await page.keyboard.press('Escape');

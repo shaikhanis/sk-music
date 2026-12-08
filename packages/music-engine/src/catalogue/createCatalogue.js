@@ -1,5 +1,6 @@
 import { validateTrack } from '@sk/api-contracts';
 import { decadeOf, LANGUAGES_BY_ID, normalize } from '@sk/shared';
+import { unpackArtwork, unpackTrackMedia } from './mediaPack.js';
 
 const MOVIE_ALIASES = {
   ddlj: ['ddlj'],
@@ -32,7 +33,11 @@ const topKeys = (map, limit, exclude) =>
  * Relationships (artist ↔ movie ↔ album ↔ composer ↔ lyricist) are derived from track
  * credits, so pages never disagree with the underlying tracks.
  */
-export function createCatalogue({ provider, people, tracks, movies, albums, featuredArtists, playlists }) {
+export function createCatalogue({ provider, people, tracks, movies, albums, featuredArtists, playlists, media = null }) {
+  // Real artwork, previews and photos from scripts/enrich-catalogue.mjs (Apple and Wikipedia).
+  const trackMedia = media?.tracks ?? {};
+  const movieArt = media?.movies ?? {};
+  const artistPhotos = media?.artists ?? {};
   const movieMap = new Map();
   const albumMap = new Map();
   const artistMap = new Map();
@@ -45,6 +50,7 @@ export function createCatalogue({ provider, people, tracks, movies, albums, feat
       ...movie,
       albumId: `${movie.id}-ost`,
       aliases: MOVIE_ALIASES[movie.id] ?? [],
+      artwork: unpackArtwork(movieArt[movie.id]), // official soundtrack cover (Apple), or null
       trackIds: [],
       composerIds: [],
       singerIds: [],
@@ -78,6 +84,7 @@ export function createCatalogue({ provider, people, tracks, movies, albums, feat
       origin: featured?.origin ?? null,
       note: featured?.note ?? null,
       similarIds: (featured?.similar ?? []).filter((sid) => sid in people),
+      photo: typeof artistPhotos[id] === 'string' && /^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(artistPhotos[id]) ? artistPhotos[id] : null,
       trackIds: [],
       composedTrackIds: [],
       writtenTrackIds: [],
@@ -100,7 +107,11 @@ export function createCatalogue({ provider, people, tracks, movies, albums, feat
       decade: decadeOf(raw.year),
       artist: raw.artistIds.map((id) => artistMap.get(id)?.name).filter(Boolean).join(', ') || 'Unknown artist',
       album: null, // filled in below once the album or soundtrack is known
-      artwork: null, // SK generates original artwork; no licensed images are held
+      // Official cover art matched in Apple's catalogue, or null (SK then draws its own cover).
+      artwork: unpackTrackMedia(trackMedia[raw.id])?.artwork ?? null,
+      // Apple's 30-second preview of the SAME recording, used only when no full-length source exists.
+      preview: unpackTrackMedia(trackMedia[raw.id])?.preview ?? null,
+      appleUrl: unpackTrackMedia(trackMedia[raw.id])?.appleUrl ?? null,
       duration: raw.durationSec,
       playbackType: 'none',
       playbackAvailability: 'requires_resolution',
@@ -153,7 +164,11 @@ export function createCatalogue({ provider, people, tracks, movies, albums, feat
   }
 
   for (const [id, album] of albumMap) {
-    if (album.trackIds.length === 0) albumMap.delete(id);
+    if (album.trackIds.length === 0) {
+      albumMap.delete(id);
+      continue;
+    }
+    album.artwork = (album.movieId ? movieMap.get(album.movieId)?.artwork : null) ?? album.trackIds.map((tid) => trackMap.get(tid)?.artwork).find(Boolean) ?? null;
   }
 
   // Collaborators: people who most often share credits with this artist.

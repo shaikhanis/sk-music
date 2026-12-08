@@ -12,12 +12,15 @@ These are deliberate boundaries of the current build. The app labels each of the
   - YouTube Data API quota (10,000 units a day by default) limits new lookups to about 95 a day before caching; each release sync uses about 101 units.
   - Jamendo's free API is for non-commercial use only.
   - Video owners can block embedding, and region restrictions apply.
-- **YouTube player must stay visible.** It cannot play in the background, when you switch apps, or with the screen locked. YouTube's terms forbid it for embedded players, and phone browsers pause the video themselves. SK will not work around this. What SK does: when you come back to the page, a song the browser paused carries on by itself. Background play needs YouTube's own app (YouTube Premium) or a licensed audio provider; the lock-screen controls in `mediaSession.js` already work for licensed audio (Jamendo).
+- **YouTube player must stay visible.** It cannot play in the background, when you switch apps, or with the screen locked. YouTube's terms forbid it for embedded players, and phone browsers pause the video themselves. SK will not work around this. What SK does: when you come back to the page, a song the browser paused carries on by itself. For music with the screen off, turn on **Settings › Audio › Prefer audio that keeps playing with the screen off**: SK then plays Apple's 30-second preview (a direct audio file) where one exists, with lock-screen controls. Full songs in the background need a licensed audio provider or a native app. Background playback on real phones has **not** been tested yet.
 - **iPhone (and other strict browsers) need one tap on the video** the first time. The app says *Tap ▶ on the video*; after that, later songs start on their own. Android Chrome usually starts without it.
 - **"Every song, new or old" needs `YOUTUBE_API_KEY`.** Without it, only the 163 curated catalogue songs and pasted YouTube links play. With it, any song can be searched (official uploads only), within YouTube's daily quota: about 95 searches a day before caching, unless Google grants more.
 - **Jamendo was not tested live**: this network blocks api.jamendo.com.
-- **Small, hand-entered catalogue** (182 tracks, 93 films). Unverifiable credits are left blank. It must be replaced by a licensed metadata source before a public launch.
-- **Generated artwork only.** No official covers, posters or artist photos.
+- **Small, hand-entered catalogue** (182 tracks, 93 films). Unverifiable credits are left blank. Beyond it, search, region pages and artist pages use Apple's public catalogue (iTunes Search API) for metadata, so songs, albums and artists from India, Pakistan and elsewhere can be found. That is metadata only: such a song plays in full only from an authorised source SK can find (an official YouTube upload, which needs `YOUTUBE_API_KEY` for search), otherwise as Apple's 30-second preview, otherwise not at all.
+- **Apple previews are 30 seconds.** They are labelled *Preview · 30 s* in the player, the queue and the source panel, link to the full song on Apple Music, and are never presented as the full song. Apple's terms allow previews for promoting the music; a commercial launch should confirm the use with Apple (or move to a licensed streaming partner).
+- **Apple's catalogue API is rate-limited** to about 20 requests a minute per IP. SK caches answers on the server (12 hours) and at the CDN, and shelves load only when scrolled into view; a busy minute shows *Apple’s catalogue is busy* and a retry button.
+- **Artwork and photos.** 157 of 182 catalogue songs and 90 of 93 films have Apple cover art; the rest keep SK's generated covers. 125 artists have a freely licensed Wikimedia Commons photo with its credit; others show a monogram. Matches were made by a strict matcher and spot-checked (12 of 12 correct), but a wrong match is still possible. Re-run `node scripts/enrich-catalogue.mjs` to refresh.
+- **Some networks block Apple's image CDN** (`mzstatic.com`), for example corporate DNS filters. Covers then fall back to generated art. This happened on the development network, so cover art was verified by URL and API response there, not on screen.
 - **"Keep playing similar songs" picks from the SK catalogue only** (182 songs, 4 of them Punjabi), so in a long session it starts repeating earlier songs. With `YOUTUBE_API_KEY` it can also pick catalogue songs that have no verified upload yet, but it does not search YouTube for new songs (that would use up the daily quota).
 - **"Trending" and "latest"** come from editorial scores and release years, not live listening data.
 
@@ -37,7 +40,9 @@ These are deliberate boundaries of the current build. The app labels each of the
 - **Real speech recognition was not machine-tested.** Tests use a stand-in that fires the same browser events.
 - **Hindi:** the browser returns Devanagari. Command words are understood directly, and names are transliterated for search. Unusual spellings may not match.
 - **OpenAI interpretation** needs `OPENAI_API_KEY`. Without it, the on-device rule parser is used.
-- **Replies are text only.** SK does not speak its answers.
+- **Spoken replies use the device's voices** (`speechSynthesis`). Quality and the Hindi voice depend on the phone or computer; some devices have no Hindi voice and read Devanagari poorly.
+- **"Hey SK" works only while the SK tab is open and visible.** Browsers stop the microphone in the background or with the screen locked, and Chrome and Edge send what the microphone hears to their speech service while hands-free is on. A true always-on wake word needs a native app. See [VOICE_AND_WAKE_WORD.md](VOICE_AND_WAKE_WORD.md).
+- **No lyrics.** SK shows lyrics only from a licensed lyrics provider, and none is connected.
 
 ## Family and admin
 

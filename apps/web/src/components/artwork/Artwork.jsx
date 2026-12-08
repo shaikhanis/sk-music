@@ -1,10 +1,11 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { hashString, initials } from '@sk/shared';
 
 /**
- * Procedurally generated, original artwork. The demo catalogue holds no licensed images,
- * so every cover, poster and portrait is drawn from a deterministic seed — the same item
- * always looks the same, and nothing imitates real album art.
+ * Artwork. Real images come first: official cover art from Apple (matched to the exact recording)
+ * and freely licensed artist photos from Wikipedia. When there is no image, or it fails to load,
+ * SK draws an original cover from a deterministic seed, so nothing is ever blank and nothing
+ * imitates a real cover or a real person.
  */
 const MOTIFS = ['rings', 'waves', 'grid', 'sun', 'vinyl', 'bars'];
 
@@ -73,6 +74,13 @@ function Motif({ type, tilt }) {
   }
 }
 
+/** An image that hides itself when it fails, leaving the generated art underneath. */
+function SafeImage({ src, className, alt = '' }) {
+  const [failed, setFailed] = useState(null);
+  if (!src || failed === src) return null;
+  return <img className={className} src={src} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(src)} />;
+}
+
 /** Square cover for tracks, albums, playlists and mixes. */
 export const Artwork = memo(function Artwork({ seed, title, label, src = null, size = 'md', rounded = 'md', showTitle = false, className = '' }) {
   const p = paletteFor(seed ?? title ?? 'sk');
@@ -88,18 +96,21 @@ export const Artwork = memo(function Artwork({ seed, title, label, src = null, s
         <Motif type={p.motif} tilt={p.tilt} />
       </svg>
       {/* Provider artwork (licensed thumbnail) is shown only when the source supplies it. */}
-      {src && <img className="sk-art__img" src={src} alt="" loading="lazy" decoding="async" />}
+      <SafeImage className="sk-art__img" src={src} />
       {showTitle && title && !src && <span className="sk-art__title">{title}</span>}
     </div>
   );
 });
 
-/** Circular artist portrait with a monogram — no photos of real people are used. */
-export const ArtistPortrait = memo(function ArtistPortrait({ id, name, size = 'md', className = '' }) {
+/**
+ * Circular artist portrait: a freely licensed photo (Wikipedia/Wikimedia Commons) when one exists,
+ * otherwise a monogram. SK never shows a generated or lookalike face.
+ */
+export const ArtistPortrait = memo(function ArtistPortrait({ id, name, src = null, size = 'md', className = '' }) {
   const p = paletteFor(`artist-${id}`);
   return (
     <div
-      className={`sk-portrait sk-portrait--${size} ${className}`}
+      className={`sk-portrait sk-portrait--${size} ${src ? 'has-photo' : ''} ${className}`}
       style={{ background: `radial-gradient(circle at 30% 25%, hsl(${p.b} 85% 66%), hsl(${p.a} 75% 45%) 45%, hsl(${p.c} 60% 18%))` }}
       aria-hidden="true"
     >
@@ -108,6 +119,7 @@ export const ArtistPortrait = memo(function ArtistPortrait({ id, name, size = 'm
         <circle cx="50" cy="50" r="38" />
       </svg>
       <span className="sk-portrait__mono">{initials(name)}</span>
+      <SafeImage className="sk-portrait__img" src={src} />
     </div>
   );
 });
@@ -126,9 +138,35 @@ export const MoviePoster = memo(function MoviePoster({ movie, size = 'md', class
           <Motif type={p.motif} tilt={p.tilt} />
         </g>
       </svg>
+      {movie.artwork && (
+        <span className="sk-poster__cover">
+          <SafeImage className="sk-poster__img" src={movie.artwork} />
+        </span>
+      )}
       <span className="sk-poster__year">{movie.year}</span>
       <span className="sk-poster__title">{movie.title}</span>
       <span className="sk-poster__foot">Original Soundtrack</span>
+    </div>
+  );
+});
+
+/**
+ * Playlist cover: a 2×2 mosaic of its first four covers when they exist, else the first cover,
+ * else SK's generated art.
+ */
+export const PlaylistCover = memo(function PlaylistCover({ seed, trackIds = [], artworkOf, size = 'md', rounded = 'md', className = '' }) {
+  const covers = [];
+  for (const id of trackIds) {
+    const a = artworkOf ? artworkOf(id) : null;
+    if (a && !covers.includes(a)) covers.push(a);
+    if (covers.length === 4) break;
+  }
+  if (covers.length < 4) return <Artwork seed={seed} src={covers[0] ?? null} size={size} rounded={rounded} className={className} />;
+  return (
+    <div className={`sk-art sk-art--${size} sk-art--r-${rounded} sk-art--mosaic ${className}`} aria-hidden="true">
+      {covers.map((c) => (
+        <SafeImage key={c} className="sk-art__tile" src={c} />
+      ))}
     </div>
   );
 });

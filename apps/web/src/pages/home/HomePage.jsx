@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Gem, Mic, Play, Sparkles } from 'lucide-react';
 import { DECADES, GENRES, LANGUAGES, MOODS, MOODS_BY_ID } from '@sk/shared';
-import { AssistantOrb } from '../../components/assistant/AssistantOrb.jsx';
-import { Artwork } from '../../components/artwork/Artwork.jsx';
+import { Artwork, PlaylistCover } from '../../components/artwork/Artwork.jsx';
+import { DiscoverShelf } from '../../components/discover/Discover.jsx';
 import { ArtistCard, CardPlayButton, MediaCard, MovieCard } from '../../components/media/Cards.jsx';
 import { DecadeTile, GenreTile, LanguageTile, MoodTile, MOOD_ICONS } from '../../components/media/CollectionTiles.jsx';
 import { ArtistLinks } from '../../components/media/ArtistLinks.jsx';
@@ -20,33 +20,34 @@ import { uiActions } from '../../features/ui/uiSlice.js';
 import { useTrackActions } from '../../hooks/useTrackActions.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { catalogue, engine } from '../../services/engine.js';
-import { artSeed, greeting, relativeTime } from '../../utils/media.js';
+import { artSeed, greeting, relativeTime, trackArtwork } from '../../utils/media.js';
 
-const HERO_PROMPTS = ['Play something beautiful', 'Kishore Kumar romantic songs', 'Music from Rockstar', '90s Bollywood hits'];
+const HERO_PROMPTS = ['Play something peaceful', 'Atif Aslam latest songs', 'Coke Studio Pakistan', '90s Bollywood hits'];
+const REGIONS = [
+  { to: '/music/indian', title: 'Indian', sub: 'Bollywood and classics' },
+  { to: '/music/pakistani', title: 'Pakistani', sub: 'Coke Studio, pop, sufi' },
+  { to: '/music/regional', title: 'Regional', sub: 'Punjabi, Tamil, Telugu, more' },
+  { to: '/music/international', title: 'International', sub: 'Pop, rock, hip-hop' },
+];
 const QUICK_MOODS = ['romantic', 'happy', 'relax', 'party', 'focus', 'sad', 'travel'];
 
 function Hero() {
   const dispatch = useDispatch();
   const { displayName, currentMood } = useSelector((s) => s.settings);
-  const isPlaying = useSelector((s) => s.player.isPlaying);
   const { run } = useAssistant();
   const ask = (prompt) => {
     run(prompt);
     dispatch(uiActions.setAssistantOpen(true));
   };
   return (
-    <section className="sk-home-hero" aria-labelledby="home-hero-title">
-      <div className="sk-home-hero__bg" aria-hidden="true" />
-      <div className="sk-home-hero__copy">
-        <p className="sk-eyebrow">
+    <section className="sk-home-welcome" aria-labelledby="home-hero-title">
+      <div className="sk-home-welcome__copy">
+        <h1 id="home-hero-title" className="sk-home-welcome__title">
           {greeting()}, {displayName}
-        </p>
-        <h1 id="home-hero-title" className="sk-home-hero__title">
-          Hey, what would you like to listen to today?
         </h1>
-        <p className="sk-home-hero__sub">Say a song, a singer, a film, a decade or simply how you feel. SK understands English, Hindi and Hinglish.</p>
+        <p className="sk-home-welcome__sub">What would you like to hear? Ask SK in English, Hindi or Hinglish.</p>
         <div className="sk-home-hero__cta">
-          <Button variant="glow" size="lg" icon={Mic} onClick={() => dispatch(uiActions.setAssistantOpen(true))}>
+          <Button variant="primary" icon={Mic} onClick={() => dispatch(uiActions.setAssistantOpen(true))}>
             Talk to SK
           </Button>
           <div className="sk-home-hero__search">
@@ -74,9 +75,6 @@ function Hero() {
           </div>
         </div>
       </div>
-      <button type="button" className="sk-home-hero__orb" onClick={() => dispatch(uiActions.setAssistantOpen(true))} aria-label="Open SK AI assistant">
-        <AssistantOrb size={220} active={isPlaying} />
-      </button>
     </section>
   );
 }
@@ -97,7 +95,7 @@ function ContinueListening() {
             if (!track) return null;
             return (
               <article key={trackId} className="sk-resume-card">
-                <Artwork seed={artSeed(track)} size="sm" rounded="sm" />
+                <Artwork seed={artSeed(track)} src={trackArtwork(track)} size="sm" rounded="sm" />
                 <div className="sk-resume-card__text">
                   <h3 className="sk-resume-card__title sk-truncate">{track.title}</h3>
                   <p className="sk-resume-card__sub sk-truncate">
@@ -133,7 +131,7 @@ function MoodRow() {
       <Carousel label={`${mood.label} picks`}>
         {trackIds.slice(0, 12).map((id) => {
           const t = catalogue.getTrack(id);
-          return <MediaCard key={id} to={t.movieId ? `/movie/${t.movieId}` : t.albumId ? `/album/${t.albumId}` : `/artist/${t.artistIds[0]}`} seed={artSeed(t)} title={t.title} subtitle={catalogue.names(t.artistIds).join(', ')} trackIds={[id, ...trackIds.filter((x) => x !== id)]} context={{ type: 'mood-track', id, label: `${mood.label} mood` }} />;
+          return <MediaCard key={id} to={t.movieId ? `/movie/${t.movieId}` : t.albumId ? `/album/${t.albumId}` : `/artist/${t.artistIds[0]}`} seed={artSeed(t)} src={trackArtwork(t)} title={t.title} subtitle={catalogue.names(t.artistIds).join(', ')} trackIds={[id, ...trackIds.filter((x) => x !== id)]} context={{ type: 'mood-track', id, label: `${mood.label} mood` }} />;
         })}
       </Carousel>
     </Section>
@@ -151,10 +149,10 @@ function MadeForYou() {
     [likedTrackIds, history, followedArtistIds, preferredLanguages, personalised],
   );
   return (
-    <Section id="made-for-you" eyebrow={personalised ? 'From your likes, follows and listening' : 'Personalisation is off — showing general mixes'} title="Made For You" tone="made">
+    <Section id="made-for-you" eyebrow={personalised ? 'Algorithmic · from your likes, follows and listening' : 'Algorithmic · personalisation is off, showing general mixes'} title="Made For You" action="See all" actionTo="/made-for-you" tone="made">
       <Carousel label="Made for you" itemWidth="var(--sk-card-w-lg, 200px)">
         {mixes.map((mix) => (
-          <MediaCard key={mix.id} to={`/mix/${mix.id}`} seed={mix.seed} title={mix.title} subtitle={mix.subtitle} trackIds={mix.trackIds} context={{ type: 'mix', id: mix.id, label: mix.title }} showArtTitle badge="Mix" />
+          <MediaCard key={mix.id} to={`/mix/${mix.id}`} seed={mix.seed} cover={<PlaylistCover seed={mix.seed} trackIds={mix.trackIds} artworkOf={trackArtwork} />} title={mix.title} subtitle={mix.subtitle} trackIds={mix.trackIds} context={{ type: 'mix', id: mix.id, label: mix.title }} badge="Mix" />
         ))}
       </Carousel>
     </Section>
@@ -177,7 +175,7 @@ function Trending() {
               {String(i + 1).padStart(2, '0')}
             </span>
             <button type="button" className="sk-trending__art" onClick={() => playList(ids, i, { type: 'trending', id: 'home', label: 'Trending Now' })} aria-label={`Play ${t.title}`}>
-              <Artwork seed={artSeed(t)} size="sm" rounded="sm" />
+              <Artwork seed={artSeed(t)} src={trackArtwork(t)} size="sm" rounded="sm" />
               <Play size={18} fill="currentColor" className="sk-trending__play" aria-hidden="true" />
             </button>
             <div className="sk-trending__text">
@@ -204,6 +202,7 @@ function LatestReleases() {
             key={t.id}
             to={t.movieId ? `/movie/${t.movieId}` : t.albumId ? `/album/${t.albumId}` : `/artist/${t.artistIds[0]}`}
             seed={artSeed(t)}
+            src={trackArtwork(t)}
             title={t.title}
             subtitle={`${catalogue.names(t.artistIds).join(', ')}`}
             badge={String(t.year)}
@@ -304,12 +303,25 @@ export default function HomePage() {
     <div className="sk-page sk-home">
       <Hero />
       <ContinueListening />
-      <MoodRow />
+      <DiscoverShelf shelfId="bollywood-new" eyebrow="New releases · editorial, from Apple’s catalogue" />
       <MadeForYou />
+      <MoodRow />
+      <Section id="home-regions" eyebrow="India, Pakistan and the world" title="Explore by region" tone="regions">
+        <div className="sk-region-tiles">
+          {REGIONS.map((r) => (
+            <Link key={r.to} to={r.to} className="sk-region-tile">
+              <span className="sk-region-tile__title">{r.title}</span>
+              <span className="sk-region-tile__sub">{r.sub}</span>
+            </Link>
+          ))}
+        </div>
+      </Section>
+      <DiscoverShelf shelfId="coke-studio-pakistan" />
       <Trending />
       <LatestReleases />
       <SingerUniverse />
       <MovieMusic />
+      <DiscoverShelf shelfId="punjabi-new" />
       <Section id="decades" eyebrow="Travel through time" title="Music By Decade" tone="decades">
         <div className="sk-decades">
           {DECADES.map((d) => (
@@ -341,7 +353,7 @@ export default function HomePage() {
       {flags.hiddenGems && <HiddenGems />}
       <Recommendations />
       <p className="sk-home__footnote">
-        SK Music Universe · preview. Catalogue metadata is a demo set and SK holds no audio rights: songs play only from authorised sources (official YouTube uploads or licensed audio), otherwise they show as unavailable. <Link className="sk-link" to="/settings">Learn more in Settings</Link>.
+        SK Music holds no audio rights of its own. Songs play only from authorised sources: official YouTube uploads, licensed audio, or Apple’s labelled 30-second previews. Song details and cover art come from Apple and artist photos from Wikimedia Commons, credited where shown. <Link className="sk-link" to="/settings">Learn more in Settings</Link>.
       </p>
     </div>
   );

@@ -7,6 +7,10 @@ const PROVIDER_KIND = { youtube: 'YouTube', jamendo: 'Jamendo' };
 
 export function sourceOf(track) {
   if (!track) return null;
+  if (track.provider === 'itunes') {
+    const id = track.refs?.collectionId;
+    return { label: track.movieTitle ?? track.album ?? 'Single', to: id ? `/discover/album/${id}` : null, kind: track.movieTitle ? 'Film' : 'Album' };
+  }
   if (PROVIDER_KIND[track.provider]) {
     const label = track.album ?? track.sourceMeta?.channelTitle ?? PROVIDER_KIND[track.provider];
     return { label, to: null, kind: PROVIDER_KIND[track.provider] };
@@ -42,3 +46,19 @@ export function greeting(date = new Date()) {
   if (h < 21) return 'Good evening';
   return 'Good night';
 }
+
+/** Best real cover for a track: its own, its album's, or its film's soundtrack cover (null if none). */
+export function trackArtwork(idOrTrack) {
+  const t = typeof idOrTrack === 'string' ? catalogue.getTrack(idOrTrack) : idOrTrack;
+  if (!t) return null;
+  return t.artwork ?? (t.albumId ? catalogue.getAlbum(t.albumId)?.artwork : null) ?? (t.movieId ? catalogue.getMovie(t.movieId)?.artwork : null) ?? null;
+}
+
+/** Display string for a track's artists, for catalogue and provider tracks alike. */
+export const trackArtists = (t) => (t?.artistIds?.length ? catalogue.names(t.artistIds).join(', ') : t?.artist ?? '');
+
+/** True when the active source is Apple's 30-second preview. */
+export const isPreviewSource = (sourceId) => typeof sourceId === 'string' && sourceId.startsWith('itunes-preview:');
+
+/** Where an Apple song leads: its album (or film soundtrack) page in SK. */
+export const discoverAlbumPath = (t) => (t?.refs?.collectionId ? `/discover/album/${t.refs.collectionId}` : null);

@@ -9,7 +9,7 @@ import { TrackMenu } from './TrackMenu.jsx';
 import { useTrackActions } from '../../hooks/useTrackActions.js';
 import { selectCurrentTrackId } from '../../features/player/playerSlice.js';
 import { catalogue } from '../../services/engine.js';
-import { artSeed, sourceOf } from '../../utils/media.js';
+import { artSeed, sourceOf, trackArtwork } from '../../utils/media.js';
 import { SourceBadge } from '../player/SourceInfo.jsx';
 
 export function Equalizer({ playing }) {
@@ -38,9 +38,16 @@ const TrackRow = memo(function TrackRow({ track, position, isCurrent, isPlaying,
         </button>
       </div>
       <div className="sk-track__main">
-        {showArt && <Artwork seed={artSeed(track)} src={track.artwork} size="sm" rounded="sm" />}
+        {showArt && <Artwork seed={artSeed(track)} src={trackArtwork(track)} size="sm" rounded="sm" />}
         <div className="sk-track__titles">
-          <span className="sk-track__title sk-truncate">{track.title}</span>
+          <span className="sk-track__title sk-truncate">
+            {track.title}
+            {track.explicit && (
+              <abbr className="sk-explicit" title="Explicit">
+                E
+              </abbr>
+            )}
+          </span>
           <span className="sk-track__artists sk-truncate">
             {track.playbackType && track.playbackType !== 'none' && <SourceBadge playbackType={track.playbackType} className="sk-track__badge" />} <ArtistLinks ids={track.artistIds} fallback={track.artist} />
           </span>

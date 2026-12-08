@@ -250,8 +250,8 @@
   height: 46px;
   border: 0;
   border-radius: 50%;
-  background: var(--sk-gradient-signature);
-  color: #fff;
+  background: var(--sk-accent);
+  color: var(--sk-on-accent);
   box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.7);
   cursor: pointer;
   opacity: 0;
@@ -318,4 +318,20 @@
 }
 .sk-movie-card .sk-card-play {
   top: 8px;
+}
+
+.sk-explicit {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: var(--sk-surface-3);
+  color: var(--sk-text-muted);
+  font-size: 10px;
+  font-weight: var(--sk-weight-bold);
+  text-decoration: none;
+  vertical-align: 1px;
 }

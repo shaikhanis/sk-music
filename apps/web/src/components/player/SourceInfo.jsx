@@ -1,4 +1,4 @@
-import { AlertCircle, BadgeCheck, Loader2, MonitorPlay, RotateCcw } from 'lucide-react';
+import { AlertCircle, BadgeCheck, Clock3, Loader2, MonitorPlay, RotateCcw } from 'lucide-react';
 import { usePlaybackStatus } from '../../hooks/usePlayback.js';
 import { retryPlayback } from '../../services/playback/playbackService.js';
 import { catalogue } from '../../services/engine.js';
@@ -6,15 +6,17 @@ import { catalogue } from '../../services/engine.js';
 const LABELS = {
   youtube_embed: { text: 'YouTube', title: 'Playing in the official YouTube player', icon: MonitorPlay },
   direct_audio: { text: 'Licensed audio', title: 'Licensed audio file streamed with permission', icon: BadgeCheck },
+  preview: { text: 'Preview · 30 s', title: 'Apple’s 30-second preview of this recording, not the full song', icon: Clock3 },
 };
 
+
 /** Subtle indicator of where the sound comes from. */
-export function SourceBadge({ playbackType, className = '' }) {
-  const label = LABELS[playbackType];
+export function SourceBadge({ playbackType, preview = false, className = '' }) {
+  const label = LABELS[preview ? 'preview' : playbackType];
   if (!label) return null;
   const Icon = label.icon;
   return (
-    <span className={`sk-source-badge sk-source-badge--${playbackType} ${className}`} title={label.title}>
+    <span className={`sk-source-badge sk-source-badge--${preview ? 'preview' : playbackType} ${className}`} title={label.title}>
       <Icon size={12} aria-hidden="true" />
       {label.text}
     </span>
@@ -82,8 +84,8 @@ export function SourcePanel() {
   return (
     <aside className="sk-source-panel" aria-label="Playback source">
       <p className="sk-source-panel__title">
-        <SourceBadge playbackType={source.playbackType} />
-        {source.playbackType === 'youtube_embed' ? 'Official YouTube player' : 'Licensed direct audio'}
+        <SourceBadge playbackType={source.playbackType} preview={Boolean(source.isPreview)} />
+        {source.playbackType === 'youtube_embed' ? 'Official YouTube player' : source.isPreview ? '30-second preview from Apple Music' : 'Licensed direct audio'}
       </p>
       <p className="sk-source-panel__text">{rights.attribution}</p>
       <p className="sk-source-panel__text sk-subtle">
@@ -98,7 +100,7 @@ export function SourcePanel() {
           <>
             {' · '}
             <a className="sk-link" href={rights.sourceUrl} target="_blank" rel="noopener noreferrer">
-              {source.provider === 'youtube' ? 'Open on YouTube' : 'Open on Jamendo'}
+              {source.provider === 'youtube' ? 'Open on YouTube' : source.provider === 'itunes' ? 'Listen to the full song on Apple Music' : 'Open on Jamendo'}
             </a>
           </>
         )}

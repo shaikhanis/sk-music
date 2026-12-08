@@ -8,6 +8,8 @@ import { PlayerDock } from '../player/PlayerDock.jsx';
 import { QueueDrawer } from '../player/QueueDrawer.jsx';
 import { FullscreenPlayer } from '../player/FullscreenPlayer.jsx';
 import { YouTubeStage } from '../player/YouTubeStage.jsx';
+import { NowPlayingPanel } from '../player/NowPlayingPanel.jsx';
+import { HandsFreeManager } from '../assistant/HandsFree.jsx';
 import { AddToPlaylistModal } from '../library/AddToPlaylistModal.jsx';
 import { AssistantSheet } from '../assistant/AssistantSheet.jsx';
 import { Toasts } from '../ui/Toasts.jsx';
@@ -23,7 +25,7 @@ export function usePreferenceAttributes() {
     const apply = () => {
       const resolved = theme === 'system' ? (media.matches ? 'light' : 'dark') : theme;
       root.dataset.theme = resolved;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'light' ? '#f4f3fb' : '#080a14');
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'light' ? '#f6f6f4' : '#0b0c0f');
     };
     apply();
     media.addEventListener('change', apply);
@@ -39,10 +41,11 @@ export function usePreferenceAttributes() {
 /** Persistent layout: navigation, top bar, player and global overlays survive route changes. */
 export function AppShell() {
   const hasTrack = useSelector((s) => s.player.index >= 0);
+  const panel = useSelector((s) => s.ui.nowPlayingPanel) && hasTrack;
   usePreferenceAttributes();
   useGlobalShortcuts();
   return (
-    <div className={`sk-app ${hasTrack ? 'has-track' : ''}`}>
+    <div className={`sk-app ${hasTrack ? 'has-track' : ''} ${panel ? 'has-panel' : ''}`}>
       <a className="sk-skip-link" href="#main">
         Skip to content
       </a>
@@ -55,7 +58,9 @@ export function AppShell() {
           </Suspense>
         </main>
       </div>
+      <NowPlayingPanel />
       <PlayerDock />
+      <HandsFreeManager />
       <YouTubeStage />
       <MobileTabBar />
       <QueueDrawer />

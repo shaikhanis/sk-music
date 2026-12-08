@@ -87,6 +87,11 @@ Vercel deploys them as serverless functions. The Vite dev and preview servers mo
 | `GET /api/youtube/search?q=&limit=` | Data API `search.list` (embeddable, music category, region IN) plus `videos.list` | `YOUTUBE_API_KEY` |
 | `GET /api/youtube/oembed?id=` | Details for a pasted YouTube link (public oEmbed) | none |
 | `GET /api/jamendo/search?q=&limit=` | CC tracks with licence information; only tracks with a licence and an https stream | `JAMENDO_CLIENT_ID` |
+| `GET /api/discover/search?q=&country=&limit=` | Apple catalogue songs, artists and albums (metadata only; `playbackType: 'none'`) | none |
+| `GET /api/discover/shelf?id=` | An editorial shelf (topic chosen by SK in `discover/shelves.js`, filled from Apple) | none |
+| `GET /api/discover/album?id=` / `artist?id=` | An Apple album with its songs; an artist with own albums, singles, songs and Wikipedia info | none |
+| `GET /api/discover/artist-info?name=` | Wikipedia summary and a freely licensed Commons photo with its credit | none |
+| `GET /api/health/providers` | One real request per provider: status and latency only, at most every 5 minutes | — |
 
 Security controls in the functions:
 - GET only.
@@ -108,6 +113,16 @@ Both are **server-side only**. Never prefix them with `VITE_`.
 - **Locally:** create `.env.local` in the repository root (git-ignored). Use the names from `.env.example`.
 - **On Vercel:** Project → Settings → Environment Variables. Add both for Production and Preview, then redeploy.
 
+## Discovery and previews: Apple and Wikipedia (no key needed)
+
+- **Apple (iTunes Search and Lookup API)** gives metadata, official cover art (`*.mzstatic.com`) and a 30-second preview of most songs (`audio-ssl.itunes.apple.com`). Storefronts: India, Pakistan, UAE, UK, US (Settings › Audio › Discovery).
+  - Songs from Apple are metadata. When one is played, the resolver looks for an authorised full-length source exactly as for catalogue songs (curated upload, then YouTube or Jamendo search with keys). If there is none, it plays **Apple's preview of that same recording**, as a separate source with `isPreview: true`, labelled *Preview · 30 s*, with a link to Apple Music. Never another recording.
+  - Catalogue songs were matched to Apple once, offline (`scripts/enrich-catalogue.mjs`), with a strict matcher: same title (credits like "From …" allowed; remix, unplugged, duet, female version and similar rejected), at least one credited artist, and a year and film check. 157 of 182 matched; a spot check of 12 random matches found all 12 correct.
+  - Rate limit about 20 requests a minute per IP; answers are cached 12 hours on the server and at the CDN.
+- **Wikipedia / Wikimedia Commons** gives artist summaries (CC BY-SA 4.0, credited with a link) and photos only under free licences (`pilicense=free`, licence re-checked through `imageinfo`), always shown with author, licence and a link to the file. Requests use a generic User-Agent and carry no user data.
+- **Not used:** Deezer, MusicBrainz, Audius and LRCLIB (lyrics) could not be reached from the development network (connections blocked), so they were not integrated or tested. None is needed for the current features; LRCLIB would be the candidate for lyrics after a licensing review.
+- **Order of sources when a song is played:** curated official upload → YouTube search (key) → Jamendo (key) → Apple preview → *Playback unavailable*. With *Prefer audio that keeps playing with the screen off*, the Apple preview comes first.
+
 ## Licensing limits
 
 - **YouTube.**
@@ -121,11 +136,13 @@ Both are **server-side only**. Never prefix them with `VITE_`.
   - The free API is for **non-commercial use only**. Commercial use needs a Jamendo Licensing agreement.
   - Every track carries its Creative Commons licence. SK shows the attribution, the licence and a link back.
   - Jamendo hosts independent artists, so Bollywood and major-label songs will not match there. Those resolve only to official YouTube uploads.
+- **Apple.** Previews and artwork come from Apple's public Search API, whose terms allow them for promoting the content with a link to the store. SK shows the link on every preview. Previews may not be downloaded or saved, and SK does neither. A commercial launch should confirm the use with Apple.
+- **Wikipedia and Commons.** Text under CC BY-SA 4.0 and photos under their own free licences, always credited.
 - **SK catalogue.** The catalogue remains metadata only. SK holds no recording rights, and `rights.download` is always false.
 
 ## Content Security Policy (`vercel.json`)
 
-`script-src` allows `https://www.youtube.com` and `https://s.ytimg.com`, which serve the IFrame API. `frame-src` allows `https://www.youtube-nocookie.com` and `https://www.youtube.com`. `img-src` allows `https://i.ytimg.com` and `https://*.jamendo.com`. `media-src` allows `https://*.jamendo.com`. `connect-src` stays `'self'`. An end-to-end test plays a live YouTube video under this exact policy.
+`script-src` allows `https://www.youtube.com` and `https://s.ytimg.com`, which serve the IFrame API. `frame-src` allows `https://www.youtube-nocookie.com` and `https://www.youtube.com`. `img-src` allows `https://i.ytimg.com`, `https://*.jamendo.com`, `https://*.mzstatic.com` (Apple covers), `https://upload.wikimedia.org` and `https://thumb.wikimedia.org` (artist photos). `media-src` allows `https://*.jamendo.com` and `https://audio-ssl.itunes.apple.com` (previews). `connect-src` stays `'self'`. An end-to-end test plays a live YouTube video under this exact policy.
 
 ## Unified track schema
 

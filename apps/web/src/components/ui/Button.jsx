@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
  * Variants: primary · secondary · ghost · danger · glow
  */
 export const Button = forwardRef(function Button(
-  { variant = 'secondary', size = 'md', icon: Icon, iconRight: IconRight, to, className = '', children, type = 'button', ...rest },
+  { variant = 'secondary', size = 'md', icon: Icon, iconRight: IconRight, to, href, className = '', children, type = 'button', ...rest },
   ref,
 ) {
   const classes = `sk-btn sk-btn--${variant} sk-btn--${size} ${className}`.trim();
@@ -17,6 +17,14 @@ export const Button = forwardRef(function Button(
       {IconRight && <IconRight className="sk-btn__icon" size={size === 'sm' ? 16 : 18} aria-hidden="true" />}
     </>
   );
+  if (href) {
+    // External links always open in a new tab without access to this window.
+    return (
+      <a ref={ref} href={href} className={classes} target="_blank" rel="noopener noreferrer" {...rest}>
+        {content}
+      </a>
+    );
+  }
   if (to) {
     return (
       <Link ref={ref} to={to} className={classes} {...rest}>

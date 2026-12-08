@@ -1,12 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import { catalogue } from '../services/engine.js';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp.jsx';
 import { libraryActions } from '../features/library/librarySlice.js';
 
 // Every route in the app, with the h1 text we expect to see.
 const ROUTES = [
-  ['/', /what would you like to listen to/i],
+  ['/', /^good (morning|afternoon|evening|night)/i],
   ['/search', /search/i],
   ['/search?q=kishore', /results for/i],
   ['/explore', /every way into music/i],
@@ -23,6 +24,16 @@ const ROUTES = [
   ['/library', /everything you keep/i],
   ['/library/liked', /liked songs/i],
   ['/library/history', /listening history/i],
+  ['/library/playlists', /my playlists/i],
+  ['/new', /new releases/i],
+  ['/made-for-you', /made for you/i],
+  ['/music/pakistani', /pakistani music/i],
+  ['/music/indian', /indian music/i],
+  ['/music/regional', /regional music/i],
+  ['/music/international', /international/i],
+  ['/albums', /albums and soundtracks/i],
+  ['/discover/album/not-an-id', /album not available/i],
+  ['/discover/artist/not-an-id', /artist not available/i],
   ['/family', /ghar ka gaana/i],
   ['/assistant', /tell sk/i],
   ['/mood', /build a mix/i],
@@ -41,6 +52,9 @@ const ROUTES = [
   ['/this-does-not-exist', /.+/],
   ['/artist/not-a-real-artist', /.+/],
 ];
+
+// Pages are lazy chunks; compiling the first ones on demand can outlast a test's own timeout.
+beforeAll(() => Promise.all([import('../pages/home/HomePage.jsx'), import('../pages/assistant/AssistantPage.jsx')]), 60_000);
 
 describe('route smoke test', () => {
   it.each(ROUTES)('%s renders its page heading', async (path, heading) => {
@@ -155,9 +169,22 @@ describe('core interactions', () => {
     const { store } = renderApp('/assistant');
     const input = await screen.findByRole('textbox', { name: /message sk|ask sk|tell sk/i });
     await user.type(input, 'play kishore kumar songs{Enter}');
-    expect(store.getState().player.isPlaying).toBe(true);
-    const current = store.getState().player.queue[store.getState().player.index];
-    expect(current).toBeTruthy();
+    // A bare artist request gets a follow-up question, like a person would ask.
+    expect(await screen.findByText(/kishore kumar’s romantic songs, latest releases, or popular songs\?/i)).toBeInTheDocument();
+    expect(store.getState().player.isPlaying).toBe(false);
+    await user.type(input, 'romantic{Enter}');
+    await waitFor(() => expect(store.getState().player.isPlaying).toBe(true));
+    const current = catalogue.getTrack(store.getState().player.queue[store.getState().player.index]);
+    expect(current.artistIds).toContain('kishore-kumar');
+    expect(current.moods).toContain('romantic');
+  });
+
+  it('plays a song straight away when the request is specific', async () => {
+    const user = userEvent.setup();
+    const { store } = renderApp('/assistant');
+    const input = await screen.findByRole('textbox', { name: /message sk|ask sk|tell sk/i });
+    await user.type(input, 'play kishore kumar romantic songs{Enter}');
+    await waitFor(() => expect(store.getState().player.isPlaying).toBe(true));
   });
 
   it('creates a playlist from the library dialog', async () => {

@@ -1,6 +1,8 @@
 import { createCatalogue } from './catalogue/createCatalogue.js';
 import { loadDemoCatalogueSource } from './providers/demo/index.js';
 import { createProviderRegistry, DEMO_PROVIDER, PLANNED_PROVIDERS, STREAMING_PROVIDERS } from './providers/registry.js';
+import { ITUNES_PROVIDER } from './providers/itunes.js';
+import { ARTIST_PHOTOS, MOVIE_ART, TRACK_MEDIA } from './catalogue/media.js';
 import { createRecommender } from './recommend/recommend.js';
 import { createSearchEngine } from './search/searchEngine.js';
 import { parseCommand } from './assistant/intentParser.js';
@@ -10,6 +12,9 @@ export { createCatalogue, createProviderRegistry, createRecommender, createSearc
 export { DEMO_PROVIDER, PLANNED_PROVIDERS, STREAMING_PROVIDERS };
 export * from './providers/youtube.js';
 export * from './providers/jamendo.js';
+export * from './providers/itunes.js';
+export { SHELVES, SHELF_IDS, REGION_PAGES } from './discover/shelves.js';
+export { createDialogue } from './assistant/dialogue.js';
 export * from './playback/selectSource.js';
 export { OFFICIAL_VIDEOS, officialVideoFor } from './playback/officialVideos.js';
 export { hasDevanagari, transliterate } from './assistant/transliterate.js';
@@ -23,9 +28,14 @@ export function createMusicEngine() {
   const registry = createProviderRegistry();
   registry.register(DEMO_PROVIDER);
   for (const streaming of STREAMING_PROVIDERS) registry.register(streaming);
+  registry.register(ITUNES_PROVIDER);
   for (const planned of PLANNED_PROVIDERS) registry.register(planned);
 
-  const catalogue = createCatalogue({ provider: DEMO_PROVIDER, ...loadDemoCatalogueSource() });
+  const catalogue = createCatalogue({
+    provider: DEMO_PROVIDER,
+    ...loadDemoCatalogueSource(),
+    media: { tracks: TRACK_MEDIA, movies: MOVIE_ART, artists: ARTIST_PHOTOS },
+  });
   const searchEngine = createSearchEngine(catalogue);
   const recommender = createRecommender(catalogue);
 

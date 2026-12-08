@@ -1,19 +1,19 @@
 import { validateCommand } from '@sk/api-contracts';
 import { normalize } from '@sk/shared';
+import { stripWakePhrase } from './wakeWord.js';
 
 /**
  * Rule-based SK AI intent parser for English, Hindi (Devanagari) and Hinglish.
  * Phase 5 can swap this for an LLM, but the output must still pass `validateCommand`.
  */
 
-const WAKE = /^(hey |hi |ok |okay |hello )?(sk|ess kay|एसके)\b\s*/u;
 const POLITE = /\b(please|pls|plz|zara|jara|kripya)\b/gu;
 
 // Word lists are normalised the same way as input so Devanagari nukta forms still match.
 const has = (text, words) => words.some((w) => new RegExp(`(^|\\s)${normalize(w)}(\\s|$)`, 'u').test(text));
 
 const PLAY_WORDS = ['play', 'bajao', 'baja', 'bajaa', 'bajado', 'chalao', 'chala do', 'chalado', 'sunao', 'suna do', 'sunado', 'lagao', 'laga do', 'put on', 'start', 'बजाओ', 'सुनाओ', 'चलाओ', 'लगाओ'];
-const PAUSE_WORDS = ['pause', 'stop', 'ruko', 'roko', 'rok do', 'rokdo', 'ruk jao', 'band karo', 'band kar do', 'hold', 'रोको', 'रुको', 'बंद करो'];
+const PAUSE_WORDS = ['pause', 'ruko', 'roko', 'rok do', 'rokdo', 'ruk jao', 'band karo', 'band kar do', 'hold', 'रोको', 'रुको', 'बंद करो'];
 const RESUME_WORDS = ['resume', 'continue', 'unpause', 'phir se chalao', 'chalu karo', 'chalu', 'wapas chalao', 'जारी रखो', 'फिर से चलाओ'];
 const NEXT_WORDS = ['next', 'skip', 'agla', 'agle', 'aage', 'next song', 'अगला', 'आगे'];
 const PREV_WORDS = ['previous', 'prev', 'go back', 'back', 'pichla', 'pichhla', 'peeche', 'last song', 'पिछला', 'पीछे'];
@@ -22,12 +22,52 @@ const UP_WORDS = ['raise', 'increase', 'up', 'louder', 'badhao', 'badha do', 'te
 const VOLUME_WORDS = ['volume', 'sound', 'awaaz', 'awaz', 'aawaz', 'आवाज़', 'आवाज'];
 
 function stripWake(text) {
-  return text.replace(WAKE, '').replace(POLITE, ' ').replace(/\s+/g, ' ').trim();
+  return stripWakePhrase(text).replace(POLITE, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Conversation patterns (all on normalised text).
+// "Band karo" means "turn it off": stop. "Ruko" / "roko" mean "wait": pause.
+const STOP = /^(stop|stop (the )?(music|song|playback|playing|it|everything|all)|bas|bas karo|sab band karo|band karo sab|((gaana|gana|music|song|sab) )?band (karo|kar do|kardo)|बस|बस करो|(गाना )?बंद करो)$/u;
+const NOW_PLAYING =
+  /(what('?s| is| song is)? (playing|this song|the song|on)|which song is (this|playing)|(song|gaana|gana)( ka)? naam|kaun ?sa (gaana|gana|song)|(ye|yeh) (kaun ?sa|konsa|kya) (gaana|gana|song|chal raha)|कौन सा गाना)/u;
+const ORDINALS = {
+  first: 0, '1st': 0, one: 0, pehla: 0, pahla: 0, pehle: 0, पहला: 0,
+  second: 1, '2nd': 1, two: 1, doosra: 1, dusra: 1, doosre: 1, दूसरा: 1,
+  third: 2, '3rd': 2, three: 2, teesra: 2, tisra: 2, तीसरा: 2,
+  fourth: 3, '4th': 3, four: 3, chautha: 3, चौथा: 3,
+  fifth: 4, '5th': 4, five: 4, paanchva: 4, panchva: 4, पांचवा: 4,
+  last: -1, aakhri: -1, akhri: -1,
+};
+const ORDINAL_PHRASE = new RegExp(
+  `^(?:(?:play|bajao|chalao|lagao|sunao)\\s+)?(?:the\\s+)?(?:(?:number|no)\\s+(\\d{1,2})|(${Object.keys(ORDINALS).join('|')}))(?:\\s+(?:one|song|track|wala|waala|vala|gaana|gana|result))?(?:\\s+(?:play|bajao|chalao|lagao|sunao)(?:\\s+karo)?)?$`,
+  'u',
+);
+const SIMILAR = /((something|songs?|kuch|aur) (like|similar to) (this|it|that)|more like (this|it)|isi (tarah|jaisa|jaise) (ka|ke|ki)?|aise (hi )?(aur )?(gaane|gane)|similar songs|(something|kuch) similar)/u;
+const DISCOVER_VERB = /\b(find|discover|search for|search|dhundo|dhoondo|dhoondho|khojo|dikhao)\b/u;
+const NEW_WORDS = /\b(new|latest|recent|naye|naya|nayi|fresh)\b/u;
+const REGION_WORDS = [
+  ['pakistani', /\b(pakistani|pakistan|coke studio|psl|urdu)\b/u],
+  ['regional', /\b(marathi|tamil|telugu|malayalam|kannada|bengali|bangla|gujarati|bhojpuri|punjabi)\b/u],
+  ['international', /\b(english|international|hollywood|western|american|british)\b/u],
+  ['indian', /\b(indian|bollywood|hindi)\b/u],
+];
+const MY_PLAYLIST = /\b(my|mera|meri|mere)\b.*\bplaylist\b|\bplaylist\b.*\b(mera|meri)\b/u;
+
+function regionOf(text) {
+  for (const [region, re] of REGION_WORDS) if (re.test(text)) return region;
+  return 'any';
+}
+
+function discoverQuery(text) {
+  return ` ${text} `
+    .replace(/\s(find|discover|search for|search|dhundo|dhoondo|dhoondho|khojo|dikhao|me|for me|mere liye|some|kuch|new|latest|recent|naye|naya|nayi|fresh|songs?|gaane|gane|music|releases?|tracks?|please|the)(?=\s)/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function playQuery(text) {
   let q = ` ${text} `;
-  for (const w of [...PLAY_WORDS, 'i want to listen to', 'i want to hear', 'i want', 'can you', 'could you', 'mujhe', 'sunna hai', 'sunna', 'koi', 'kuch']) {
+  for (const w of [...PLAY_WORDS, 'i want to listen to', 'i want to hear', 'i want', 'can you', 'could you', 'mujhe', 'sunna hai', 'sunna', 'hai', 'koi', 'kuch', 'aaj', 'abhi', 'today', 'right now', 'some']) {
     q = q.replace(new RegExp(`\\s${normalize(w)}\\s`, 'gu'), ' ');
   }
   return q.replace(/\s+/g, ' ').trim();
@@ -39,7 +79,9 @@ function playQuery(text) {
  */
 export function parseCommand(input) {
   const utterance = String(input ?? '').trim().slice(0, 300);
-  const text = stripWake(normalize(utterance));
+  const normalized = normalize(utterance);
+  const text = stripWake(normalized);
+  const hadWake = text !== normalized.replace(POLITE, ' ').replace(/\s+/g, ' ').trim();
   const language = /[ऀ-ॿ]/u.test(utterance)
     ? 'hi'
     : /\b(bajao|chalao|sunao|gaane|gaana|agla|pichla|awaaz|kam|karo|kuch|ke|wale)\b/u.test(text)
@@ -52,8 +94,31 @@ export function parseCommand(input) {
     return valid ? result : { intent: 'unknown', params: { reason: errors.join('; ') }, utterance, language };
   };
 
-  if (!text) return command('help');
+  if (!text) return command(hadWake ? 'wake' : 'help');
   if (/(what can you do|help|kya kar sakte|madad|मदद)/u.test(text)) return command('help');
+
+  // Conversation
+  if (STOP.test(text)) return command('stop');
+  if (NOW_PLAYING.test(text)) return command('nowPlaying');
+  const ordinal = text.match(ORDINAL_PHRASE);
+  if (ordinal) {
+    const index = ordinal[1] ? Number(ordinal[1]) - 1 : ORDINALS[ordinal[2]];
+    if (index === -1) return command('playIndex', { index: 49 }); // "the last one": clamped to the list by the client
+    if (index >= 0 && index < 49) return command('playIndex', { index });
+  }
+  if (/^(play )?(this|yeh|ye|is)( song| one| gaana| gana)?( (play|bajao|chalao))?$/u.test(text)) return command('resume');
+  if (SIMILAR.test(text)) return command('similar');
+  if (MY_PLAYLIST.test(text) && !/\b(create|make|build|new|banao|bana)\b/u.test(text)) {
+    const name = text
+      .replace(/\b(play|bajao|chalao|lagao|sunao|my|mera|meri|mere|playlist|wala|waala|the|please)\b/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return command('playPlaylist', name ? { name: name.slice(0, 80) } : {});
+  }
+  if (DISCOVER_VERB.test(text) || (NEW_WORDS.test(text) && /\b(songs?|gaane|gane|releases?|music)\b/u.test(text) && !has(text, PLAY_WORDS))) {
+    const query = discoverQuery(text);
+    return command('discover', { query: query.slice(0, 200), region: regionOf(text), sort: NEW_WORDS.test(text) ? 'recent' : 'relevance' });
+  }
 
   // Volume & mute
   if (/\bunmute\b/u.test(text)) return command('mute', { enabled: false });
@@ -104,5 +169,5 @@ export function parseCommand(input) {
   if (has(text, PAUSE_WORDS)) return command('pause');
 
   // Anything else is treated as a request to find music.
-  return command('play', { query: text.slice(0, 200) });
+  return command('play', { query: (playQuery(text) || text).slice(0, 200) });
 }
