@@ -52,3 +52,24 @@ describe('vercel.json', () => {
     expect(pkg.engines.node).toBe('22.x');
   });
 });
+
+describe('local dev server routes', () => {
+  it('serves every API function that Vercel deploys', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const plugin = fs.readFileSync('apps/web/vite/apiPlugin.js', 'utf8');
+    const files = [];
+    const walk = (dir) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.posix.join(dir, e.name);
+        if (e.isDirectory()) {
+          if (e.name !== '_lib') walk(p);
+        } else if (e.name.endsWith('.js')) files.push(p);
+      }
+    };
+    walk('api');
+    // api/v1 is the Express app, mounted separately by the plugin.
+    const missing = files.filter((f) => f !== 'api/v1/index.js' && !plugin.includes(`'${f}'`));
+    expect(missing).toEqual([]);
+  });
+});
