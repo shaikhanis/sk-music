@@ -24,16 +24,18 @@ export function wikidataSearchIds(json, { limit = 7 } = {}) {
 }
 
 /**
- * Entities answer → YouTube video ids of items whose English label is the song's title.
- * Items for other things that share words with the title (films, albums, people) rarely carry
- * P1651, and anything that does is still checked by oEmbed and the matcher.
+ * Entities answer → YouTube video ids of items whose English label names the song: one title
+ * contains the other ("Munni Badnaam" on Apple, "Munni Badnaam Hui" on Wikidata). Items for
+ * other things that share words with the title (films, albums, people) rarely carry P1651, and
+ * every id is still checked by oEmbed and by the strict matcher (same song, official channel,
+ * the artist or film named, not another version) before it can play.
  */
 export function wikidataVideoIds(json, { title, ids = Object.keys(json?.entities ?? {}), limit = 6 } = {}) {
   const out = [];
   for (const id of ids) {
     const entity = json?.entities?.[id];
     const label = entity?.labels?.en?.value;
-    if (!label || !title || !titleMatches(title, label) || !titleMatches(label, title)) continue;
+    if (!label || !title || !(titleMatches(title, label) || titleMatches(label, title))) continue;
     for (const claim of entity.claims?.[YOUTUBE_VIDEO_ID] ?? []) {
       // Deprecated statements are ones Wikidata editors marked as wrong or outdated.
       if (claim?.rank === 'deprecated') continue;

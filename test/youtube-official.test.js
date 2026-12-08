@@ -58,7 +58,8 @@ describe('/api/youtube/official (mocked Wikidata and oEmbed)', () => {
   });
 
   it('drops videos that are private, removed or not embeddable', async () => {
-    fakeWeb();
+    // A video id oEmbed refuses (401: private, removed or not embeddable), not cached by another test.
+    fakeWeb({ entities: { Q1: { labels: { en: { value: 'Munni Badnaam Hui' } }, claims: { P1651: [{ mainsnak: { datavalue: { value: 'Gone0000001' } } }] } } } });
     expect(await findOfficialCandidates('Munni Badnaam Hui unique2')).toEqual([]);
   });
 
