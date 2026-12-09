@@ -28,6 +28,9 @@ export default defineConfig({
   webServer: remote ? undefined : {
     // Production build + preview, with the real API on an in-memory database (e2e/serve.mjs).
     command: 'npm run build && node e2e/serve.mjs',
+    // One Node process serves pages, the API, password hashing and upstream lookups (DNS) for all
+    // workers; libuv's default 4 threads let slow lookups stall page loads under parallel tests.
+    env: { UV_THREADPOOL_SIZE: '16' },
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

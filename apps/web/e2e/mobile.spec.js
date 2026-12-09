@@ -12,20 +12,20 @@ const inViewport = async (page, locator) => {
 };
 
 test.describe('phone layout', () => {
-  test('Ask SK opens full width with a close button on screen, and closes', async ({ page }) => {
+  test('four tabs (Home, Search, Library, SK AI); SK AI opens full width with nothing cut off', async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto('/');
-    await page.getByRole('button', { name: 'Ask SK AI' }).tap();
-    const dialog = page.getByRole('dialog', { name: 'SK AI' });
-    await expect(dialog).toBeVisible();
-    const close = dialog.getByRole('button', { name: 'Close' });
-    expect(await inViewport(page, close)).toBe(true);
+    const tabs = page.getByRole('navigation', { name: /primary|tab/i }).last();
+    await expect(tabs.getByRole('link')).toHaveText(['Home', 'Search', 'Library', 'SK AI']);
+    for (const link of await tabs.getByRole('link').all()) {
+      const box = await link.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    await tabs.getByRole('link', { name: 'SK AI' }).tap();
+    await expect(page).toHaveURL(/\/assistant$/);
+    await expect(page.locator('#sk-assistant-input')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
-    const panel = await dialog.boundingBox();
-    expect(panel.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
-    await close.tap();
-    await expect(dialog).toBeHidden();
     expect(errors).toEqual([]);
   });
 
@@ -42,28 +42,38 @@ test.describe('phone layout', () => {
     await expect(page.getByRole('region', { name: 'Player', exact: true })).toBeVisible();
   });
 
-  test('the full-screen player fits the phone: controls on screen, nothing cut off', async ({ page }) => {
-    await noAuthorisedSource(page); // a long "Playback unavailable" line once widened the whole player
+  test('the Now Playing sheet fits the phone, and Back closes it before leaving the page', async ({ page }) => {
+    await noAuthorisedSource(page); // a long status line once widened the whole player
     await page.goto('/search?q=tum%20hi%20ho');
     await page.getByRole('list', { name: 'Song results' }).getByRole('button', { name: /^Play Tum Hi Ho/ }).first().tap();
-    await page.getByRole('region', { name: 'Player', exact: true }).getByRole('button', { name: /^Open full-screen player for/ }).tap();
-    const fs = page.getByRole('dialog');
-    await expect(fs.getByRole('heading', { name: 'Tum Hi Ho', exact: true })).toBeVisible();
-    await page.waitForTimeout(500); // the slide-in animation
-    expect(await fs.locator('.sk-fs').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    const dock = page.getByRole('region', { name: 'Player', exact: true });
+    // Nothing can play here: a few songs are stepped over, then the player settles with a message.
+    await expect(dock.getByText('This song can’t be played right now')).toBeVisible({ timeout: 20_000 });
+    await dock.getByRole('button', { name: /^Open Now Playing: / }).tap();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('heading', { level: 2 }).first()).toBeVisible();
+    await expect(sheet.getByText('This song can’t be played right now')).toBeVisible();
+    await page.waitForTimeout(500); // the slide-up animation
+    expect(await sheet.locator('.sk-nps').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     for (const name of ['Previous', 'Next', /^(Play|Pause)$/]) {
-      expect(await inViewport(page, fs.getByRole('button', { name, exact: typeof name === 'string' }).first()), String(name)).toBe(true);
+      expect(await inViewport(page, sheet.getByRole('button', { name, exact: typeof name === 'string' }).first()), String(name)).toBe(true);
     }
+    // The phone's Back gesture closes the sheet first; the page stays.
+    await page.goBack();
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(/\/search\?q=tum/);
+    // The page can still scroll (no scroll lock left behind).
+    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe('hidden');
   });
 
   test('inner pages have a Back button; a deep link with no history goes home', async ({ page }) => {
-    await page.goto('/explore');
+    await page.goto('/search');
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0); // a tab page
     await page.goto('/movie/ddlj'); // opened directly, nothing to go back to
     await page.getByRole('button', { name: 'Back' }).tap();
     await expect(page).toHaveURL(/\/$/);
-    await page.getByRole('link', { name: /explore/i }).first().tap();
-    await expect(page).toHaveURL(/\/explore$/);
+    await page.getByRole('navigation', { name: /primary|tab/i }).last().getByRole('link', { name: 'Search' }).tap();
+    await expect(page).toHaveURL(/\/search$/);
     await page.goto('/movies');
     await page.locator('a[href^="/movie/"]').first().tap();
     await expect(page).toHaveURL(/\/movie\//);
@@ -114,19 +124,25 @@ test.describe('search beyond the catalogue', () => {
       });
     });
     await page.goto('/search?q=brand%20new%20punjabi%20song%20some%20singer');
-    await page.getByRole('button', { name: /^Search YouTube for/ }).tap();
-    const results = page.getByRole('list', { name: 'YouTube · official uploads results' });
+    const results = page.getByRole('list', { name: 'More songs results' });
+    const findMore = page.getByRole('button', { name: 'Find more songs' });
+    // Looked up by itself when nothing else matched; otherwise one tap away (saves the free quota).
+    await expect(results.or(findMore)).toBeVisible();
+    if (await findMore.isVisible()) await findMore.tap();
     await expect(results.getByRole('listitem')).toHaveCount(2);
     await expect(results).toContainText('Some Singer');
     await expect(results).not.toContainText('Lyrics');
-    await expect(page.getByText(/3 other uploads were left out/)).toBeVisible();
     expect(searches).toBe(1);
   });
 
-  test('without a YouTube key, the page says how to get every song', async ({ page }) => {
+  test('without a YouTube key, the page stays friendly: no setup jargon', async ({ page }) => {
     await page.route('**/api/providers', (route) => route.fulfill({ json: { ok: true, data: { youtube: { search: false, embed: true, links: true }, jamendo: { search: false } } } }));
     await page.goto('/search?q=a%20song%20that%20is%20not%20here%20xyz');
-    await page.getByRole('button', { name: /^Search YouTube for/ }).tap();
-    await expect(page.getByText(/not switched on for this site yet/)).toBeVisible();
+    const findMore = page.getByRole('button', { name: 'Find more songs' });
+    const none = page.getByText('No more songs found. Try the song and the singer’s name.');
+    await expect(none.or(findMore)).toBeVisible();
+    if (await findMore.isVisible()) await findMore.tap();
+    await expect(none).toBeVisible();
+    await expect(page.getByText(/API key|not switched on|catalogue|quota/i)).toHaveCount(0);
   });
 });

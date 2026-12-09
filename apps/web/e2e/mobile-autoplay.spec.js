@@ -16,13 +16,13 @@ test.describe('phones that need a tap on the video (live)', () => {
     await page.goto('/search?q=tum%20hi%20ho');
     await page.getByRole('list', { name: 'Song results' }).getByRole('button', { name: /^Play Tum Hi Ho/ }).first().tap();
     const stage = page.getByTestId('youtube-stage');
-    await expect(stage.getByText(/Tap ▶ on the video once to start/)).toBeVisible({ timeout: 45_000 });
+    await expect(stage.getByText('Tap ▶ on the video to start')).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole('region', { name: 'Player', exact: true })).toContainText('Tap ▶ on the video to start');
     const box = await stage.locator('iframe').boundingBox();
     expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height);
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await expect.poll(() => yt(page), { timeout: 60_000, intervals: [500] }).toBe('1');
-    await expect(stage.getByText(/Tap ▶ on the video once/)).toBeHidden();
+    await expect(stage.getByText('Tap ▶ on the video to start')).toBeHidden();
     await page.getByRole('region', { name: 'Player', exact: true }).getByRole('button', { name: 'Next' }).first().tap();
     await expect.poll(() => yt(page), { timeout: 60_000, intervals: [500] }).toBe('1');
   });

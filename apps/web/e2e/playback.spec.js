@@ -34,7 +34,7 @@ const ytState = (page) => page.locator('.sk-yt-stage__frame').getAttribute('data
 
 async function playOfficialVideo(page) {
   await page.goto(linkSearch(OFFICIAL_VIDEO.id));
-  await expect(page.getByRole('heading', { name: 'YouTube link' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'From your link' })).toBeVisible();
   await page.getByRole('button', { name: OFFICIAL_VIDEO.title }).click();
   const stage = page.getByTestId('youtube-stage');
   await expect(stage).toBeVisible();
@@ -73,7 +73,7 @@ test.describe('official YouTube embedded player (live)', () => {
     // The embed is the official Kishore Kumar recording, and the dock says where it comes from.
     await expect(stage.locator('iframe')).toHaveAttribute('title', /Mere Sapnon Ki Rani/i, { timeout: 20_000 });
     const dock = page.getByRole('region', { name: 'Player' });
-    await expect(dock.getByText('Playback unavailable')).toHaveCount(0);
+    await expect(dock.getByText('This song can’t be played right now')).toHaveCount(0);
     expect(searched).toBe(false);
     expect(errors).toEqual([]);
   });
@@ -84,8 +84,14 @@ test.describe('official YouTube embedded player (live)', () => {
     const stage = await playOfficialVideo(page);
     const dock = page.getByRole('region', { name: 'Player' });
 
-    await expect(dock.locator('.sk-source-badge:visible')).toHaveText('Plays with ads (YouTube)');
-    const box = await stage.locator('iframe').boundingBox();
+    // YouTube songs carry no badge in the player (only the track details say where they play from).
+    await expect(dock.locator('.sk-source-badge:visible')).toHaveCount(0);
+    // The embed stays inline: no fullscreen, plays inline on phones, no related videos from others.
+    const iframe = stage.locator('iframe');
+    await expect(iframe).not.toHaveAttribute('allowfullscreen', /.*/);
+    const src = await iframe.getAttribute('src');
+    for (const param of ['playsinline=1', 'fs=0', 'rel=0']) expect(src).toContain(param);
+    const box = await iframe.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(200);
     expect(box.height).toBeGreaterThanOrEqual(200);
 
@@ -104,23 +110,28 @@ test.describe('official YouTube embedded player (live)', () => {
     await page.keyboard.press('Space');
     await expect.poll(() => ytState(page), { timeout: 15_000 }).toBe('1');
 
-    // Full-screen: the same player moves over the artwork area (it is not recreated).
+    // Now Playing: the same player moves into the 16:9 area above the controls (it is not recreated).
     const iframeId = await stage.locator('iframe').getAttribute('id');
-    await dock.getByRole('button', { name: 'Open full-screen player', exact: true }).click();
-    const slot = page.getByTestId('fs-video-slot');
+    await dock.getByRole('button', { name: 'Open Now Playing', exact: true }).click();
+    const slot = page.getByTestId('np-video-slot');
     await expect(slot).toBeVisible();
     await expect(stage).toHaveClass(/is-in-slot/);
     await expect.poll(async () => {
       const [a, b] = [await slot.boundingBox(), await stage.boundingBox()];
       return Boolean(a && b) && Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2;
-      // The full-screen sheet animates in; under parallel load the last re-measure can take a while.
+      // The sheet animates in; under parallel load the last re-measure can take a while.
     }, { timeout: 15_000 }).toBe(true);
     expect(await stage.locator('iframe').getAttribute('id')).toBe(iframeId);
-    await expect(page.getByRole('dialog').getByLabel('Playback source')).toContainText('YouTube Terms of Service');
+    await expect(page.getByRole('dialog').getByLabel('Song details')).toContainText('Playing from YouTube');
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
 
-    // Closing the YouTube player stops playback (never plays hidden).
-    await page.getByRole('button', { name: 'Stop and close the YouTube player' }).click();
+    // Back to a visible floating card; it can't be closed while playing (never plays hidden).
+    await expect(stage).toHaveClass(/is-floating/);
+    await expect(stage.getByRole('button', { name: 'Close the video' })).toHaveCount(0);
+    await dock.getByRole('button', { name: 'Pause' }).first().click();
+    await expect.poll(() => ytState(page), { timeout: 10_000 }).toBe('2');
+    await stage.getByRole('button', { name: 'Close the video' }).click();
     await expect(stage).toBeHidden();
     await expect.poll(() => ytState(page), { timeout: 10_000 }).not.toBe('1');
     expect(errors).toEqual([]);
@@ -135,7 +146,8 @@ test.describe('official YouTube embedded player (live)', () => {
     await search.press('Enter');
     await page.getByRole('list', { name: 'Song results' }).getByRole('button', { name: /^Play / }).first().click();
     const dock = page.getByRole('region', { name: 'Player' });
-    await expect(dock.getByText('Playback unavailable')).toBeVisible();
+    // No source anywhere: a few songs are stepped over, then SK stops and says so.
+    await expect(dock.getByText('This song can’t be played right now')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('youtube-stage')).toBeHidden();
     await expect.poll(() => ytState(page), { timeout: 10_000 }).not.toBe('1');
     // Exactly one YouTube iframe ever exists, and no <audio>/<video> of SK's own is playing.
@@ -166,25 +178,35 @@ test.describe('official YouTube embedded player (live)', () => {
 test.describe('no authorised source', () => {
   test.beforeEach(async ({ page }) => providersNotConfigured(page));
 
-  test('a catalogue song shows "Playback unavailable" and nothing else plays', async ({ page }) => {
+  test('when nothing can play, SK stays on the page: an inline message with "Try another version" and "Skip"', async ({ page }) => {
     const errors = trackOwnErrors(page);
     await page.setViewportSize({ width: 1280, height: 900 });
+    const popups = [];
+    page.on('popup', (p) => popups.push(p));
     await page.goto('/movie/ddlj');
     await page.getByRole('button', { name: /play soundtrack/i }).click();
     const dock = page.getByRole('region', { name: 'Player' });
-    await expect(dock.getByText('Playback unavailable')).toBeVisible();
+    await expect(dock.getByText('This song can’t be played right now')).toBeVisible({ timeout: 20_000 });
     await expect(dock.getByRole('button', { name: 'Play', exact: true }).first()).toBeVisible();
     await expect(page.getByTestId('youtube-stage')).toBeHidden();
     expect(await page.locator('iframe').count()).toBe(0);
 
-    await dock.getByRole('button', { name: 'Open full-screen player', exact: true }).click();
-    const panel = page.getByRole('dialog').getByLabel('Playback source');
-    await expect(panel).toContainText('YOUTUBE_API_KEY');
-    await expect(panel).toContainText('never plays a different recording');
+    await dock.getByRole('button', { name: 'Open Now Playing', exact: true }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByText('This song can’t be played right now')).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Try another version' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Skip' })).toBeVisible();
+    // Nothing in the player sends the listener to YouTube or anywhere else (licence credits in the
+    // side panel may link to their source).
+    await expect(sheet.locator('a[target="_blank"]')).toHaveCount(0);
+    await expect(dock.locator('a[target="_blank"]')).toHaveCount(0);
+    await expect(page.locator('a[href*="youtube.com"]')).toHaveCount(0);
+    await expect(sheet.getByText(/YOUTUBE_API_KEY|API key|catalogue/)).toHaveCount(0);
     await page.keyboard.press('Escape');
 
     await dock.getByRole('button', { name: 'Open queue' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
+    expect(popups).toHaveLength(0);
     expect(errors).toEqual([]);
   });
 
@@ -193,13 +215,22 @@ test.describe('no authorised source', () => {
     await page.goto('/movie/ddlj');
     await page.getByRole('button', { name: /play soundtrack/i }).click();
     const dock = page.getByRole('region', { name: 'Player' });
+    // Settled: the skipped-over songs end on a paused song with the inline message.
+    await expect(dock.getByText('This song can’t be played right now')).toBeVisible({ timeout: 20_000 });
     const title = dock.locator('.sk-dock__title');
     const first = await title.textContent();
+    // Next moves on (stepping over songs that cannot play).
     await dock.getByRole('button', { name: 'Next' }).first().click();
     await expect(title).not.toHaveText(first);
-    await expect(dock.getByText('Playback unavailable')).toBeVisible();
+    await expect(dock.getByText('This song can’t be played right now')).toBeVisible({ timeout: 20_000 });
+    const second = await title.textContent();
+    // Previous picks the song before: it stays there, with the message, and is never skipped over.
     await dock.getByRole('button', { name: 'Previous' }).click();
-    await expect(title).toHaveText(first);
+    await expect(title).not.toHaveText(second);
+    const picked = await title.textContent();
+    await expect(dock.getByText('This song can’t be played right now')).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(title).toHaveText(picked);
     const ownMediaPlaying = await page.evaluate(() => [...document.querySelectorAll('audio,video')].some((m) => !m.paused));
     expect(ownMediaPlaying).toBe(false);
   });
@@ -207,7 +238,7 @@ test.describe('no authorised source', () => {
   test('a link to a video that does not exist is reported, not substituted', async ({ page }) => {
     test.skip(!live, 'needs internet access to youtube.com');
     await page.goto(linkSearch('xxxxxxxxxxx'));
-    await expect(page.getByRole('alert')).toContainText('Playback unavailable');
+    await expect(page.getByRole('region', { name: 'From your link' })).toContainText('This video can’t be played here.');
     expect(await page.locator('iframe').count()).toBe(0);
   });
 });
