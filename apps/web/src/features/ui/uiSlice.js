@@ -14,8 +14,9 @@ const uiSlice = createSlice({
       reducer(state, { payload }) {
         state.toasts = [...state.toasts.slice(-2), payload];
       },
-      prepare(message, tone = 'info') {
-        return { payload: { id: nanoid(6), message, tone } };
+      // sticky: stays until the listener dismisses it (used for one-time notes).
+      prepare(message, tone = 'info', { sticky = false } = {}) {
+        return { payload: { id: nanoid(6), message, tone, sticky } };
       },
     },
     dismissToast(state, { payload: id }) {

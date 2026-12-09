@@ -5,7 +5,7 @@ import { Logo } from '../brand/Logo.jsx';
 import { PlaylistCover } from '../artwork/Artwork.jsx';
 import { trackArtwork } from '../../utils/media.js';
 import { selectIsAdmin } from '../../features/auth/authSlice.js';
-import { NAV_AI, NAV_FOOTER, NAV_LIBRARY, NAV_MUSIC, NAV_PRIMARY } from './navigation.js';
+import { NAV_FOOTER, NAV_LIBRARY, NAV_PRIMARY } from './navigation.js';
 
 function RailLink({ to, label, icon: Icon, end }) {
   return (
@@ -31,7 +31,7 @@ function Group({ label, items }) {
   );
 }
 
-/** Desktop sidebar: icons only from 1024px, full labels and playlists from 1280px. */
+/** Large screens only: icons from 1024px, full labels and playlists from 1280px. */
 export function NavRail() {
   const playlists = useSelector((s) => s.library.playlists);
   const isAdmin = useSelector(selectIsAdmin);
@@ -47,9 +47,7 @@ export function NavRail() {
       </Link>
       <div className="sk-rail__scroll">
         <Group items={NAV_PRIMARY} />
-        <Group label="Music" items={NAV_MUSIC} />
         <Group label="Your library" items={NAV_LIBRARY} />
-        <Group label="Assistant" items={NAV_AI} />
         <div className="sk-rail__group sk-rail__playlists">
           <div className="sk-rail__group-head">
             <p className="sk-rail__group-label">Playlists</p>
@@ -64,9 +62,7 @@ export function NavRail() {
                   <PlaylistCover seed={p.id} trackIds={p.trackIds} artworkOf={trackArtwork} size="xs" />
                   <span className="sk-rail__playlist-text">
                     <span className="sk-truncate">{p.name}</span>
-                    <span className="sk-rail__playlist-sub">
-                      Playlist · {p.trackIds.length} {p.trackIds.length === 1 ? 'song' : 'songs'}
-                    </span>
+                    <span className="sk-rail__playlist-sub">Playlist</span>
                   </span>
                 </NavLink>
               </li>

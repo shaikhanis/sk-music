@@ -122,13 +122,15 @@ export function Avatar({ name, hue = 265, size = 36 }) {
 
 export function PageLoader() {
   return (
-    <div className="sk-page-loader" role="status" aria-live="polite">
-      <span className="sk-page-loader__bars" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
-      </span>
+    <div className="sk-page-skeleton" role="status" aria-live="polite">
+      <span className="sk-skeleton sk-page-skeleton__title" aria-hidden="true" />
+      {[0, 1].map((row) => (
+        <span key={row} className="sk-page-skeleton__row" aria-hidden="true">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className="sk-skeleton sk-page-skeleton__card" />
+          ))}
+        </span>
+      ))}
       <span className="visually-hidden">Loading</span>
     </div>
   );

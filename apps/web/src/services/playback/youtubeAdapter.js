@@ -46,6 +46,24 @@ export function loadYouTubeIframeApi({ timeoutMs = 15_000 } = {}) {
   return apiPromise;
 }
 
+/** Documented IFrame Player parameters: inline on phones, no fullscreen, no related videos from other channels. */
+export const PLAYER_VARS = () => ({ playsinline: 1, fs: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, enablejsapi: 1, origin: window.location.origin });
+
+/**
+ * Keeps the official iframe inline: no fullscreen permission (fs=0 already hides the button) and
+ * webkit-playsinline for older iOS. Its src, size and YouTube's own UI are left untouched.
+ */
+function keepInline(host) {
+  const iframe = host?.querySelector('iframe');
+  if (!iframe) return;
+  iframe.removeAttribute('allowfullscreen');
+  iframe.setAttribute('webkit-playsinline', '');
+  iframe.setAttribute('playsinline', '');
+  const allow = (iframe.getAttribute('allow') ?? '').split(';').map((s) => s.trim()).filter((s) => s && !/^fullscreen/.test(s));
+  iframe.setAttribute('allow', allow.join('; '));
+  iframe.setAttribute('title', 'YouTube video player');
+}
+
 const ERROR_REASONS = { 2: 'unavailable', 5: 'media_error', 100: 'not_found', 101: 'not_embeddable', 150: 'not_embeddable', 153: 'not_embeddable' };
 
 export function createYouTubeAdapter({ getHost, loadApi = loadYouTubeIframeApi } = {}) {
@@ -108,9 +126,14 @@ export function createYouTubeAdapter({ getHost, loadApi = loadYouTubeIframeApi }
           host: PLAYER_HOST,
           width: '100%',
           height: '100%',
-          playerVars: { playsinline: 1, rel: 0, enablejsapi: 1, origin: window.location.origin },
+          // playsinline: iOS Safari plays in the page instead of taking over the screen.
+          // fs: 0 hides YouTube's fullscreen button, so no phone enters fullscreen by itself.
+          playerVars: PLAYER_VARS(),
           events: {
-            onReady: resolve,
+            onReady: (e) => {
+              keepInline(host);
+              resolve(e);
+            },
             onStateChange,
             onError: ({ data }) => fire('error', { reason: ERROR_REASONS[data] ?? 'unavailable' }),
           },

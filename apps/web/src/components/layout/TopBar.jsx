@@ -1,16 +1,17 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { ArrowLeft, Bell, LogIn, LogOut, Mic, Moon, Settings, Shield, Sun, User, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, Bell, LogIn, LogOut, Mic, Settings, Shield, User, UserPlus, Users } from 'lucide-react';
 import { Logo } from '../brand/Logo.jsx';
-import { HandsFreeIndicator, HeardChip } from '../assistant/HandsFree.jsx';
+import { HandsFreeIndicator, HeardChip } from '../assistant/VoiceIndicators.jsx';
 import { CommandBar } from '../search/CommandBar.jsx';
 import { IconButton } from '../ui/Button.jsx';
 import { Avatar } from '../ui/Primitives.jsx';
 import { Menu } from '../ui/Menu.jsx';
-import { settingsActions } from '../../features/settings/settingsSlice.js';
 import { logout, selectIsAdmin, selectSignedIn } from '../../features/auth/authSlice.js';
 import { showToast, uiActions } from '../../features/ui/uiSlice.js';
 import { useNotificationPoll } from '../../hooks/useNotifications.js';
+import { greeting } from '../../utils/media.js';
+import { TAB_ROOTS } from './navigation.js';
 
 function AccountMenu() {
   const navigate = useNavigate();
@@ -31,7 +32,7 @@ function AccountMenu() {
             icon: LogOut,
             onSelect: async () => {
               await dispatch(logout());
-              dispatch(showToast('Signed out. Your account data was removed from this device.', 'success'));
+              dispatch(showToast('You’re signed out.', 'success'));
               navigate('/');
             },
           },
@@ -64,9 +65,6 @@ function NotificationBell() {
   );
 }
 
-/** The tab-bar destinations: everything else gets a Back button on phones and tablets. */
-const TAB_ROOTS = new Set(['/', '/search', '/assistant', '/explore', '/library']);
-
 function BackButton() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -76,17 +74,27 @@ function BackButton() {
   return <IconButton icon={ArrowLeft} label="Back" className="sk-topbar__back" onClick={() => (canGoBack ? navigate(-1) : navigate('/'))} />;
 }
 
+/** Sticky, compact: Back (inner pages) or the logo, the greeting on Home, search on large screens, profile. */
 export function TopBar() {
   const dispatch = useDispatch();
-  const theme = useSelector((s) => s.settings.theme);
+  const { pathname } = useLocation();
+  const displayName = useSelector((s) => s.settings.displayName);
   const signedIn = useSelector(selectSignedIn);
-  const isDark = theme !== 'light';
+  const home = pathname === '/';
+  const firstName = String(displayName ?? '').split(' ')[0];
   return (
-    <header className="sk-topbar">
+    <header className={`sk-topbar ${home ? 'is-home' : ''}`}>
       <BackButton />
       <Link to="/" className="sk-topbar__brand" aria-label="SK Music home">
         <Logo compact />
       </Link>
+      {home && (
+        // Home's page heading lives here, so the greeting stays in view while scrolling.
+        <h1 className="sk-topbar__greeting sk-truncate">
+          {greeting()}
+          {firstName && firstName !== 'Guest' ? `, ${firstName}` : ''}
+        </h1>
+      )}
       <div className="sk-topbar__search">
         <CommandBar />
       </div>
@@ -99,12 +107,6 @@ export function TopBar() {
           </span>
           <span className="sk-ask-btn__label">Ask SK</span>
         </button>
-        <IconButton
-          icon={isDark ? Sun : Moon}
-          label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-          onClick={() => dispatch(settingsActions.updateSettings({ theme: isDark ? 'light' : 'dark' }))}
-          className="sk-topbar__theme"
-        />
         {signedIn && <NotificationBell />}
         <AccountMenu />
       </div>

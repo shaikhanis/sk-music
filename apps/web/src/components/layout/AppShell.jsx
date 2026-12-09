@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Outlet, ScrollRestoration, useNavigate } from 'react-router-dom';
 import { setNavigator } from '../../services/navigation.js';
 import { useSelector } from 'react-redux';
@@ -7,16 +7,18 @@ import { TopBar } from './TopBar.jsx';
 import { MobileTabBar } from './MobileTabBar.jsx';
 import { PlayerDock } from '../player/PlayerDock.jsx';
 import { QueueDrawer } from '../player/QueueDrawer.jsx';
-import { FullscreenPlayer } from '../player/FullscreenPlayer.jsx';
+import { NowPlayingSheet } from '../player/NowPlayingSheet.jsx';
 import { YouTubeStage } from '../player/YouTubeStage.jsx';
 import { NowPlayingPanel } from '../player/NowPlayingPanel.jsx';
-import { HandsFreeManager } from '../assistant/HandsFree.jsx';
 import { AddToPlaylistModal } from '../library/AddToPlaylistModal.jsx';
-import { AssistantSheet } from '../assistant/AssistantSheet.jsx';
 import { Toasts } from '../ui/Toasts.jsx';
 import { PageLoader } from '../ui/Primitives.jsx';
 import { OfflineBanner } from './Pwa.jsx';
 import { useGlobalShortcuts } from '../../hooks/useGlobalShortcuts.js';
+
+// The assistant console and hands-free listening load only when used: they are large.
+const AssistantSheet = lazy(() => import('../assistant/AssistantSheet.jsx'));
+const HandsFreeManager = lazy(() => import('../assistant/HandsFree.jsx'));
 
 /** Applies theme and motion preferences to <html>. */
 export function usePreferenceAttributes() {
@@ -44,6 +46,8 @@ export function usePreferenceAttributes() {
 export function AppShell() {
   const hasTrack = useSelector((s) => s.player.index >= 0);
   const panel = useSelector((s) => s.ui.nowPlayingPanel) && hasTrack;
+  const assistantOpen = useSelector((s) => s.ui.assistantOpen);
+  const handsFree = useSelector((s) => s.settings.handsFree);
   usePreferenceAttributes();
   useGlobalShortcuts();
   const navigate = useNavigate();
@@ -65,13 +69,15 @@ export function AppShell() {
       </div>
       <NowPlayingPanel />
       <PlayerDock />
-      <HandsFreeManager />
       <YouTubeStage />
       <MobileTabBar />
       <QueueDrawer />
-      <FullscreenPlayer />
+      <NowPlayingSheet />
       <AddToPlaylistModal />
-      <AssistantSheet />
+      <Suspense fallback={null}>
+        {assistantOpen && <AssistantSheet />}
+        {handsFree && <HandsFreeManager />}
+      </Suspense>
       <Toasts />
       <ScrollRestoration />
     </div>
