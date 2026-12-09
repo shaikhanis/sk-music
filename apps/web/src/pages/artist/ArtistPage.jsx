@@ -233,8 +233,8 @@ export default function ArtistPage() {
       {collaborators.length > 0 && (
         <Section id="artist-collab" title="Collaborations" description="People who share the most credits with this artist.">
           <Carousel label="Collaborators" itemWidth="var(--sk-card-w-artist, 150px)">
-            {collaborators.map(({ artist: c, together }) => (
-              <ArtistCard key={c.id} artist={c} subtitle={`${together} song${together > 1 ? 's' : ''} together`} />
+            {collaborators.map(({ artist: c }) => (
+              <ArtistCard key={c.id} artist={c} subtitle={c.kind === 'composer' ? 'Composer' : 'Singer'} />
             ))}
           </Carousel>
         </Section>

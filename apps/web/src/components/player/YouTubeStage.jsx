@@ -166,7 +166,7 @@ export function YouTubeStage() {
   const classes = ['sk-yt-stage', inSlot ? 'is-in-slot' : `is-floating is-${prefs.corner}`, prefs.mini && !inSlot ? 'is-mini' : '', needsTap ? 'needs-tap' : ''].filter(Boolean).join(' ');
 
   return (
-    <section ref={stageRef} className={classes} hidden={!visible} aria-label="Video player" data-testid="youtube-stage">
+    <section ref={stageRef} className={classes} hidden={!visible} aria-label="Song video" data-testid="youtube-stage">
       {!inSlot && (
         <header className="sk-yt-stage__head" ref={handleRef}>
           <GripHorizontal size={16} aria-hidden="true" className="sk-yt-stage__grip" />

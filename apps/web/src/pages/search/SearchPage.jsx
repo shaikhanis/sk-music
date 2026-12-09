@@ -189,7 +189,7 @@ function Results({ query }) {
               </Carousel>
             </Shelf>
           )}
-          {show('artists') && <AppleResults query={query} part="artists" />}
+          {show('artists') && <AppleResults query={query} part="artists" hasOwn={result.artistIds.length > 0} />}
 
           {show('movies') && result.movieIds.length > 0 && (
             <Shelf id="res-movies" title="Movies">

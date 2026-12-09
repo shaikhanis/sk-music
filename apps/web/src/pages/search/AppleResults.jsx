@@ -33,7 +33,7 @@ function RowSkeleton() {
  * by the three parts). Songs here are metadata: tapping one finds and plays the full song.
  * `part`: 'songs' | 'artists' | 'albums'.
  */
-export function AppleResults({ query, catalogueTrackIds = [], part = 'songs' }) {
+export function AppleResults({ query, catalogueTrackIds = [], part = 'songs', hasOwn = false }) {
   const country = useSelector((s) => s.settings.discoveryCountry ?? 'IN');
   const [expanded, setExpanded] = useState(false);
   const { status, data, ids } = useDiscover(`search:${country}:${query}`, () => discoverApi.search(query, { country, limit: 40 }));
@@ -63,8 +63,8 @@ export function AppleResults({ query, catalogueTrackIds = [], part = 'songs' }) 
   if (part === 'artists') {
     if (!data.artists?.length) return null;
     return (
-      <Shelf id="res-more-artists" title="More artists">
-        <Carousel label="More artists" itemWidth="var(--sk-card-w-artist, 132px)">
+      <Shelf id="res-more-artists" title={hasOwn ? 'More artists' : 'Artists'}>
+        <Carousel label={hasOwn ? 'More artists' : 'Artists'} itemWidth="var(--sk-card-w-artist, 132px)">
           {data.artists.slice(0, 10).map((a) => (
             <ArtistCard key={a.id} artist={{ id: `apple-${a.id}`, name: a.name }} to={`/discover/artist/${a.id}`} photo={null} subtitle={a.genre ?? 'Artist'} />
           ))}

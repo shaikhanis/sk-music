@@ -11,10 +11,10 @@
  */
 export const SHELVES = {
   // Charts (Apple's public iTunes Store RSS feed)
-  'top-india': { title: 'Top songs in India', subtitle: 'The iTunes Store chart, updated daily', region: 'indian', chart: 'IN', country: 'IN', terms: [] },
-  'top-uae': { title: 'Top songs in the UAE', subtitle: 'The iTunes Store chart, updated daily', region: 'international', chart: 'AE', country: 'AE', terms: [] },
-  'top-uk': { title: 'Top songs in the UK', subtitle: 'The iTunes Store chart, updated daily', region: 'international', chart: 'GB', country: 'GB', terms: [] },
-  'top-us': { title: 'Top songs in the US', subtitle: 'The iTunes Store chart, updated daily', region: 'international', chart: 'US', country: 'US', terms: [] },
+  'top-india': { title: 'Top songs in India', subtitle: 'Updated daily', region: 'indian', chart: 'IN', country: 'IN', terms: [] },
+  'top-uae': { title: 'Top songs in the UAE', subtitle: 'Updated daily', region: 'international', chart: 'AE', country: 'AE', terms: [] },
+  'top-uk': { title: 'Top songs in the UK', subtitle: 'Updated daily', region: 'international', chart: 'GB', country: 'GB', terms: [] },
+  'top-us': { title: 'Top songs in the US', subtitle: 'Updated daily', region: 'international', chart: 'US', country: 'US', terms: [] },
   // India
   'indian-indie': { title: 'Indian independent', subtitle: 'Prateek Kuhad, Anuv Jain, The Local Train and more', region: 'indian', country: 'IN', by: 'artist', sort: 'mixed', terms: ['Prateek Kuhad', 'Anuv Jain', 'The Local Train', 'When Chai Met Toast'] },
   ghazals: { title: 'Ghazals', subtitle: 'Jagjit Singh, Ghulam Ali, Mehdi Hassan, Pankaj Udhas', region: 'indian', language: 'urdu', country: 'IN', by: 'artist', sort: 'mixed', terms: ['Jagjit Singh', 'Ghulam Ali', 'Mehdi Hassan', 'Pankaj Udhas'] },
