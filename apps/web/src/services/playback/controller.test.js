@@ -437,6 +437,20 @@ describe('embed refused (YouTube onError 101/150)', () => {
     expect(playback.status).toBe('unavailable');
   });
 
+  it('a song the listener went back to is never skipped over, even if it cannot play', async () => {
+    const ctx = setup({ [CATALOGUE_SONG]: { status: 'unavailable', reason: 'network_error' } });
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [CATALOGUE_SONG, jmTrack.id], startIndex: 1 }));
+    await flush();
+    ctx.audio.emit({ type: 'playing' });
+    await flush();
+    ctx.store.dispatch(playerActions.previous());
+    for (let i = 0; i < 4; i += 1) await flush();
+    const { player, playback } = ctx.store.getState();
+    expect(player.index).toBe(0);
+    expect(playback.status).toBe('unavailable');
+    expect(player.isPlaying).toBe(false);
+  });
+
   it('the last song in the queue is not skipped: the listener sees "Try another version" and "Skip"', async () => {
     const ctx = setup();
     ctx.store.dispatch(playerActions.playTracks({ trackIds: [CATALOGUE_SONG] }));

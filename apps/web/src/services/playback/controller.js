@@ -118,8 +118,9 @@ export function createPlaybackController({
     const { player } = store.getState();
     const { queue, index } = player;
     // Step over a song that cannot be played when another one is queued, with a quiet toast.
-    // Only while the listener wants music, and a few songs in a row at most.
-    if (!NO_SKIP.has(reason) && player.isPlaying && index < queue.length - 1 && failedSkips < MAX_AUTO_SKIPS) {
+    // Only while the listener wants music, a few songs in a row at most, and never a song they
+    // went back to or picked in the queue.
+    if (!NO_SKIP.has(reason) && !player.picked && player.isPlaying && index < queue.length - 1 && failedSkips < MAX_AUTO_SKIPS) {
       failedSkips += 1;
       autoAdvance = true;
       const title = catalogue.getTrack(trackId)?.title;
