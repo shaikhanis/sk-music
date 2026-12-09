@@ -72,7 +72,6 @@ function Message({ message, onChoose, onSuggest }) {
         {message.intent && (
           <span className="sk-convo__intent" title="Validated command the assistant executed">
             intent: {message.intent}
-            {message.source === 'openai' ? ' · server AI' : ''}
           </span>
         )}
         {message.trackIds?.length > 0 && (

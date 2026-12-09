@@ -62,13 +62,13 @@ export function useInView(rootMargin = '400px') {
 export function discoverErrorText(error) {
   switch (error?.code) {
     case 'rate_limited':
-      return 'Apple’s catalogue is busy right now. Try again in a minute.';
+      return 'Too many requests right now. Try again in a minute.';
     case 'not_found':
-      return 'Apple’s catalogue has nothing under this link.';
+      return 'We couldn’t find anything here.';
     case 'not_configured':
     case 'network_error':
-      return 'SK’s discovery service could not be reached. Songs in the SK catalogue still work.';
+      return 'You seem to be offline. Your saved songs still work.';
     default:
-      return 'Apple’s catalogue did not answer. Try again in a moment.';
+      return 'Couldn’t load this right now. Try again in a moment.';
   }
 }

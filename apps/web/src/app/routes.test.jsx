@@ -157,7 +157,7 @@ describe('account forms', () => {
 
   it('explains when accounts are not available in this deployment', async () => {
     renderApp('/register', { auth: { user: null, server: false } });
-    expect(await screen.findByText(/accounts are not available in this deployment/i)).toBeInTheDocument();
+    expect(await screen.findByText(/sign-in isn’t available right now/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /create account/i })).toBeDisabled();
   });
 });

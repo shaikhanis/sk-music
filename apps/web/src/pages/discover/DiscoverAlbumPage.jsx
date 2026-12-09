@@ -92,9 +92,9 @@ export default function DiscoverAlbumPage() {
         </div>
       </header>
       <Section id="album-tracks" title="Songs">
-        {ids.length ? <TrackList trackIds={ids} context={context} label={`${album.title} songs`} /> : <p className="sk-subtle">Apple lists no songs for this release in your region.</p>}
+        {ids.length ? <TrackList trackIds={ids} context={context} label={`${album.title} songs`} /> : <p className="sk-subtle">No songs are listed for this album in your region.</p>}
       </Section>
-      <p className="sk-subtle">Cover art and song details: Apple. Release details can differ by country; change the discovery country in Settings › Audio.</p>
+      <p className="sk-subtle">Release details can differ by country. You can change your country in Settings.</p>
     </div>
   );
 }

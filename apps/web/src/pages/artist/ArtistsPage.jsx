@@ -79,7 +79,7 @@ export default function ArtistsPage() {
           <ul className="sk-name-grid">
             {list.map((a) => (
               <li key={a.id}>
-                <ArtistCard artist={a} subtitle={filter === 'composers' ? `${a.composedTrackIds.length} compositions` : `${a.trackIds.length} songs`} />
+                <ArtistCard artist={a} subtitle={filter === 'composers' ? 'Composer' : 'Singer'} />
               </li>
             ))}
           </ul>

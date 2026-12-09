@@ -90,13 +90,13 @@ export function EmptyState({ icon: Icon = Info, title, children, action }) {
   );
 }
 
-/** Marks demo-only behaviour so nothing looks more real than it is. */
-export function DemoNotice({ children, title = 'Demo mode', compact = false }) {
+/** A short, plain note (privacy, how something works). Title only when one is given. */
+export function DemoNotice({ children, title = null, compact = false }) {
   return (
     <aside className={`sk-demo-notice ${compact ? 'sk-demo-notice--compact' : ''}`} role="note">
       <FlaskConical size={compact ? 14 : 18} aria-hidden="true" />
       <div>
-        {!compact && <strong>{title}. </strong>}
+        {!compact && title && <strong>{title}. </strong>}
         <span>{children}</span>
       </div>
     </aside>

@@ -36,7 +36,7 @@ export default function RegionPage({ region: regionProp = null }) {
         <DiscoverShelf key={id} shelfId={id} />
       ))}
       {artists.length > 0 && (
-        <Section id="region-artists" eyebrow="In the SK catalogue" title="Artists" action="All artists" actionTo="/artists">
+        <Section id="region-artists" title="Artists" action="All artists" actionTo="/artists">
           <Carousel label="Artists" itemWidth="var(--sk-card-w-artist, 150px)">
             {artists.map((a) => (
               <ArtistCard key={a.id} artist={a} subtitle={a.origin} />

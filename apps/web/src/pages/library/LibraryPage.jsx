@@ -80,10 +80,10 @@ export default function LibraryPage() {
   const movies = catalogue.getMovies(library.savedMovieIds);
 
   const tabs = [
-    { id: 'playlists', label: 'Playlists', count: library.playlists.length },
-    { id: 'artists', label: 'Artists', count: artists.length },
-    { id: 'albums', label: 'Albums & films', count: albums.length + movies.length },
-    { id: 'searches', label: 'Saved searches', count: library.savedSearches.length },
+    { id: 'playlists', label: 'Playlists' },
+    { id: 'artists', label: 'Artists' },
+    { id: 'albums', label: 'Albums & films' },
+    { id: 'searches', label: 'Saved searches' },
     { id: 'uploads', label: 'Uploads' },
   ];
 
@@ -104,7 +104,7 @@ export default function LibraryPage() {
           <Heart size={22} aria-hidden="true" />
           <span>
             <strong>Liked Songs</strong>
-            <span className="sk-subtle">{library.likedTrackIds.length} songs</span>
+            <span className="sk-subtle">Playlist</span>
           </span>
         </Link>
         <Link to="/library/history" className="sk-quick-link">
@@ -136,7 +136,7 @@ export default function LibraryPage() {
                   seed={p.id}
                   cover={<PlaylistCover seed={p.id} trackIds={p.trackIds} artworkOf={trackArtwork} />}
                   title={p.name}
-                  subtitle={`${p.trackIds.length} songs · updated ${relativeTime(p.updatedAt)}`}
+                  subtitle={`Updated ${relativeTime(p.updatedAt)}`}
                   trackIds={p.trackIds}
                   context={{ type: 'user-playlist', id: p.id, label: p.name }}
                 />
@@ -210,7 +210,7 @@ export default function LibraryPage() {
 
       {tab === 'uploads' && (
         <TabPanel id="uploads">
-          <EmptyState icon={Upload} title="Personal uploads arrive in Phase 4">
+          <EmptyState icon={Upload} title="Your own uploads are coming soon">
             Uploading your own audio needs real accounts, private storage with signed links and upload scanning. Until then nothing can be uploaded, so this button is intentionally absent.
           </EmptyState>
           <DemoNotice compact>Uploads will stay private to you and the family room members you invite.</DemoNotice>

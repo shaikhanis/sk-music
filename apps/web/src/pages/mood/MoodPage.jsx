@@ -47,7 +47,7 @@ export default function MoodPage() {
     return (
       <div className="sk-page">
         <EmptyState icon={Sparkles} title="The Mood Engine is switched off" action={<Button to="/admin/flags">Open feature flags</Button>}>
-          An administrator turned this feature off in the demo admin panel.
+          An administrator has turned mood mixes off for now.
         </EmptyState>
       </div>
     );
@@ -134,7 +134,7 @@ export default function MoodPage() {
       <Section
         id="mood-result"
         title={title}
-        description={mix.trackIds.length ? `${mix.trackIds.length} songs · ${formatTotalDuration(mix.durationSec)} · ${mix.matched} matched your choices` : undefined}
+        description={mix.trackIds.length ? formatTotalDuration(mix.durationSec) : undefined}
       >
         {mix.trackIds.length ? (
           <>
@@ -155,17 +155,16 @@ export default function MoodPage() {
               </Button>
             </div>
             {mix.durationSec < opts.minutes * 60 && (
-              <p className="sk-section-note">The demo catalogue has fewer matching songs than {opts.minutes} minutes. Try “Any language” or “Any era”.</p>
+              <p className="sk-section-note">This mix is shorter than {opts.minutes} minutes. Try “Any language” or “Any era” for more.</p>
             )}
             <TrackList trackIds={mix.trackIds} context={context} label={title} />
           </>
         ) : (
           <EmptyState title="No songs match every choice" action={<Button onClick={() => set({ language: 'any', era: 'any' })}>Widen the search</Button>}>
-            The demo catalogue is small. Loosen the language or era.
+            Not many songs match. Try another language or era.
           </EmptyState>
         )}
       </Section>
-      <DemoNotice compact>Mixes come from editorial mood tags on the demo catalogue, not from audio analysis.</DemoNotice>
     </div>
   );
 }

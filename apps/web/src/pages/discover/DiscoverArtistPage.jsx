@@ -101,7 +101,7 @@ export default function DiscoverArtistPage() {
       )}
 
       <Section id="artist-songs" title="Songs">
-        {ids.length ? <TrackList trackIds={ids.slice(0, 20)} context={context} label={`${artist.name} songs`} /> : <p className="sk-subtle">Apple lists no songs for this artist in your region.</p>}
+        {ids.length ? <TrackList trackIds={ids.slice(0, 20)} context={context} label={`${artist.name} songs`} /> : <p className="sk-subtle">No songs are listed for this artist in your region.</p>}
       </Section>
       <Releases id="artist-albums" title="Albums" albums={data.albums} />
       <Releases id="artist-singles" title="Singles and EPs" albums={data.singles} />

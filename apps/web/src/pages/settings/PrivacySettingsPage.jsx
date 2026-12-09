@@ -43,8 +43,8 @@ export default function PrivacySettingsPage() {
         title="Your data"
         description={
           signedIn
-            ? 'Your library, playlists, history and settings are stored in your SK account so they follow you across devices. To find a recording, only the song title and artist are sent to SK’s streaming API.'
-            : 'As a guest, everything below is stored only in this browser. To find a recording, only the song title and artist are sent to SK’s streaming API.'
+            ? 'Your library, playlists, history and settings are stored in your SK account so they follow you across devices. To find a song to play, only its title and artist are sent to SK’s server.'
+            : 'As a guest, everything below is stored only in this browser. To find a song to play, only its title and artist are sent to SK’s server.'
         }
       >
         <Switch label="Remember listening history" description={`Used for Continue Listening and mixes. ${history.length} plays stored. Off stops recording new plays.`} checked={s.rememberHistory} onChange={(v) => set({ rememberHistory: v })} />

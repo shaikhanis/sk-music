@@ -31,7 +31,7 @@ function SharedPlaylist({ playlist, members, role }) {
           <h3 id={headingId} className="sk-card__title">
             {playlist.name}
           </h3>
-          <p className="sk-subtle">{playlist.trackIds.length} songs</p>
+          <p className="sk-subtle">Shared playlist</p>
         </div>
         <Button size="sm" variant="primary" icon={Play} disabled={!playlist.trackIds.length} onClick={() => playList(playlist.trackIds, 0, { type: 'family', id: playlist.id, label: playlist.name })}>
           Play
@@ -109,7 +109,7 @@ function DemoFamilyRoom({ accounts }) {
     return (
       <div className="sk-page">
         <EmptyState icon={ShieldCheck} title="Family rooms are switched off" action={<Button to="/admin/flags">Open feature flags</Button>}>
-          An administrator turned this feature off in the demo admin panel.
+          An administrator has turned family rooms off for now.
         </EmptyState>
       </div>
     );
@@ -125,7 +125,7 @@ function DemoFamilyRoom({ accounts }) {
         <p className="sk-muted">Shared playlists for the people you live with. Everyone keeps their own private library.</p>
       </header>
 
-      <DemoNotice>
+      <DemoNotice title="Sample household">
         This household is fictional and lives only in your browser. Invites, roles and shared playlists are simulated. Use “Viewing as” to see how permissions change.{' '}
         {accounts ? (
           <>

@@ -32,9 +32,9 @@ function checkServerAi() {
 
 /** What SK says when no catalogue knows a song and YouTube could not be asked. */
 const YOUTUBE_FALLBACK_REPLY = {
-  not_configured: 'I couldn’t find that in SK’s catalogues. To find any song on YouTube, the site owner needs to add a free YOUTUBE_API_KEY (pasted YouTube links still work).',
-  quota_low: 'I’ve used today’s free YouTube searches. Songs found before still play; new searches work again tomorrow.',
-  quota_exceeded: 'I’ve used today’s free YouTube searches. Songs found before still play; new searches work again tomorrow.',
+  not_configured: 'I couldn’t find a full version of that song right now. Try the song with the singer’s name, or paste a YouTube link.',
+  quota_low: 'I can’t look up new songs right now. Songs you’ve played before still work; try again later.',
+  quota_exceeded: 'I can’t look up new songs right now. Songs you’ve played before still work; try again later.',
   rate_limited: 'That’s a lot of new searches at once. Give me a minute and ask again.',
   youtube_disabled: 'That song is only on YouTube, and the YouTube player is turned off in Settings.',
   no_authorized_match: null,
@@ -276,7 +276,7 @@ export function useAssistant() {
         );
         if (online.ok && online.ids.length) {
           ids = [...ids, ...online.ids.filter((id) => !ids.includes(id))];
-          if (mood) note = ` Songs from Apple’s catalogue carry no mood tags, so after the ${MOODS_BY_ID[mood].label.toLowerCase()} ones I’ve added ${artist.name}’s ${sort === 'recent' ? 'latest' : 'best-known'} songs.`;
+          if (mood) note = ` After the ${MOODS_BY_ID[mood].label.toLowerCase()} ones I’ve added ${artist.name}’s ${sort === 'recent' ? 'latest' : 'best-known'} songs.`;
         }
       }
       if (!ids.length) return reply(`I couldn’t find songs by ${artist.name} that I can play right now.`, { voice, ...meta });
@@ -316,19 +316,19 @@ export function useAssistant() {
       try {
         if (kind.startsWith('free-')) {
           const free = await freeShelfSongs(kind);
-          if (!free.ids.length) return reply(free.ok ? 'I couldn’t find free songs for that right now.' : 'I couldn’t reach the Internet Archive just now. Try again in a moment.', { voice, ...meta });
+          if (!free.ids.length) return reply(free.ok ? 'I couldn’t find free songs for that right now.' : 'I couldn’t load free songs just now. Try again in a moment.', { voice, ...meta });
           return playIds(free.ids, `“${free.release.title}”`, {
             ...ctx,
-            intro: `Here’s a free, full-length release: “${free.release.title}” by ${free.release.artist}, shared under ${free.release.license} on the Internet Archive.`,
+            intro: `Here’s a free, ad-free album: “${free.release.title}” by ${free.release.artist}.`,
           });
         }
         const country = store.getState().settings.discoveryCountry ?? 'IN';
         const id = kind === 'chart' ? CHART_FOR[country] ?? 'top-india' : kind;
         const def = SHELVES[id];
         const found = await shelfSongs([id]);
-        if (!found.ids.length) return reply(found.ok ? 'There’s nothing on that shelf right now.' : 'I couldn’t reach the online music catalogue just now. Try again in a moment.', { voice, ...meta });
-        const note = kind === 'chart' && country === 'PK' ? ' Apple publishes no chart for Pakistan, so this is India’s.' : '';
-        return playIds(found.ids, def.title, { ...ctx, intro: `${def.title}, ${def.chart ? 'from the iTunes Store chart' : 'from Apple’s catalogue'}.${note}` });
+        if (!found.ids.length) return reply(found.ok ? 'There’s nothing on that shelf right now.' : 'I couldn’t load new songs just now. Try again in a moment.', { voice, ...meta });
+        const note = kind === 'chart' && country === 'PK' ? ' There’s no Pakistan chart, so this is India’s.' : '';
+        return playIds(found.ids, def.title, { ...ctx, intro: `Here’s ${def.title}.${note}` });
       } finally {
         dispatch(assistantActions.setStatus('idle'));
       }
@@ -484,7 +484,7 @@ export function useAssistant() {
             dialogue.setResults(result.options);
             return reply(`${result.prompt} You can say “the first one” or “the second one”.`, { voice, ...meta, options: result.options, expectsAnswer: true });
           }
-          if (online.ids.length) return playIds(online.ids, `results for “${q}”`, { ...ctx, intro: `I found “${q}” in Apple’s catalogue.` });
+          if (online.ids.length) return playIds(online.ids, `results for “${q}”`, { ...ctx, intro: `Here’s “${q}”.` });
           // Nowhere else: find it on YouTube and play it here, in the official player.
           return playFromYouTube(q, ctx);
         }
@@ -513,7 +513,7 @@ export function useAssistant() {
           }
           const source = store.getState().playback;
           const album = current.album ?? catalogue.getAlbum(current.albumId)?.title;
-          const how = source.trackId === current.id && source.sourceId?.startsWith('itunes-preview:') ? ' You’re hearing Apple’s 30-second preview.' : '';
+          const how = source.trackId === current.id && source.sourceId?.startsWith('itunes-preview:') ? ' You’re hearing a short preview.' : '';
           return reply(`This is “${current.title}” by ${artistNamesOf(current)}${album ? `, from ${album}` : ''}${current.year ? ` (${current.year})` : ''}.${how}`, { voice, ...meta, trackIds: [current.id] });
         }
         case 'discover': {
@@ -528,11 +528,11 @@ export function useAssistant() {
             ? onlineSongs(`${restNoMood} ${region === 'pakistani' ? 'pakistan' : ''}`.trim(), { country: settings.discoveryCountry, sort })
             : shelfSongs(shelvesFor(region, q, sort))
           ).finally(() => dispatch(assistantActions.setStatus('idle')));
-          if (!found.ids.length) return reply(found.ok ? 'I didn’t find new songs for that. Try naming a singer.' : 'I couldn’t reach the online music catalogue just now. Try again in a moment.', { voice, ...meta });
+          if (!found.ids.length) return reply(found.ok ? 'I didn’t find new songs for that. Try naming a singer.' : 'I couldn’t load new songs just now. Try again in a moment.', { voice, ...meta });
           const regionLabel = { pakistani: 'Pakistani', indian: 'Indian', regional: 'regional', international: 'international', any: '' }[region];
           const label = `${sort === 'recent' ? 'new' : ''} ${regionLabel} songs`.replace(/\s+/g, ' ').trim();
-          const moodNote = moodWord ? ` Apple’s catalogue doesn’t tag songs by mood, so these aren’t filtered as ${moodWord.label.toLowerCase()}; name a singer to narrow them down.` : '';
-          return playIds(found.ids, label, { ...ctx, intro: `Here are ${label} from Apple’s catalogue.${moodNote}` });
+          const moodNote = moodWord ? ` Name a singer to narrow them down.` : '';
+          return playIds(found.ids, label, { ...ctx, intro: `Here are ${label}.${moodNote}` });
         }
         case 'similar': {
           if (!current) return reply('Play a song first, then I can find more like it.', { voice, ...meta });
@@ -540,7 +540,7 @@ export function useAssistant() {
           const online = await onlineSongs(primaryArtist(current), { country: settings.discoveryCountry, artistName: primaryArtist(current) });
           const ids = online.ids.filter((id) => id !== current.id);
           if (!ids.length) return reply('I couldn’t find similar songs just now.', { voice, ...meta });
-          return playIds(ids, `more from ${primaryArtist(current)}`, { ...ctx, intro: `For songs outside the SK catalogue I match by artist, so here’s more from ${primaryArtist(current)}.` });
+          return playIds(ids, `more from ${primaryArtist(current)}`, { ...ctx, intro: `Here’s more from ${primaryArtist(current)}.` });
         }
         case 'playPlaylist': {
           const lists = library.playlists.filter((p) => p.trackIds.length);

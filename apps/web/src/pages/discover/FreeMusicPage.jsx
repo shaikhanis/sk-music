@@ -18,7 +18,7 @@ export default function FreeMusicPage() {
         <FreeShelf key={id} shelfId={id} />
       ))}
       <p className="sk-subtle">
-        Film and label hits are not here: they are not free to stream. For those, SK plays the official YouTube upload or Apple’s 30-second preview. <Link className="sk-link" to="/settings/audio">Playback settings</Link>
+        Full songs from independent artists who share their music for free. No ads, and they keep playing with the screen off.
       </p>
     </div>
   );

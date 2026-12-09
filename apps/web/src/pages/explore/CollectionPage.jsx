@@ -50,7 +50,7 @@ export default function CollectionPage() {
         </h1>
         {item.hint && <p className="sk-collection-hero__hint">{item.hint}</p>}
         <p className="sk-collection-hero__meta">
-          {all.length} songs · {formatTotalDuration(totalDuration(all.map((t) => t.id)))}
+          {formatTotalDuration(totalDuration(all.map((t) => t.id)))}
         </p>
         <div className="sk-hero__actions">
           <Button variant="primary" icon={Play} onClick={() => playList(trackIds, 0, context)} disabled={!trackIds.length}>
@@ -66,7 +66,7 @@ export default function CollectionPage() {
       </header>
 
       {all.length === 0 ? (
-        <EmptyState title={`No ${item.label} songs in the demo catalogue yet`}>Try Search: official YouTube uploads and licensed audio can still be found there.</EmptyState>
+        <EmptyState title={`No ${item.label} songs here yet`}>Try Search to find more songs.</EmptyState>
       ) : (
         <>
           {kind !== 'language' && languages.length > 1 && (

@@ -16,22 +16,22 @@ export default function AlbumsPage() {
     [],
   );
   const tabs = [
-    { id: 'soundtracks', label: 'Film soundtracks', count: movies.length },
-    { id: 'albums', label: 'Albums', count: albums.length },
+    { id: 'soundtracks', label: 'Film soundtracks' },
+    { id: 'albums', label: 'Albums' },
   ];
   return (
     <div className="sk-page">
       <header className="sk-page-head">
         <p className="sk-eyebrow">Albums</p>
         <h1 className="sk-page-head__title">Albums and soundtracks</h1>
-        <p className="sk-muted">Every album and film soundtrack in the SK catalogue. Search finds any other album in Apple’s catalogue.</p>
+        <p className="sk-muted">Albums and film soundtracks, newest first. Search to find any other album.</p>
       </header>
       <Tabs tabs={tabs} value={tab} onChange={setTab} label="Album types" />
       {tab === 'soundtracks' ? (
         <Section id="albums-soundtracks" title="Film soundtracks">
           <div className="sk-grid-cards sk-grid-cards--posters">
             {movies.map((m) => (
-              <MovieCard key={m.id} movie={m} subtitle={`${m.year} · ${m.trackIds.length} songs`} />
+              <MovieCard key={m.id} movie={m} subtitle={`${m.year} · Film`} />
             ))}
           </div>
         </Section>

@@ -28,7 +28,7 @@ export default function BestOfYearPage() {
       <header className="sk-page-head">
         <p className="sk-eyebrow">Bollywood Best of Year</p>
         <h1 className="sk-page-head__title">Bollywood Best of {year}</h1>
-        <p className="sk-muted">Film songs released in {year}. Ad-free where a free full-length source exists; otherwise in YouTube’s official player.</p>
+        <p className="sk-muted">The biggest film songs of {year}.</p>
       </header>
       <nav className="sk-chip-row sk-chip-row--scroll" aria-label="Choose a year">
         {YEARS.map((y) => (
@@ -37,10 +37,10 @@ export default function BestOfYearPage() {
           </Link>
         ))}
       </nav>
-      <Section id="best-own" title={`From the SK catalogue (${own.length})`}>
-        {own.length ? <TrackList trackIds={own} context={context} label={`Bollywood ${year}`} /> : <p className="sk-muted">The SK catalogue has no Hindi film songs from {year} yet.</p>}
+      <Section id="best-own" title="Top picks">
+        {own.length ? <TrackList trackIds={own} context={context} label={`Bollywood ${year}`} /> : <p className="sk-muted">No picks from {year} yet.</p>}
       </Section>
-      <Section id="best-online" title="More from that year" description="From Apple’s catalogue (metadata); SK finds a playable full version for each.">
+      <Section id="best-online" title="More from that year" >
         {online.status === 'loading' && <p className="sk-muted">Loading…</p>}
         {online.status === 'error' && <EmptyState title="Couldn’t load more songs">{discoverErrorText(online.error)}</EmptyState>}
         {online.status === 'ready' && (onlineIds.length ? <SongCarousel ids={onlineIds} context={context} label={`More Bollywood songs from ${year}`} /> : <p className="sk-muted">No more songs found for {year}.</p>)}

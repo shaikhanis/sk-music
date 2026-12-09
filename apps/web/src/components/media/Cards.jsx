@@ -51,7 +51,7 @@ export function ArtistCard({ artist, subtitle, to = null, photo = undefined }) {
       <Link to={to ?? `/artist/${artist.id}`} className="sk-artist-card__link">
         <ArtistPortrait id={artist.id} name={artist.name} src={photo === undefined ? artist.photo ?? null : photo} />
         <h3 className="sk-artist-card__name sk-truncate">{artist.name}</h3>
-        <p className="sk-artist-card__sub sk-truncate">{subtitle ?? `${artist.trackIds?.length ?? 0} songs`}</p>
+        <p className="sk-artist-card__sub sk-truncate">{subtitle ?? 'Artist'}</p>
       </Link>
     </article>
   );

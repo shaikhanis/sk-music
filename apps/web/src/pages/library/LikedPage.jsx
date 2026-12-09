@@ -47,7 +47,7 @@ export default function LikedPage() {
           <h1 className="sk-hero__title">Liked Songs</h1>
           <div className="sk-hero__meta">
             <span>
-              {liked.length} songs · {formatTotalDuration(totalDuration(liked))}
+              {formatTotalDuration(totalDuration(liked))}
             </span>
           </div>
           <div className="sk-hero__actions">

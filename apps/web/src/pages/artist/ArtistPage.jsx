@@ -36,10 +36,10 @@ function MoreFromApple({ artist }) {
   const fresh = ids.filter((id) => !own.has(id));
   return (
     <div ref={ref}>
-      <Section id="artist-more" eyebrow="From Apple’s catalogue" title={`More songs by ${artist.name}`}>
+      <Section id="artist-more" title={`More songs by ${artist.name}`}>
         {status === 'ready' &&
           (fresh.length ? (
-            <SongCarousel ids={fresh} context={{ type: 'apple-artist-songs', id: artist.id, label: `${artist.name} · Apple catalogue` }} label={`More songs by ${artist.name}`} />
+            <SongCarousel ids={fresh} context={{ type: 'apple-artist-songs', id: artist.id, label: `More by ${artist.name}` }} label={`More songs by ${artist.name}`} />
           ) : (
             <p className="sk-subtle">No other songs found.</p>
           ))}
@@ -141,7 +141,7 @@ export default function ArtistPage() {
           <h1 className="sk-hero__title">{artist.name}</h1>
           <div className="sk-hero__meta">
             {artist.origin && <span>{artist.origin}</span>}
-            <span>{allTrackIds.length} songs in catalogue</span>
+            <span>Singer</span>
             {movies.length > 0 && <span>{movies.length} films</span>}
             {years.length > 0 && <span>{years[0] === years[years.length - 1] ? years[0] : `${years[0]}–${years[years.length - 1]}`}</span>}
           </div>
@@ -249,10 +249,9 @@ export default function ArtistPage() {
         </Section>
       )}
       <MoreFromApple artist={artist} />
-      <Section id="artist-timeline" title="Release timeline" description="Songs in the SK catalogue by year.">
+      <Section id="artist-timeline" title="Release timeline" description="Songs by year.">
         <Timeline trackIds={allTrackIds} />
       </Section>
-      <DemoNotice compact>Catalogue coverage is a demo subset. This page does not list every song {artist.name} has released.</DemoNotice>
     </div>
   );
 }

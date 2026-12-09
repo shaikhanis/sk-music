@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { Armchair, CloudDrizzle, CloudRain, Dumbbell, Flame, Flower2, Globe, Heart, HeartCrack, Leaf, MoonStar, PartyPopper, Route, Sun, Target } from 'lucide-react';
-import { catalogue } from '../../services/engine.js';
 
 export const MOOD_ICONS = {
   heart: Heart,
@@ -19,7 +18,6 @@ export const MOOD_ICONS = {
   leaf: Leaf,
 };
 
-const count = (kind, id) => catalogue.collectionTracks(kind, id).length;
 
 export function MoodTile({ mood }) {
   const Icon = MOOD_ICONS[mood.icon] ?? Heart;
@@ -41,8 +39,7 @@ export function LanguageTile({ language }) {
         {language.id === 'international' ? <Globe size={30} /> : language.script}
       </span>
       <span className="sk-lang-tile__label">{language.label}</span>
-      <span className="sk-lang-tile__count">{count('language', language.id)} songs</span>
-    </Link>
+          </Link>
   );
 }
 
@@ -53,8 +50,7 @@ export function DecadeTile({ decade }) {
         {decade.short}
       </span>
       <span className="sk-decade-tile__label">{decade.label}</span>
-      <span className="sk-decade-tile__count">{count('decade', decade.id)} songs</span>
-    </Link>
+          </Link>
   );
 }
 
@@ -62,7 +58,6 @@ export function GenreTile({ genre, index }) {
   return (
     <Link to={`/explore/genre/${genre.id}`} className="sk-genre-tile" style={{ '--sk-tile-i': index }}>
       <span className="sk-genre-tile__label">{genre.label}</span>
-      <span className="sk-genre-tile__count">{count('genre', genre.id)}</span>
     </Link>
   );
 }

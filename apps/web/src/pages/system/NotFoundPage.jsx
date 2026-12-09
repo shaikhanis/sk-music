@@ -30,5 +30,5 @@ export default function NotFoundPage({ title = 'Lost in the universe', message =
 
 /** Used by detail pages when an id is not in the catalogue. */
 export function NotInCatalogue({ kind }) {
-  return <NotFoundPage title={`This ${kind} is not in the SK catalogue`} message={`The demo catalogue does not include this ${kind}. Licensed catalogue partners in later phases will widen coverage.`} />;
+  return <NotFoundPage title={`We couldn’t find this ${kind}`} message={`It may have moved or isn’t available yet. Try Search.`} />;
 }

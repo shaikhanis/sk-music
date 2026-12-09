@@ -48,7 +48,7 @@ export default function MixPage() {
           <p className="sk-hero__desc">{mix.subtitle}</p>
           <div className="sk-hero__meta">
             <span>
-              {mix.trackIds.length} songs · {formatTotalDuration(totalDuration(mix.trackIds))}
+              {formatTotalDuration(totalDuration(mix.trackIds))}
             </span>
           </div>
           <div className="sk-hero__actions">
@@ -74,7 +74,7 @@ export default function MixPage() {
       <Section id="mix-tracks" title="Songs">
         <TrackList trackIds={mix.trackIds} context={context} label={`${mix.title} songs`} />
       </Section>
-      <DemoNotice compact>Mixes are computed on this device from what you liked, followed and (if allowed) played. Guests’ listening data never leaves the browser; signed-in listeners’ history is stored in their account and can be cleared in Privacy settings.</DemoNotice>
+      <DemoNotice compact>Made on this device from what you like, follow and (if you allow it) play. As a guest, your listening stays in this browser; when signed in, it’s saved to your account and you can clear it in Privacy settings.</DemoNotice>
     </div>
   );
 }
