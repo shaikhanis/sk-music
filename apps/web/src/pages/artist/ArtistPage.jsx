@@ -16,7 +16,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { catalogue, engine } from '../../services/engine.js';
 import { NotInCatalogue } from '../system/NotFoundPage.jsx';
 import { PhotoCredit, WikipediaSource } from '../../components/discover/Credits.jsx';
-import { DiscoverNote, SongCarousel } from '../../components/discover/Discover.jsx';
+import { SongCarousel } from '../../components/discover/Discover.jsx';
 import { discoverErrorText, useDiscover, useInView } from '../../hooks/useDiscover.js';
 import { useArtistInfo } from '../../hooks/useArtistInfo.js';
 import { discoverApi } from '../../services/streams/streamsApi.js';
@@ -45,7 +45,7 @@ function MoreFromApple({ artist }) {
           ))}
         {status === 'error' && <p className="sk-subtle">{discoverErrorText(error)}</p>}
         {(status === 'loading' || status === 'idle') && <p className="sk-subtle">Loading…</p>}
-        {status === 'ready' && fresh.length > 0 && <DiscoverNote />}
+        
       </Section>
     </div>
   );

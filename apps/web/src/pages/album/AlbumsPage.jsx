@@ -53,7 +53,7 @@ export default function AlbumsPage() {
           </div>
         </Section>
       )}
-      <DiscoverShelf shelfId="bollywood-new" eyebrow="New releases · from Apple’s catalogue" />
+      <DiscoverShelf shelfId="bollywood-new" />
     </div>
   );
 }

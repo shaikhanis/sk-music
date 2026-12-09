@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { REGION_PAGES } from '@sk/music-engine/discover/shelves';
-import { DiscoverNote, DiscoverShelf } from '../../components/discover/Discover.jsx';
+import { DiscoverShelf } from '../../components/discover/Discover.jsx';
 import { ArtistCard } from '../../components/media/Cards.jsx';
 import { Carousel } from '../../components/ui/Carousel.jsx';
 import { Section } from '../../components/ui/Section.jsx';
@@ -31,7 +31,6 @@ export default function RegionPage({ region: regionProp = null }) {
         <p className="sk-eyebrow">{region === 'new' ? 'Updated daily' : 'Music'}</p>
         <h1 className="sk-page-head__title">{page.title}</h1>
         <p className="sk-muted">{page.subtitle}</p>
-        <DiscoverNote />
       </header>
       {page.shelves.map((id) => (
         <DiscoverShelf key={id} shelfId={id} />

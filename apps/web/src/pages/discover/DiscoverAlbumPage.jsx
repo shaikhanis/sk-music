@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import { ExternalLink, Play, Share2 } from 'lucide-react';
 import { formatTotalDuration } from '@sk/shared';
 import { Artwork, paletteFor } from '../../components/artwork/Artwork.jsx';
-import { DiscoverNote } from '../../components/discover/Discover.jsx';
+
 import { TrackList } from '../../components/media/TrackList.jsx';
 import { Section } from '../../components/ui/Section.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -91,7 +91,6 @@ export default function DiscoverAlbumPage() {
           </div>
         </div>
       </header>
-      <DiscoverNote />
       <Section id="album-tracks" title="Songs">
         {ids.length ? <TrackList trackIds={ids} context={context} label={`${album.title} songs`} /> : <p className="sk-subtle">Apple lists no songs for this release in your region.</p>}
       </Section>
