@@ -86,6 +86,9 @@ const splitArtists = (artist = '') =>
     .filter(Boolean);
 
 const QUOTA_REASONS = new Set(['quota_exceeded', 'quota_low']);
+/** Errors meaning a provider itself is down (not "no match"): skip it for ten minutes. */
+const UPSTREAM_DOWN = new Set(['upstream_timeout', 'upstream_unreachable', 'network_error']);
+const PROVIDER_DOWN_MS = 10 * 60_000;
 
 /** Resolves to `fallback` if `promise` takes longer than `ms`. */
 const within = (promise, ms, fallback = null) =>
@@ -96,8 +99,9 @@ const sameName = (a, b) => {
   return Boolean(f(a)) && f(a) === f(b);
 };
 
-export function createSourceResolver({ api, catalogue, getState, dispatch, freeTimeoutMs = FREE_TIER_TIMEOUT_MS }) {
+export function createSourceResolver({ api, catalogue, getState, dispatch, freeTimeoutMs = FREE_TIER_TIMEOUT_MS, now = () => Date.now() }) {
   const inFlight = new Map();
+  const providerDown = new Map(); // provider → skip until (ms)
   // Ranked alternates of tracks found by name (resolveQuery), tried if YouTube refuses the embed.
   const queryAlternates = new Map();
   // Sources that failed to play for a song (embed refused, file broken): never picked again for it.
@@ -186,19 +190,36 @@ export function createSourceResolver({ api, catalogue, getState, dispatch, freeT
     if (typeof api.searchArchive !== 'function' || typeof api.archiveRelease !== 'function') return [];
     const artist = song.artistNames[0];
     if (!artist) return [];
-    const res = await api.searchArchive(`${song.title} ${artist}`);
+    const res = await watch('archive', api.searchArchive(`${song.title} ${artist}`));
     const items = (res?.ok ? res.data?.items ?? [] : []).filter((item) => sameName(item.artist, artist)).slice(0, 2);
     const releases = await Promise.all(items.map((item) => api.archiveRelease(item.id).catch(() => null)));
     return releases.flatMap((r) => (r?.ok ? r.data?.tracks ?? [] : []));
   }
 
+  /**
+   * A free provider that timed out or could not be reached is skipped for a while, so one
+   * slow service never delays every song (and never fills the console with the same error).
+   */
+  const isDown = (name) => (providerDown.get(name) ?? 0) > now();
+  const watch = (name, promise) =>
+    Promise.resolve(promise).then(
+      (res) => {
+        if (UPSTREAM_DOWN.has(res?.error?.code)) providerDown.set(name, now() + PROVIDER_DOWN_MS);
+        return res;
+      },
+      (err) => {
+        providerDown.set(name, now() + PROVIDER_DOWN_MS);
+        throw err;
+      },
+    );
+
   /** Tier 1: the artist's own full-length recording from a free licensed provider (ad-free). */
   async function resolveFree(track, song, providers) {
     const q = `${song.title} ${song.artistNames[0] ?? ''}`.trim();
     const calls = [];
-    if (providers.jamendo?.search && typeof api.searchJamendo === 'function') calls.push(api.searchJamendo(q, 10).then((r) => (r?.ok ? r.data : [])));
-    if (providers.audius?.search !== false && typeof api.searchAudius === 'function') calls.push(api.searchAudius(q, 10).then((r) => (r?.ok ? r.data : [])));
-    calls.push(archiveCandidates(song));
+    if (providers.jamendo?.search && typeof api.searchJamendo === 'function' && !isDown('jamendo')) calls.push(watch('jamendo', api.searchJamendo(q, 10)).then((r) => (r?.ok ? r.data : [])));
+    if (providers.audius?.search !== false && typeof api.searchAudius === 'function' && !isDown('audius')) calls.push(watch('audius', api.searchAudius(q, 10)).then((r) => (r?.ok ? r.data : [])));
+    if (!isDown('archive')) calls.push(archiveCandidates(song));
     const lists = await Promise.all(calls.map((c) => Promise.resolve(c).catch(() => [])));
     const candidates = lists.flat().filter((c) => c?.playbackType === 'direct_audio').filter(usable(track.id));
     if (!candidates.length) return null;

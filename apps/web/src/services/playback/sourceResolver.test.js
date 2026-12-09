@@ -339,7 +339,7 @@ describe('resolution order: free → YouTube → preview', () => {
   };
   const providers = { youtube: { search: true }, jamendo: { search: false }, audius: { search: true } };
 
-  function apiWith({ audius = [], youtube = { ok: true, data: [] }, resolveYouTube = null, slowFree = false, archive = null } = {}) {
+  function apiWith({ audius = [], youtube = { ok: true, data: [] }, resolveYouTube = null, slowFree = false, archive = null, audiusDown = false } = {}) {
     const calls = { youtube: 0, resolve: 0, audius: 0, archive: 0 };
     return {
       calls,
@@ -353,6 +353,7 @@ describe('resolution order: free → YouTube → preview', () => {
         searchAudius: async () => {
           calls.audius += 1;
           if (slowFree) await new Promise((r) => setTimeout(r, 200));
+          if (audiusDown) return { ok: false, error: { code: 'upstream_timeout' } };
           return { ok: true, data: audius };
         },
         ...(resolveYouTube && {
@@ -416,6 +417,20 @@ describe('resolution order: free → YouTube → preview', () => {
     const r = await resolver.resolve(song.id);
     expect(r.tier).toBe('youtube');
     expect(calls.youtube).toBe(1);
+  });
+
+  it('a free provider that is down is skipped for ten minutes, then tried again', async () => {
+    let clock = 1_000_000;
+    const yt = { ok: true, data: [video('Yt000000007', song.title, `${artist} - Topic`)] };
+    const { resolver, calls } = make({ audiusDown: true, youtube: yt }, { now: () => clock });
+    expect((await resolver.resolve(song.id)).tier).toBe('youtube');
+    expect(calls.audius).toBe(1);
+    const other = catalogue.getTrack('pal-pal-dil-ke-paas') ?? catalogue.allTracks().find((t) => t.id !== song.id);
+    await resolver.resolve(other.id);
+    expect(calls.audius).toBe(1); // skipped: no second wait on a dead service
+    clock += 11 * 60_000;
+    await resolver.resolve(song.id, { fresh: true });
+    expect(calls.audius).toBe(2);
   });
 
   it('plays the artist’s own Internet Archive netlabel release (Creative Commons), ad-free', async () => {
