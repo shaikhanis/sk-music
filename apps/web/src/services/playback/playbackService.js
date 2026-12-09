@@ -2,7 +2,7 @@ import { isPlayable } from '@sk/api-contracts';
 import { officialVideoFor } from '@sk/music-engine/playback/officialVideos';
 import { playerActions } from '../../features/player/playerSlice.js';
 import { catalogue, engine } from '../engine.js';
-import { streamsApi } from '../streams/streamsApi.js';
+import { discoverApi, streamsApi } from '../streams/streamsApi.js';
 import { createPlaybackController } from './controller.js';
 import { createSourceResolver } from './sourceResolver.js';
 import { createAudioAdapter } from './audioAdapter.js';
@@ -50,23 +50,10 @@ export function previousOrRestart() {
   else store?.dispatch(playerActions.previous());
 }
 
-/** Stops the current source completely (e.g. closing the YouTube player). */
+/** Stops the current source completely (e.g. closing a paused YouTube player). */
 export const stopPlayback = () => controller?.stop();
+/** "Try another version": looks the song up again, skipping every source that failed to play. */
 export const retryPlayback = () => controller?.retry({ fresh: true });
-
-/**
- * The listener answered "Play 30-second preview" for the current song: play Apple's labelled
- * preview of that recording now, and for the rest of this session.
- */
-export function playPreviewInstead() {
-  if (!store || !resolver) return;
-  const state = store.getState();
-  const trackId = state.player.queue[state.player.index];
-  if (!trackId) return;
-  resolver.acceptPreview(trackId);
-  if (state.player.isPlaying) controller?.retry();
-  else store.dispatch(playerActions.play());
-}
 export const getActiveSource = () => controller?.activeSource() ?? null;
 
 /**
@@ -94,6 +81,14 @@ const media = {
   },
   setState: setMediaPlaybackState,
   setPosition: setMediaPosition,
+};
+
+// What the resolver may ask: SK's own /api only (keys stay on the server). Internet Archive
+// netlabel releases come through the discovery function.
+const resolverApi = {
+  ...streamsApi,
+  searchArchive: (q) => discoverApi.freeSearch(q),
+  archiveRelease: (id) => discoverApi.freeRelease(id),
 };
 
 let youTubeSearchOn = false;
@@ -140,11 +135,12 @@ function suggestNext({ queue, index, skippedIds }) {
 export function initPlayback(appStore) {
   if (store) return;
   store = appStore;
-  resolver = createSourceResolver({ api: streamsApi, catalogue, getState: store.getState, dispatch: store.dispatch });
+  resolver = createSourceResolver({ api: resolverApi, catalogue, getState: store.getState, dispatch: store.dispatch });
   controller = createPlaybackController({
     store,
     catalogue,
     resolve: resolver.resolve,
+    markFailed: resolver.markFailed,
     media,
     suggestNext,
     adapters: {
@@ -168,7 +164,6 @@ export function initPlayback(appStore) {
 /** Registers provider tracks (search results, pasted links) so the player can queue them. */
 export function registerStreamTracks(tracks) {
   if (!store) return [];
-  const resolver = createSourceResolver({ api: streamsApi, catalogue, getState: store.getState, dispatch: store.dispatch });
-  resolver.registerSources(tracks);
+  (resolver ?? createSourceResolver({ api: resolverApi, catalogue, getState: store.getState, dispatch: store.dispatch })).registerSources(tracks);
   return tracks.map((t) => t.id).filter((id) => catalogue.getTrack(id));
 }

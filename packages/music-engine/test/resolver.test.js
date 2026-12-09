@@ -108,19 +108,19 @@ describe('resolveTrack priority order', () => {
   const tube = yt('Yt000000001', 'Song', 'X - Topic');
   const tier = (name, answer, log) => ({ name, run: async () => (log.push(name), answer) });
 
-  it('uses the catalogue first, then free audio, then YouTube', async () => {
+  it('uses free ad-free audio first, then the curated catalogue upload, then YouTube', async () => {
     const log = [];
-    const r = await resolveTrack('song', { tiers: [tier('youtube', { status: 'resolved', source: tube }, log), tier('free', { status: 'resolved', source: free }, log), tier('catalogue', { status: 'resolved', source: catalogueSrc }, log)] });
-    expect(r).toMatchObject({ status: 'resolved', tier: 'catalogue' });
-    expect(log).toEqual(['catalogue']);
+    const r = await resolveTrack('song', { tiers: [tier('youtube', { status: 'resolved', source: tube }, log), tier('catalogue', { status: 'resolved', source: catalogueSrc }, log), tier('free', { status: 'resolved', source: free }, log)] });
+    expect(r).toMatchObject({ status: 'resolved', tier: 'free' });
+    expect(sourceBadge(r.source)).toBe('ad-free');
+    expect(log).toEqual(['free']); // YouTube quota is not spent
   });
 
-  it('prefers ad-free audio over YouTube when the catalogue has nothing', async () => {
+  it('the curated official upload comes next when no free source matches', async () => {
     const log = [];
-    const r = await resolveTrack('song', { tiers: [tier('catalogue', null, log), tier('free', { status: 'resolved', source: free }, log), tier('youtube', { status: 'resolved', source: tube }, log)] });
-    expect(r.tier).toBe('free');
-    expect(sourceBadge(r.source)).toBe('ad-free');
-    expect(log).toEqual(['catalogue', 'free']); // YouTube quota is not spent
+    const r = await resolveTrack('song', { tiers: [tier('catalogue', { status: 'resolved', source: catalogueSrc }, log), tier('free', null, log), tier('youtube', { status: 'resolved', source: tube }, log)] });
+    expect(r.tier).toBe('catalogue');
+    expect(log).toEqual(['free', 'catalogue']);
   });
 
   it('falls through to YouTube and passes on its alternates', async () => {

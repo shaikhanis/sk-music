@@ -32,19 +32,19 @@ const playbackSlice = createSlice({
 export const playbackActions = playbackSlice.actions;
 export default playbackSlice.reducer;
 
+/** Short, friendly lines for listeners. Technical reasons stay in `reason` (admin and logs only). */
 export const UNAVAILABLE_MESSAGES = {
-  preview_offer: 'Full song playback unavailable. Play 30-second preview?',
-  not_configured: 'Full songs from YouTube need a free YOUTUBE_API_KEY on the server (see README → How to get free API keys). Pasted YouTube links still work.',
-  quota_low: 'SK has used today’s free YouTube searches. Songs found before still play; new searches work again tomorrow.',
-  rate_limited: 'Too many new song searches at once. Try again in a minute.',
-  youtube_disabled: 'The only authorised version is on YouTube, and the YouTube player is turned off in Settings.',
-  no_authorized_match: 'SK could not find an authorised recording of this song.',
-  not_embeddable: 'The owner does not allow this video, or any alternate SK found, to play outside YouTube.',
-  region_blocked: 'This recording is not available in your region.',
-  not_found: 'This video is private, removed or does not exist.',
-  network_error: 'The streaming provider could not be reached. Check your connection and try again.',
-  quota_exceeded: 'Song lookups are paused for today (provider quota reached). Previously found songs still play.',
-  media_error: 'The audio could not be played.',
-  youtube_unreachable: 'The YouTube player could not be loaded.',
-  unavailable: 'This recording is not available.',
+  not_configured: 'We couldn’t find a full version of this song.',
+  no_authorized_match: 'We couldn’t find a full version of this song.',
+  quota_low: 'We’ve reached today’s limit for finding new songs. Songs you’ve played before still work.',
+  quota_exceeded: 'We’ve reached today’s limit for finding new songs. Songs you’ve played before still work.',
+  rate_limited: 'Lots of requests right now. Try again in a minute.',
+  youtube_disabled: 'This song plays through YouTube, which is turned off in Settings.',
+  not_embeddable: 'This version can’t be played here.',
+  region_blocked: 'This song isn’t available where you are.',
+  not_found: 'This version is no longer available.',
+  network_error: 'Check your connection and try again.',
+  media_error: 'Something went wrong while playing this song.',
+  youtube_unreachable: 'The video player couldn’t load. Check your connection.',
+  unavailable: 'This song can’t be played right now.',
 };

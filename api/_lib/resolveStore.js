@@ -5,7 +5,9 @@ import { mongoCollection } from './mongo.js';
  * resolvedAt}). Successful, validated answers are kept long; failures briefly, so a song that
  * appears later is found. In memory (bounded) and, with MONGODB_URI, in MongoDB.
  */
-export const SUCCESS_TTL_MS = 30 * 24 * 3600_000;
+// A validated answer is reused for a year: YouTube rarely removes official uploads, and a removed
+// one is caught by the player (error → alternate → fresh lookup).
+export const SUCCESS_TTL_MS = 365 * 24 * 3600_000;
 export const FAILURE_TTL_MS = 30 * 60_000;
 
 export function createResolveStore({ max = 2000, collection = () => mongoCollection('yt_resolutions'), now = () => Date.now() } = {}) {

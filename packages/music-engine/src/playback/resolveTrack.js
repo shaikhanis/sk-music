@@ -1,20 +1,19 @@
 /**
  * The one playback resolution order for SK, shared by the web player and tests.
  *
- *   1. catalogue: a source already verified for this song (curated official YouTube upload, or a
- *      track that carries its own licensed direct audio);
- *   2. free:      free licensed full-length audio (Internet Archive netlabels, Jamendo, Audius),
- *                 ad-free;
+ *   1. free:      free licensed full-length audio (Internet Archive netlabels, Jamendo, Audius),
+ *                 ad-free, when a confident match for the artist's own recording exists;
+ *   2. catalogue: a source already verified for this song (the curated official YouTube upload);
  *   3. youtube:   the official YouTube IFrame player: an official upload known to Wikidata, then a
  *                 YouTube Data API search (server-side key, cached, quota-guarded), with ranked
  *                 alternates to try when an embed is refused.
  *
  * Each tier is a function supplied by the caller, so this file stays free of network code. A tier
  * answers a resolved source, an "unavailable" reason, or null (nothing to say). The first resolved
- * answer wins; otherwise the most useful reason is reported (for example "not_configured" when no
- * YouTube key is set, so the app can show the "add YOUTUBE_API_KEY" hint).
+ * answer wins; otherwise the most useful reason is reported. Apple's 30-second preview is NOT a
+ * tier: the caller falls back to it only after every tier here came back empty.
  */
-export const TIER_ORDER = ['catalogue', 'free', 'youtube'];
+export const TIER_ORDER = ['free', 'catalogue', 'youtube'];
 
 /** Most useful first: what the listener can act on beats a generic "nothing found". */
 export const REASON_PRIORITY = ['quota_exceeded', 'quota_low', 'youtube_disabled', 'not_configured', 'network_error', 'no_authorized_match', 'unavailable'];

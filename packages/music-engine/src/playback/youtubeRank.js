@@ -31,7 +31,7 @@ export function normalizeSongQuery(query) {
 }
 
 /** Different renditions, penalised unless the request names them too. */
-export const PENALISED = ['cover', 'remix', 'mix', 'dance mix', 'club mix', 'dj', 'reprise', 'unplugged', 'acoustic', 'live', 'recreated', 'version', 'karaoke', 'lyrics', 'lyrical', 'reaction', 'slowed', 'reverb', '8d', 'status', 'lofi', 'lo fi', 'sped up', 'mashup', 'instrumental', 'ringtone', 'shorts', 'whatsapp status', 'female version', 'male version', 'jukebox', 'nonstop'];
+export const PENALISED = ['cover', 'remix', 'mix', 'dance mix', 'club mix', 'dj', 'reprise', 'unplugged', 'acoustic', 'live', 'recreated', 'version', 'karaoke', 'lyrics', 'lyrical', 'reaction', 'slowed', 'reverb', '8d', 'status', 'lofi', 'lo fi', 'sped up', 'mashup', 'instrumental', 'ringtone', 'shorts', 'whatsapp status', 'female version', 'male version', 'jukebox', 'nonstop', 'teaser', 'trailer', 'promo', 'making of', 'behind the scenes', 'dialogue', 'scene', 'full album', 'audio jukebox', 'nightcore', 'bass boosted', 'tutorial', 'piano cover', 'guitar cover'];
 // Label channels publish their own "lyrical" videos of the original recording: a small penalty only.
 const SOFT_ON_OFFICIAL = new Set(['lyrics', 'lyrical']);
 const SONG_LENGTH = { min: 90, max: 12 * 60 };
@@ -76,13 +76,18 @@ export function titlePartIs(title, request) {
  * @param {object[]} tracks YouTube tracks (SK contract) from the Data API
  * @returns {{ranked: {track: object, score: number, official: boolean, why: string}[], best: object|null, alternates: object[]}}
  */
-export function rankYouTubeResults(query, tracks = [], { limit = 3 } = {}) {
+export function rankYouTubeResults(query, tracks = [], { limit = 3, expectedSec = 0 } = {}) {
   const q = flat(normalizeSongQuery(query));
   const words = [...new Set(q.split(' ').filter((w) => w.length > 1 || /\d/.test(w)))];
   const ranked = [];
   for (const track of tracks) {
     if (!track || track.provider !== 'youtube' || !isPlayable(track)) continue;
     if (track.duration > 0 && (track.duration < SONG_LENGTH.min || track.duration > SONG_LENGTH.max)) continue;
+    // Duration sanity against the song's known length (catalogue and Apple lengths are close).
+    if (expectedSec > 0 && track.duration > 0) {
+      const lengthRatio = track.duration / expectedSec;
+      if (lengthRatio < 0.5 || lengthRatio > 2.2) continue;
+    }
     const channel = track.sourceMeta?.channelTitle ?? track.artist ?? '';
     const title = flat(track.title);
     const pool = `${title} ${flat(channel)}`;
@@ -109,7 +114,8 @@ export function rankYouTubeResults(query, tracks = [], { limit = 3 } = {}) {
     } else if (words.length <= 3) {
       score -= 8;
     }
-    if (track.duration >= 150 && track.duration <= 420) score += 4;
+    if (expectedSec > 0 && track.duration > 0) score += Math.max(0, 6 - Math.abs(track.duration - expectedSec) / 20);
+    else if (track.duration >= 150 && track.duration <= 420) score += 4;
     if (track.sourceMeta?.licensedContent) score += 2;
     if (score < 40) continue;
     ranked.push({ track, score: Math.round(score), official: Boolean(kind), why: why.join('; ') });

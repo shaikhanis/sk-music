@@ -1,6 +1,7 @@
 import { playerActions, selectCurrentTrackId } from '../../features/player/playerSlice.js';
 import { libraryActions } from '../../features/library/librarySlice.js';
 import { playbackActions, UNAVAILABLE_MESSAGES } from '../../features/playback/playbackSlice.js';
+import { showToast } from '../../features/ui/uiSlice.js';
 
 const TICK_MS = 250;
 // Moving on before this many seconds counts as a skip: SK then suggests fewer songs like it.
@@ -9,6 +10,11 @@ const SKIP_WITHIN_S = 30;
 // A pause that arrives while hidden, or in the instant after coming back (a frozen page delivers
 // its events then, faster than anyone can tap pause), is resumed on return.
 const RETURN_GRACE_MS = 800;
+// Songs that cannot play are stepped over, but never more than this many in a row: a dead network
+// must not race through the whole queue.
+const MAX_AUTO_SKIPS = 3;
+// Reasons that are the listener's own choice: never skipped over, never toasted.
+const NO_SKIP = new Set(['youtube_disabled']);
 
 /**
  * The single playback controller.
@@ -20,8 +26,10 @@ const RETURN_GRACE_MS = 800;
  * Starting a track always stops the previous adapter first, and every async step carries a
  * generation number so a slow lookup can never start audio over a newer choice.
  *
- * When no authorised source exists, the player reports "unavailable" and stays silent.
- * It never substitutes other audio.
+ * When no authorised source exists, the player never substitutes other audio. If YouTube refuses
+ * an embed (101/150) the next ranked upload is tried; when nothing is left the song is skipped
+ * (with a small toast) if another song is queued, otherwise the player shows a calm
+ * "can't be played right now" state with "Try another version" and "Skip".
  *
  * When the queue reaches its last song, `suggestNext` (if given) adds songs SK picked, so music
  * keeps going until the listener stops it. YouTube is never played while the page is hidden;
@@ -31,6 +39,7 @@ export function createPlaybackController({
   store,
   adapters,
   resolve,
+  markFailed = () => {},
   catalogue,
   media = null,
   suggestNext = null,
@@ -47,7 +56,7 @@ export function createPlaybackController({
   let lastPlaying = false;
   let lastAllowYouTube = true;
   let autoAdvance = false;
-  let autoSkips = 0;
+  let failedSkips = 0; // songs stepped over in a row because they could not play
   let recorded = false;
   let lastIndex = -1;
   const skipped = []; // this session only
@@ -106,22 +115,20 @@ export function createPlaybackController({
     const message = UNAVAILABLE_MESSAGES[reason] ?? UNAVAILABLE_MESSAGES.unavailable;
     setStatus({ status: 'unavailable', trackId, sourceId: null, provider: null, playbackType: null, reason, message, why: null, needsGesture: false });
     media?.setState('none');
-    const { queue, index } = store.getState().player;
-    // A preview on offer waits for the listener's answer: no skipping past it, nothing plays.
-    if (reason === 'preview_offer') {
-      autoAdvance = false;
-      autoSkips = 0;
-      dispatchLater(playerActions.pause());
-      return;
-    }
-    // During continuous play, step over songs that cannot be played (once round the queue at most).
-    if (autoAdvance && autoSkips < Math.min(queue.length, 20) && index < queue.length - 1) {
-      autoSkips += 1;
+    const { player } = store.getState();
+    const { queue, index } = player;
+    // Step over a song that cannot be played when another one is queued, with a quiet toast.
+    // Only while the listener wants music, and a few songs in a row at most.
+    if (!NO_SKIP.has(reason) && player.isPlaying && index < queue.length - 1 && failedSkips < MAX_AUTO_SKIPS) {
+      failedSkips += 1;
+      autoAdvance = true;
+      const title = catalogue.getTrack(trackId)?.title;
+      dispatchLater(showToast(title ? `Couldn’t play “${title}”. Playing the next song.` : 'Couldn’t play that song. Playing the next one.'));
       dispatchLater(playerActions.next({ auto: true }));
       return;
     }
     autoAdvance = false;
-    autoSkips = 0;
+    failedSkips = 0;
     dispatchLater(playerActions.pause());
   }
 
@@ -186,7 +193,7 @@ export function createPlaybackController({
       markUnavailable(trackId, 'unavailable');
       return;
     }
-    active = { adapter, source, gen, alternates: [...(result.alternates ?? [])].filter((a) => a && a.id !== source.id && adapters[a.playbackType]) };
+    active = { adapter, source, gen, tried: [source.id], alternates: [...(result.alternates ?? [])].filter((a) => a && a.id !== source.id && adapters[a.playbackType]) };
     if (source.duration > 0) duration = source.duration;
     setStatus({ status: 'loading', trackId, sourceId: source.id, provider: source.provider, playbackType: source.playbackType, reason: null, message: null, why: result.why ?? null, needsGesture: false });
     media?.setMetadata(track, source);
@@ -216,7 +223,7 @@ export function createPlaybackController({
         break;
       case 'playing':
         autoAdvance = false;
-        autoSkips = 0;
+        failedSkips = 0;
         setStatus({ status: 'playing', needsGesture: false });
         media?.setState('playing');
         startTicker();
@@ -245,12 +252,16 @@ export function createPlaybackController({
       case 'ended':
         handleEnded();
         break;
-      case 'error':
+      case 'error': {
         // YouTube refused this embed (101/150), or the file failed: try the next ranked alternate
-        // before giving up. Only when every alternate fails is the song "unavailable".
-        if (tryAlternate(trackId ?? selectCurrentTrackId(state))) break;
-        markUnavailable(trackId ?? selectCurrentTrackId(state), event.reason ?? 'unavailable');
+        // before giving up. Only when every alternate fails is the song "unavailable". Failed
+        // sources are remembered, so a later lookup ("Try another version") skips them.
+        const id = trackId ?? selectCurrentTrackId(state);
+        if (tryAlternate(id)) break;
+        if (event.reason !== 'youtube_unreachable') markFailed(id, active.tried ?? [active.source.id]);
+        markUnavailable(id, event.reason ?? 'unavailable');
         break;
+      }
       default:
         break;
     }
@@ -261,8 +272,8 @@ export function createPlaybackController({
     if (!next || !trackId) return false;
     const adapter = adapters[next.playbackType];
     active.adapter.stop?.();
-    active = { adapter, source: next, gen: active.gen, alternates: active.alternates };
-    setStatus({ status: 'loading', trackId, sourceId: next.id, provider: next.provider, playbackType: next.playbackType, reason: null, message: null, why: 'the first upload could not be embedded, so SK is playing the next best one', needsGesture: false });
+    active = { adapter, source: next, gen: active.gen, tried: [...(active.tried ?? []), next.id], alternates: active.alternates };
+    setStatus({ status: 'loading', trackId, sourceId: next.id, provider: next.provider, playbackType: next.playbackType, reason: null, message: null, why: 'next best upload (the first could not be embedded)', needsGesture: false });
     media?.setMetadata(catalogue.getTrack(trackId), next);
     applyVolume(true);
     adapter.load(next, { autoplay: store.getState().player.isPlaying });
@@ -384,8 +395,13 @@ export function createPlaybackController({
       setStatus({ status: 'stopped', needsGesture: false });
       dispatchLater(playerActions.pause());
     },
-    /** fresh: the listener pressed "Try again", so a remembered failure is looked up again. */
+    /** fresh: the listener pressed "Try another version": look again, skipping sources that failed. */
     retry({ fresh = false } = {}) {
+      failedSkips = MAX_AUTO_SKIPS; // the listener is watching this song: no skipping past it
+      if (!store.getState().player.isPlaying) {
+        lastPlaying = true; // this call starts the song itself
+        store.dispatch(playerActions.play());
+      }
       startTrack(selectCurrentTrackId(store.getState()), { fresh });
     },
     getPosition: () => position,

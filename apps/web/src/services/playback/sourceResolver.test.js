@@ -23,11 +23,8 @@ const video = (id, title, channelTitle) =>
     status: { embeddable: true, privacyStatus: 'public', uploadStatus: 'processed' },
   });
 
-// autoPreview: these tests check the order of fallbacks, so a found preview plays at once. The
-// "Play 30-second preview?" offer has its own tests below.
-function setup({ providers = { youtube: { search: true }, jamendo: { search: false } }, youtube = { ok: true, data: [] }, jamendo = { ok: true, data: [] }, lookup, official, autoPreview = true } = {}) {
+function setup({ providers = { youtube: { search: true }, jamendo: { search: false } }, youtube = { ok: true, data: [] }, jamendo = { ok: true, data: [] }, lookup, official } = {}) {
   const store = createAppStore({ persist: false });
-  store.dispatch(settingsActions.updateSettings({ autoPreview }));
   const calls = { providers: 0, youtube: 0, lookups: [], official: [] };
   const api = {
     providers: async () => {
@@ -64,6 +61,7 @@ const previewOf = (track, reason) => ({
   status: 'resolved',
   source: expect.objectContaining({ id: expect.stringMatching(/^itunes-preview:/), playbackType: 'direct_audio', isPreview: true, title: track.title }),
   why: PREVIEW_WHY[reason],
+  tier: 'preview',
 });
 // A catalogue song Apple had no match for: nothing to fall back to.
 const bare = catalogue.allTracks().find((t) => !t.preview && t.id !== CURATED.trackId);
@@ -82,21 +80,18 @@ describe('source resolver', () => {
     expect(await resolver.resolve(song.id)).toEqual(previewOf(song, 'not_configured'));
   });
 
-  it('shows "Playback unavailable" instead of a preview when the listener turned previews off', async () => {
+  it('is unavailable instead of a preview when the listener turned previews off', async () => {
     const { resolver, store } = setup({ providers: noProviders });
-    store.dispatch(settingsActions.updateSettings({ allowPreviews: false, preferBackgroundAudio: true }));
+    store.dispatch(settingsActions.updateSettings({ allowPreviews: false }));
     expect(await resolver.resolve(song.id)).toEqual({ status: 'unavailable', reason: 'not_configured' });
   });
 
-  it('plays the preview first when the listener prefers audio that keeps playing with the screen off', async () => {
+  it('plays the full song from YouTube, never the preview, when YouTube has the official upload', async () => {
     const official = video('Res00000010', song.title, `${artist} - Topic`);
-    const { resolver, store, calls } = setup({ youtube: { ok: true, data: [official] } });
-    store.dispatch(settingsActions.updateSettings({ preferBackgroundAudio: true }));
-    expect(await resolver.resolve(song.id)).toEqual(previewOf(song, 'preferred'));
-    expect(calls.youtube).toBe(0);
-    store.dispatch(settingsActions.updateSettings({ preferBackgroundAudio: false }));
+    const { resolver } = setup({ youtube: { ok: true, data: [official] } });
     const full = await resolver.resolve(song.id);
-    expect(full.source.playbackType).toBe('youtube_embed');
+    expect(full).toMatchObject({ status: 'resolved', tier: 'youtube', source: { playbackType: 'youtube_embed', providerTrackId: 'Res00000010' } });
+    expect(full.source.isPreview).toBeFalsy();
   });
 
   it('chooses the official Topic upload and caches the decision', async () => {
@@ -154,11 +149,12 @@ describe('curated official uploads', () => {
     const { resolver, store, calls } = setup({ providers: noSearch, lookup: () => oembed(curatedSong.title, topic) });
     const r = await resolver.resolve(CURATED.trackId);
     expect(r.status).toBe('resolved');
+    expect(r.tier).toBe('catalogue');
     expect(r.source.providerTrackId).toBe(CURATED.videoId);
     expect(r.source.playbackType).toBe('youtube_embed');
     expect(r.why).toMatch(/Topic/);
     expect(calls.lookups).toEqual([CURATED.videoId]);
-    expect(calls.providers + calls.youtube).toBe(0);
+    expect(calls.youtube).toBe(0);
     expect(store.getState().streams.resolutions[CURATED.trackId]).toMatchObject({ status: 'resolved' });
   });
 
@@ -225,10 +221,10 @@ describe('full songs before previews', () => {
     expect(calls.official).toEqual([song.title]);
   });
 
-  it('refuses a fan upload or a cover found that way, and offers the preview instead', async () => {
+  it('refuses a fan upload or a cover found that way, and plays the labelled preview instead', async () => {
     const official = () => ({ ok: true, data: [oembed('Fan00000001', `${song.title} | ${artist}`, 'Old Songs Forever'), oembed('Cov00000001', `${song.title} cover`, `${artist} - Topic`)] });
-    const { resolver } = setup({ providers: noProviders, official, autoPreview: false });
-    expect(await resolver.resolve(song.id)).toMatchObject({ status: 'unavailable', reason: 'preview_offer' });
+    const { resolver } = setup({ providers: noProviders, official });
+    expect(await resolver.resolve(song.id)).toEqual(previewOf(song, 'not_configured'));
   });
 
   it('plays a full-length Jamendo recording by the same artist (licensed audio)', async () => {
@@ -247,17 +243,15 @@ describe('full songs before previews', () => {
     expect(r.source.isPreview).toBeFalsy();
   });
 
-  it('asks before playing a preview: "Full song playback unavailable. Play 30-second preview?"', async () => {
-    const { resolver } = setup({ providers: noProviders, autoPreview: false });
-    const offer = await resolver.resolve(song.id);
-    expect(offer).toMatchObject({ status: 'unavailable', reason: 'preview_offer', fullReason: 'not_configured', preview: { isPreview: true, title: song.title } });
-    // The listener says yes: the labelled preview plays.
-    resolver.acceptPreview(song.id);
-    expect(await resolver.resolve(song.id)).toEqual(previewOf(song, 'not_configured'));
+  it('plays the preview straight away, labelled, only when nothing full-length exists', async () => {
+    const { resolver } = setup({ providers: noProviders });
+    const r = await resolver.resolve(song.id);
+    expect(r).toEqual(previewOf(song, 'not_configured'));
+    expect(r.source.isPreview).toBe(true);
   });
 
   it('a song with neither a full source nor a preview is simply unavailable', async () => {
-    const { resolver } = setup({ providers: noProviders, autoPreview: false });
+    const { resolver } = setup({ providers: noProviders });
     expect(await resolver.resolve(bare.id)).toEqual({ status: 'unavailable', reason: 'not_configured' });
   });
 });
@@ -299,7 +293,7 @@ describe('free licensed audio before YouTube', () => {
     expect(r.source?.provider).not.toBe('audius');
   });
 
-  it('without a YouTube key, the reason is "not configured" (the add-a-key hint)', async () => {
+  it('without a YouTube key and no free match, the reason is "not configured"', async () => {
     const s2 = setupWithAudius([], { youtube: { search: false }, jamendo: { search: false }, audius: { search: true } });
     s2.store.dispatch(settingsActions.updateSettings({ allowPreviews: false }));
     expect(await s2.resolver.resolve(song.id)).toEqual({ status: 'unavailable', reason: 'not_configured' });
@@ -321,3 +315,130 @@ function setupWithAudius(audiusTracks, providers = { youtube: { search: true }, 
   const resolver = createSourceResolver({ api, catalogue, getState: base.store.getState, dispatch: base.store.dispatch });
   return { resolver, calls, store: base.store };
 }
+
+describe('resolution order: free → YouTube → preview', () => {
+  const free = {
+    id: 'audius:Order1',
+    title: song.title,
+    artist,
+    artistIds: [],
+    album: null,
+    artwork: null,
+    duration: song.durationSec,
+    durationSec: song.durationSec,
+    year: null,
+    genres: [],
+    moods: [],
+    provider: 'audius',
+    providerTrackId: 'Order1',
+    playbackType: 'direct_audio',
+    playbackAvailability: 'available',
+    streamUrl: 'https://api.audius.co/v1/tracks/Order1/stream?app_name=SKMusic',
+    rights: { streaming: true, download: false, commercialUse: false, license: 'Audius', licenseUrl: 'https://audius.co', attribution: `${artist} on Audius`, sourceUrl: 'https://audius.co' },
+    sourceMeta: { channelTitle: artist, verified: true },
+  };
+  const providers = { youtube: { search: true }, jamendo: { search: false }, audius: { search: true } };
+
+  function apiWith({ audius = [], youtube = { ok: true, data: [] }, resolveYouTube = null, slowFree = false, archive = null } = {}) {
+    const calls = { youtube: 0, resolve: 0, audius: 0, archive: 0 };
+    return {
+      calls,
+      api: {
+        providers: async () => providers,
+        searchYouTube: async () => {
+          calls.youtube += 1;
+          return youtube;
+        },
+        searchJamendo: async () => ({ ok: true, data: [] }),
+        searchAudius: async () => {
+          calls.audius += 1;
+          if (slowFree) await new Promise((r) => setTimeout(r, 200));
+          return { ok: true, data: audius };
+        },
+        ...(resolveYouTube && {
+          resolveYouTube: async (...args) => {
+            calls.resolve += 1;
+            return resolveYouTube(...args);
+          },
+        }),
+        ...(archive && {
+          searchArchive: async () => {
+            calls.archive += 1;
+            return { ok: true, data: { items: archive.items } };
+          },
+          archiveRelease: async () => ({ ok: true, data: { tracks: archive.tracks } }),
+        }),
+      },
+    };
+  }
+  const make = (opts, extra = {}) => {
+    const store = createAppStore({ persist: false });
+    const { api, calls } = apiWith(opts);
+    const resolver = createSourceResolver({ api, catalogue, getState: store.getState, dispatch: store.dispatch, ...extra });
+    return { resolver, calls, store };
+  };
+
+  it('a free full-length source wins over YouTube, which is then not asked', async () => {
+    const { resolver, calls } = make({ audius: [free], youtube: { ok: true, data: [video('Yt000000001', song.title, `${artist} - Topic`)] } });
+    const r = await resolver.resolve(song.id);
+    expect(r).toMatchObject({ status: 'resolved', tier: 'free', source: { provider: 'audius', playbackType: 'direct_audio' } });
+    expect(calls.youtube).toBe(0);
+  });
+
+  it('YouTube comes next when no free source matches', async () => {
+    const { resolver, calls } = make({ youtube: { ok: true, data: [video('Yt000000002', song.title, `${artist} - Topic`)] } });
+    const r = await resolver.resolve(song.id);
+    expect(r).toMatchObject({ status: 'resolved', tier: 'youtube', source: { providerTrackId: 'Yt000000002' } });
+    expect(calls.audius).toBe(1);
+    expect(calls.youtube).toBe(1);
+  });
+
+  it('uses SK’s cached YouTube lookup when available (protects the free quota)', async () => {
+    const { resolver, calls } = make({ resolveYouTube: async () => ({ ok: true, data: { tracks: [video('Yt000000003', song.title, `${artist} - Topic`)] } }) });
+    const r = await resolver.resolve(song.id);
+    expect(r.source.providerTrackId).toBe('Yt000000003');
+    expect(calls.resolve).toBe(1);
+    expect(calls.youtube).toBe(0);
+    // Remembered: a second tap spends nothing.
+    await resolver.resolve(song.id);
+    expect(calls.resolve).toBe(1);
+  });
+
+  it('the preview plays only as the last fallback, when the free YouTube quota is used up', async () => {
+    for (const code of ['quota_low', 'quota_exceeded']) {
+      const { resolver } = make({ resolveYouTube: async () => ({ ok: false, error: { code } }) });
+      expect(await resolver.resolve(song.id)).toEqual(previewOf(song, code));
+    }
+  });
+
+  it('a slow free provider never holds the song up: YouTube is asked after the time limit', async () => {
+    const { resolver, calls } = make({ audius: [free], slowFree: true, youtube: { ok: true, data: [video('Yt000000004', song.title, `${artist} - Topic`)] } }, { freeTimeoutMs: 20 });
+    const r = await resolver.resolve(song.id);
+    expect(r.tier).toBe('youtube');
+    expect(calls.youtube).toBe(1);
+  });
+
+  it('plays the artist’s own Internet Archive netlabel release (Creative Commons), ad-free', async () => {
+    const tracks = [{ ...free, id: 'archive:rel1/01.mp3', provider: 'archive', providerTrackId: 'rel1/01.mp3', streamUrl: 'https://archive.org/download/rel1/01.mp3', rights: { ...free.rights, license: 'CC BY 3.0', licenseUrl: 'https://creativecommons.org/licenses/by/3.0/' }, sourceMeta: { channelTitle: artist, itemId: 'rel1' } }];
+    const { resolver, calls } = make({ archive: { items: [{ id: 'rel1', artist }, { id: 'rel2', artist: 'Someone Else' }], tracks } });
+    const r = await resolver.resolve(song.id);
+    expect(r).toMatchObject({ status: 'resolved', tier: 'free', source: { provider: 'archive', playbackType: 'direct_audio' } });
+    expect(calls.archive).toBe(1);
+    expect(calls.youtube).toBe(0);
+  });
+
+  it('a source that failed to play is forgotten and skipped: "Try another version" finds the next', async () => {
+    const results = { ok: true, data: [video('Yt000000005', song.title, `${artist} - Topic`), video('Yt000000006', `${song.title} (Official Video)`, `${artist}`)] };
+    const { resolver, store } = make({ youtube: results });
+    const first = await resolver.resolve(song.id);
+    expect(first.source.providerTrackId).toBe('Yt000000005');
+    expect(first.alternates.map((a) => a.providerTrackId)).toContain('Yt000000006');
+    // YouTube refused both embeds (error 150): the controller reports them.
+    resolver.markFailed(song.id, ['youtube:Yt000000005']);
+    expect(store.getState().streams.resolutions[song.id]).toBeUndefined();
+    const again = await resolver.resolve(song.id, { fresh: true });
+    expect(again.source.providerTrackId).toBe('Yt000000006');
+    resolver.markFailed(song.id, ['youtube:Yt000000006']);
+    expect(await resolver.resolve(song.id, { fresh: true })).toEqual(previewOf(song, 'no_authorized_match'));
+  });
+});
