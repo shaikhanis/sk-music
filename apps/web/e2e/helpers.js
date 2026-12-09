@@ -9,11 +9,17 @@ const THIRD_PARTY = /^https:\/\/([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.c
 
 /**
  * Chrome logs every 4xx response. A curated video that YouTube no longer serves answers 404/422
- * from SK's own /api/youtube/oembed (the app then shows "Playback unavailable"); that line alone
- * is expected. Any other failed request still counts.
+ * from SK's own /api/youtube/oembed (the app then tries the next source); that line alone
+ * is expected. A free music service (Audius, Internet Archive) that is down or blocked on the
+ * test network answers 504 through SK's proxy; SK then skips it for ten minutes and plays from
+ * the next source, so that line is not an SK error either. Any other failed request still counts.
  */
+const FREE_PROVIDER_SEARCH = /\/api\/(audius\/search|jamendo\/search|discover\/free-(search|release))/;
 export function isExpectedVideoLookupMiss(msg) {
-  return /Failed to load resource: the server responded with a status of 4(04|22)/.test(msg.text()) && /\/api\/youtube\/oembed\?/.test(msg.location()?.url ?? '');
+  const text = msg.text();
+  const url = msg.location()?.url ?? '';
+  if (/Failed to load resource: the server responded with a status of 4(04|22)/.test(text) && /\/api\/youtube\/oembed\?/.test(url)) return true;
+  return /Failed to load resource: the server responded with a status of 50[234]/.test(text) && FREE_PROVIDER_SEARCH.test(url);
 }
 
 export function trackErrors(page) {
@@ -101,10 +107,10 @@ export async function signInViaUi(page, { email, password = TEST_PASSWORD, next 
  * Simulates a deployment with no authorised source for catalogue songs: no provider search
  * (no API keys) and the curated official uploads unavailable (as if removed from YouTube).
  * Links the listener pastes (`allowIds`) are still looked up for real.
- * Apple's 30-second previews are switched off (Settings › Audio) unless `previews` is true, so
- * these tests see the "Playback unavailable" path; discovery.spec.js covers previews. With
- * `previews: true`, previews play without asking (Settings › Audio › "Play those previews without
- * asking"); discovery.spec.js covers the "Play 30-second preview?" offer itself.
+ * No free full-length source either (Audius and Internet Archive answer nothing).
+ * 30-second previews are switched off (Settings › Audio) unless `previews` is true, so these tests
+ * see the "This song can’t be played right now" path; with `previews: true` the preview plays as
+ * the last resort, labelled "Preview" (discovery.spec.js).
  * The keyless official-video lookup (Wikidata + oEmbed) finds nothing here.
  */
 export async function noAuthorisedSource(page, { allowIds = [], previews = false } = {}) {
@@ -113,16 +119,45 @@ export async function noAuthorisedSource(page, { allowIds = [], previews = false
     const saved = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') ?? {};
     if (window.sessionStorage.getItem('sk-e2e-seeded')) return; // first load only: later changes in the test stay
     window.sessionStorage.setItem('sk-e2e-seeded', '1');
-    const patch = wantPreviews ? { allowPreviews: true, autoPreview: true } : { allowPreviews: false };
+    const patch = { allowPreviews: Boolean(wantPreviews) };
     window.localStorage.setItem(KEY, JSON.stringify({ ...saved, settings: { ...saved.settings, ...patch } }));
   }, previews);
+  await noFreeSource(page);
   await page.route('**/api/youtube/official?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: [] }) }));
   await page.route('**/api/providers', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: { youtube: { search: false, embed: true, links: true }, jamendo: { search: false } } }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data: { youtube: { search: false, embed: true, links: true }, jamendo: { search: false }, audius: { search: false } } }) }),
   );
   await page.route('**/api/youtube/oembed?*', (route) => {
     const id = new URL(route.request().url()).searchParams.get('id');
     if (allowIds.includes(id)) return route.fallback();
     return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ ok: false, error: { code: 'not_found', message: 'This video is private, removed or does not exist.' } }) });
   });
+}
+
+/** Free full-length services (Audius, Internet Archive) find nothing: songs go on to YouTube. */
+export async function noFreeSource(page) {
+  const empty = (data) => (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data }) });
+  await page.route('**/api/audius/search?*', empty([]));
+  await page.route('**/api/jamendo/search?*', empty([]));
+  await page.route('**/api/discover/free-search?*', empty({ items: [], total: 0 }));
+}
+
+/** Silence as a WAV file, standing in for a free song's audio (no network). */
+export function silentWav(seconds = 20, rate = 8000) {
+  const samples = seconds * rate;
+  const buf = Buffer.alloc(44 + samples);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + samples, 4);
+  buf.write('WAVEfmt ', 8);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24);
+  buf.writeUInt32LE(rate, 28);
+  buf.writeUInt16LE(1, 32);
+  buf.writeUInt16LE(8, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(samples, 40);
+  buf.fill(128, 44);
+  return buf;
 }

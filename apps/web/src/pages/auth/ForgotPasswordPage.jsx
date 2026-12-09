@@ -41,7 +41,7 @@ export default function ForgotPasswordPage() {
           <MailCheck size={28} aria-hidden="true" />
           <p>
             <strong>{result.message}</strong> Check your inbox and spam folder.
-            {!result.emailConfigured && ' Note: email sending is not configured on this server yet, so no message will arrive. Ask the administrator to set it up.'}
+            {!result.emailConfigured && ' Reset emails can’t be sent right now, so no message will arrive. Please contact the site owner for help.'}
           </p>
           <div className="sk-form__actions">
             <Button variant="primary" to="/login">

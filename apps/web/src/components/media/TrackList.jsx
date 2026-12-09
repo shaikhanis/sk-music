@@ -1,20 +1,19 @@
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { Heart, Pause, Play } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import { formatDuration } from '@sk/shared';
 import { Artwork } from '../artwork/Artwork.jsx';
-import { ArtistLinks } from './ArtistLinks.jsx';
 import { TrackMenu } from './TrackMenu.jsx';
 import { useTrackActions } from '../../hooks/useTrackActions.js';
 import { selectCurrentTrackId } from '../../features/player/playerSlice.js';
 import { catalogue } from '../../services/engine.js';
-import { artSeed, sourceOf, trackArtwork } from '../../utils/media.js';
+import { artSeed, sourceOf, trackArtists, trackArtwork } from '../../utils/media.js';
 import { SourceBadge } from '../player/SourceInfo.jsx';
 
 /**
- * Where this song's sound comes from: its own source, or the one SK resolved for it this session
- * ("Ad-free", "Plays with ads (YouTube)", "30s preview"). Unresolved catalogue songs show nothing.
+ * "Ad-free" or "Preview" when that is what this song plays as. YouTube and unresolved songs
+ * show nothing in lists — the source is only mentioned in the track details.
  */
 function TrackSourceBadge({ track }) {
   const resolvedId = useSelector((state) => (state.streams.resolutions[track.id]?.status === 'resolved' ? state.streams.resolutions[track.id].sourceId : null));
@@ -36,21 +35,17 @@ export function Equalizer({ playing }) {
 const TrackRow = memo(function TrackRow({ track, position, isCurrent, isPlaying, liked, showArt, showSource, numbered, onPlay, onLike, extraMenuItems, actions }) {
   const source = sourceOf(track);
   const playingHere = isCurrent && isPlaying;
+  const artists = trackArtists(track);
   return (
-    <li className={`sk-track ${isCurrent ? 'is-current' : ''}`} onDoubleClick={onPlay}>
-      <div className="sk-track__lead">
-        {numbered && (
-          <span className="sk-track__num" aria-hidden="true">
-            {isCurrent ? <Equalizer playing={isPlaying} /> : position + 1}
-          </span>
-        )}
-        <button type="button" className="sk-track__play" onClick={onPlay} aria-label={playingHere ? `Pause ${track.title}` : `Play ${track.title}`}>
-          {playingHere ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
-        </button>
-      </div>
-      <div className="sk-track__main">
+    <li className={`sk-track ${isCurrent ? 'is-current' : ''} ${numbered ? '' : 'no-num'}`}>
+      {numbered && (
+        <span className="sk-track__num" aria-hidden="true">
+          {isCurrent ? <Equalizer playing={isPlaying} /> : position + 1}
+        </span>
+      )}
+      <button type="button" className="sk-track__hit" onClick={onPlay} aria-label={playingHere ? `Pause ${track.title}` : `Play ${track.title}`}>
         {showArt && <Artwork seed={artSeed(track)} src={trackArtwork(track)} size="sm" rounded="sm" />}
-        <div className="sk-track__titles">
+        <span className="sk-track__titles">
           <span className="sk-track__title sk-truncate">
             {track.title}
             {track.explicit && (
@@ -60,10 +55,10 @@ const TrackRow = memo(function TrackRow({ track, position, isCurrent, isPlaying,
             )}
           </span>
           <span className="sk-track__artists sk-truncate">
-            <TrackSourceBadge track={track} /> <ArtistLinks ids={track.artistIds} fallback={track.artist} />
+            <TrackSourceBadge track={track} /> {artists}
           </span>
-        </div>
-      </div>
+        </span>
+      </button>
       {showSource && (
         <div className="sk-track__source sk-truncate">
           {source?.to ? (

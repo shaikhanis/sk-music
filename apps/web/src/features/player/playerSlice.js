@@ -19,6 +19,7 @@ const initialState = {
   queueOpen: false,
   fullscreen: false,
   suggestedIds: [], // songs SK added so the music keeps going (shown as "Picked by SK")
+  picked: false, // the current song was chosen with Previous or from the queue: never skipped over
 };
 
 function shuffled(list, keepFirst) {
@@ -47,6 +48,7 @@ const playerSlice = createSlice({
       state.context = context;
       state.suggestedIds = [];
       state.playToken += 1;
+      state.picked = false;
     },
     togglePlay(state) {
       if (state.index >= 0) state.isPlaying = !state.isPlaying;
@@ -70,6 +72,7 @@ const playerSlice = createSlice({
         return;
       }
       state.playToken += 1;
+      state.picked = false;
       if (!auto) state.isPlaying = true;
     },
     previous(state) {
@@ -77,6 +80,8 @@ const playerSlice = createSlice({
       state.index = state.index > 0 ? state.index - 1 : state.repeat === 'all' ? state.queue.length - 1 : 0;
       state.isPlaying = true;
       state.playToken += 1;
+      // Going back (or tapping a song in the queue) picks that song: it is never skipped over.
+      state.picked = true;
     },
     restart(state) {
       state.playToken += 1;
@@ -87,6 +92,7 @@ const playerSlice = createSlice({
         state.index = position;
         state.isPlaying = true;
         state.playToken += 1;
+        state.picked = true;
       }
     },
     toggleShuffle(state, { payload } = {}) {

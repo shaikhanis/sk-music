@@ -39,7 +39,7 @@ export default function AssistantPage() {
             ))}
           </dl>
           <DemoNotice compact>
-            Requests are understood on this device by a rule-based parser. If the SK server has OpenAI configured, it interprets instead, and every answer is checked against the same fixed command list before anything runs. Tap the mic to speak in English or Hindi (change it in Settings → Audio); your browser’s speech service turns speech into text.
+            Tap the mic and speak in English or Hindi, or type. SK only does music things: play, pause, skip, find songs and make mixes. You can change the language in Settings.
           </DemoNotice>
         </aside>
       </div>

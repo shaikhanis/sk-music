@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { normalizeItunesSong } from '../../../packages/music-engine/src/providers/itunes.js';
-import { noAuthorisedSource, trackErrors } from './helpers.js';
+import { noAuthorisedSource, noFreeSource, trackErrors } from './helpers.js';
 
 /**
  * Discovery beyond the SK catalogue, with Apple's answers recorded (no network): region shelves,
- * search, Apple previews labelled as previews, and the assistant's numbered answers.
+ * search, previews only as the last resort (labelled "Preview"), and the assistant's numbered answers.
  */
 const row = (trackId, trackName, artistName) => ({
   kind: 'song',
@@ -47,6 +47,7 @@ function silentWav(seconds = 1, rate = 8000) {
 const ok = (data) => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, data }) });
 
 test.beforeEach(async ({ page }) => {
+  await noFreeSource(page);
   await page.route('**/api/providers', (route) => route.fulfill(ok({ youtube: { search: false, embed: true, links: true }, jamendo: { search: false } })));
   await page.route('**/api/discover/shelf?*', (route) => {
     const id = new URL(route.request().url()).searchParams.get('id');
@@ -60,7 +61,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/youtube/official?*', (route) => route.fulfill(ok([])));
 });
 
-test('with no full-length source, SK asks before playing Apple’s preview, then labels it', async ({ page }) => {
+test('with no full-length source anywhere, the preview plays as the last resort, labelled, in the same page', async ({ page }) => {
   const errors = trackErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/music/pakistani');
@@ -68,36 +69,33 @@ test('with no full-length source, SK asks before playing Apple’s preview, then
   const shelf = page.getByRole('region', { name: 'Coke Studio Pakistan' });
   await expect(shelf.getByRole('heading', { name: 'Coke Studio Pakistan' })).toBeVisible();
   await expect(shelf.getByText('Pasoori')).toBeVisible();
+  const popups = [];
+  page.on('popup', (p) => popups.push(p));
   await shelf.getByRole('button', { name: 'Play Pasoori' }).click();
 
   const dock = page.getByRole('region', { name: 'Player', exact: true });
-  await expect(dock.getByRole('button', { name: 'Open full-screen player for Pasoori' })).toBeVisible();
-  // The question, not a preview playing by itself.
-  await expect(dock.getByText('Full song playback unavailable.').filter({ visible: true }).first()).toBeVisible();
-  await expect(dock.locator('.sk-source-badge--preview').filter({ visible: true })).toHaveCount(0);
-  await expect(dock.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-  // The full song is always one tap away on YouTube itself (a link, opened in a new tab).
-  const onYouTube = dock.getByRole('link', { name: 'Full song on YouTube' }).filter({ visible: true }).first();
-  await expect(onYouTube).toHaveAttribute('href', /^https:\/\/www\.youtube\.com\/results\?search_query=Pasoori\+Ali\+Sethi/);
-  await expect(onYouTube).toHaveAttribute('target', '_blank');
-  await dock.getByRole('button', { name: 'Play 30-second preview' }).filter({ visible: true }).first().click();
+  await expect(dock.getByRole('button', { name: 'Open Now Playing: Pasoori' })).toBeVisible();
   await expect(dock.locator('.sk-source-badge--preview').filter({ visible: true })).toBeVisible();
-  await expect(dock.getByRole('button', { name: 'Pause' })).toBeVisible();
-  await expect(dock.getByText('Playback unavailable')).toHaveCount(0);
+  await expect(dock.getByRole('button', { name: 'Pause' }).filter({ visible: true }).first()).toBeVisible();
+  await expect(dock.getByText('This song can’t be played right now')).toHaveCount(0);
+  // Never sends the listener away: no new-tab links in the player, no popups.
+  await expect(dock.locator('a[target="_blank"]')).toHaveCount(0);
+  expect(popups).toHaveLength(0);
+  expect(new URL(page.url()).pathname).toBe('/music/pakistani');
 
   // Wide screens show the Now Playing panel with the source and an honest lyrics note.
   const panel = page.getByRole('complementary', { name: 'Now playing' });
-  await expect(panel.getByText('30-second preview from Apple Music')).toBeVisible();
+  await expect(panel.getByLabel('Song details')).toContainText('30-second preview');
   await expect(panel.getByText(/lyrics aren’t available/i)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('search adds Apple’s catalogue after SK’s own results', async ({ page }) => {
+test('search adds songs and artists from beyond SK’s own list, grouped, with no source labels', async ({ page }) => {
   await page.goto('/search?q=pasoori');
-  const section = page.getByRole('region', { name: 'More songs, artists and albums' });
-  await expect(section.getByRole('heading', { name: 'More songs, artists and albums' })).toBeVisible();
-  await expect(section.getByText('Pasoori').first()).toBeVisible();
-  await expect(section.getByRole('link', { name: /Ali Sethi/ })).toHaveAttribute('href', '/discover/artist/900');
+  const songs = page.getByRole('list', { name: /song results/i }).first();
+  await expect(songs.getByText('Pasoori').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /Ali Sethi/ }).first()).toHaveAttribute('href', '/discover/artist/900');
+  await expect(page.getByText(/Apple|iTunes|catalogue/)).toHaveCount(0);
 });
 
 test('the assistant numbers its answer, and “play number 2” plays the second song', async ({ page }) => {
@@ -111,7 +109,7 @@ test('the assistant numbers its answer, and “play number 2” plays the second
   await input.fill('play number 2');
   await input.press('Enter');
   const dock = page.getByRole('region', { name: 'Player', exact: true });
-  await expect(dock.getByRole('button', { name: `Open full-screen player for ${title}` })).toBeVisible();
+  await expect(dock.getByRole('button', { name: `Open Now Playing: ${title}` })).toBeVisible();
 });
 
 test('a bare artist request gets a follow-up question with quick answers', async ({ page }) => {
@@ -122,7 +120,7 @@ test('a bare artist request gets a follow-up question with quick answers', async
   await expect(page.getByText(/Arijit Singh’s romantic songs, latest releases, or popular songs\?/)).toBeVisible();
   await page.getByRole('button', { name: 'Romantic', exact: true }).click();
   const dock = page.getByRole('region', { name: 'Player', exact: true });
-  await expect(dock.getByRole('button', { name: /^Open full-screen player for / })).toBeVisible();
+  await expect(dock.getByRole('button', { name: /^Open Now Playing: / })).toBeVisible();
 });
 
 test('a catalogue song with no full-length source plays Apple’s preview of the same recording', async ({ page }) => {
@@ -133,20 +131,19 @@ test('a catalogue song with no full-length source plays Apple’s preview of the
   const dock = page.getByRole('region', { name: 'Player', exact: true });
   await expect(dock.locator('.sk-source-badge--preview').filter({ visible: true })).toBeVisible();
   await expect(page.getByTestId('youtube-stage')).toBeHidden();
-  await dock.getByRole('button', { name: 'Open full-screen player', exact: true }).click();
-  const source = page.getByRole('dialog').getByLabel('Playback source');
-  await expect(source).toContainText('30-second preview from Apple Music');
-  await expect(source.getByRole('link', { name: /full song on Apple Music/i })).toHaveAttribute('href', /^https:\/\/music\.apple\.com\//);
+  await dock.getByRole('button', { name: 'Open Now Playing', exact: true }).click();
+  const source = page.getByRole('dialog').getByLabel('Song details');
+  await expect(source).toContainText('30-second preview');
 });
 
-test('on a phone, the full-screen player fits while a preview plays', async ({ page }) => {
+test('on a phone, the Now Playing sheet fits while a preview plays', async ({ page }) => {
   await noAuthorisedSource(page, { previews: true });
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/search?q=tum%20hi%20ho');
   await page.getByRole('list', { name: 'Song results' }).getByRole('button', { name: /^Play Tum Hi Ho/ }).first().click();
-  await page.getByRole('region', { name: 'Player', exact: true }).getByRole('button', { name: /^Open full-screen player for/ }).click();
-  const fs = page.getByRole('dialog');
-  await expect(fs.locator('.sk-source-badge--preview').filter({ visible: true }).first()).toBeVisible();
-  await page.waitForTimeout(2500); // let the artwork glow "breathe" at its largest
-  expect(await fs.locator('.sk-fs').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole('region', { name: 'Player', exact: true }).getByRole('button', { name: /^Open Now Playing: / }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.locator('.sk-source-badge--preview').filter({ visible: true }).first()).toBeVisible();
+  await page.waitForTimeout(600); // the sheet slides up
+  expect(await sheet.locator('.sk-nps').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });

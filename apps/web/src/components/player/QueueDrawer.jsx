@@ -63,7 +63,7 @@ export function QueueDrawer() {
             <QueueItem track={current} position={index} current isPlaying={isPlaying} />
           </ul>
           <div className="sk-queue__row">
-            <h3 className="sk-queue__heading">Next up · {upcoming.length}</h3>
+            <h3 className="sk-queue__heading">Next up</h3>
             {upcoming.length > 0 && (
               <Button size="sm" variant="ghost" onClick={() => dispatch(playerActions.clearUpcoming())}>
                 Clear

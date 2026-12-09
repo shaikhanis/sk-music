@@ -105,7 +105,7 @@ export function AuthLayout({ title, subtitle, children }) {
           <aside className="sk-auth__warning" role="note">
             <ShieldAlert size={18} aria-hidden="true" />
             <span>
-              <strong>Accounts are not available in this deployment.</strong> The SK server or its database is not configured here, so you cannot sign in. You can keep using SK as a guest: your library stays on this device.
+              <strong>Sign-in isn’t available right now.</strong> You can keep using SK as a guest: your library stays on this device.
             </span>
           </aside>
         )}

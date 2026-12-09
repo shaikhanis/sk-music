@@ -51,7 +51,7 @@ export default function MoviesPage() {
           ))}
         </div>
       ) : (
-        <EmptyState title="No films for this combination">The demo catalogue has no soundtracks for that decade and language yet.</EmptyState>
+        <EmptyState title="No films for this combination">No soundtracks for that decade and language yet. Try another mix.</EmptyState>
       )}
     </div>
   );

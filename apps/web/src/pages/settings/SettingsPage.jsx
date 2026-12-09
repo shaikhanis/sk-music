@@ -4,7 +4,6 @@ import { Section } from '../../components/ui/Section.jsx';
 import { Chip, DemoNotice, Switch } from '../../components/ui/Primitives.jsx';
 import { settingsActions } from '../../features/settings/settingsSlice.js';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
-import { catalogue } from '../../services/engine.js';
 import { InstallCard } from '../../components/layout/Pwa.jsx';
 
 const SHORTCUTS = [
@@ -22,7 +21,6 @@ export default function SettingsPage() {
   const dispatch = useDispatch();
   const s = useSelector((st) => st.settings);
   const set = (patch) => dispatch(settingsActions.updateSettings(patch));
-  const stats = catalogue.stats();
 
   return (
     <>
@@ -65,8 +63,8 @@ export default function SettingsPage() {
       </Section>
 
       <Section id="set-about" title="About SK">
-        <DemoNotice title="Catalogue and rights">
-          The catalogue holds {stats.tracks} songs from {stats.movies} films and {stats.artists} artists as metadata only: SK holds no recording rights, and credits that could not be verified are left blank instead of guessed. Cover art comes from Apple and artist photos from Wikimedia Commons, with credits. Recordings play only from authorised sources: official uploads in the YouTube embedded player, Apple’s 30-second previews (always labelled), and free Creative Commons releases from the Internet Archive or Jamendo.
+        <DemoNotice title="Where the music comes from">
+          SK doesn’t own any recordings. Songs play only from places allowed to share them: official uploads in YouTube’s own player, free music that artists share under Creative Commons, and short previews (always labelled). Cover art and artist photos are credited.
         </DemoNotice>
       </Section>
     </>

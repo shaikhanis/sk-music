@@ -16,9 +16,7 @@ export const DEFAULT_SETTINGS = {
   favouriteGenres: ['bollywood', 'sufi'],
   currentMood: 'romantic',
   voiceConsent: false, // the listener agreed to the browser speech-service notice (this device only)
-  allowPreviews: true, // Apple's labelled 30-second preview when no full-length source exists
-  autoPreview: false, // play that preview without asking (off: SK asks "Play 30-second preview?")
-  preferBackgroundAudio: false, // prefer audio files (keep playing with the screen off) over the YouTube video
+  allowPreviews: true, // Apple's 30-second preview, labelled "Preview", only when no full song can play
   speakReplies: true, // SK reads its answers aloud (browser speech synthesis)
   handsFree: false, // listen for "Hey SK" while this tab is open and visible (opt-in, shows an indicator)
   discoveryCountry: 'IN', // which Apple storefront to search beyond the SK catalogue: IN, PK, US, GB, AE

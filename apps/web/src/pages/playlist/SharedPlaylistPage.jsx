@@ -67,7 +67,7 @@ export default function SharedPlaylistPage() {
           <h1 className="sk-hero__title">{playlist.title}</h1>
           {playlist.description && <p className="sk-hero__desc">{playlist.description}</p>}
           <div className="sk-hero__meta">
-            <span>{playlist.trackIds.length} songs</span>
+            <span>Playlist</span>
           </div>
           <div className="sk-hero__actions">
             <Button variant="primary" icon={Play} onClick={() => playList(playlist.trackIds, 0, context)} disabled={!playlist.trackIds.length}>

@@ -7,8 +7,8 @@ SK plays a song only from an **authorised source**:
 | `youtube_embed` | YouTube | YouTube's official IFrame Player API, in a visible player with YouTube's branding, controls and ads | Nothing for the 163 catalogue songs with a verified official upload, or for a pasted link. `YOUTUBE_API_KEY` (server) to *find* videos for the rest and for new releases |
 | `direct_audio` | Jamendo | One `HTMLAudioElement` streaming the provider's own Creative Commons file | `JAMENDO_CLIENT_ID` (server) |
 | `direct_audio` | Audius | The same audio element, streaming Audius's own stream endpoint for tracks the artist made streamable | Nothing (requests name the app: `app_name=SKMusic`) |
-| `direct_audio` | Internet Archive | Free netlabel releases (Creative Commons), on the Free Music pages | Nothing |
-| `none` | SK catalogue | Not playable by itself. Resolved to one of the above, or shown as **Playback unavailable** | — |
+| `direct_audio` | Internet Archive | Free netlabel releases (Creative Commons): on the Free Music pages, and for any song whose artist has a matching release | Nothing |
+| `none` | SK catalogue, Apple metadata | Not playable by itself. Resolved on tap to one of the above; Apple's 30-second preview only as the last resort | — |
 
 SK never extracts or downloads YouTube audio, never creates media URLs for YouTube, never hides the YouTube player while it plays, never bypasses DRM, and **never plays a different recording in place of the one chosen**.
 
@@ -16,12 +16,16 @@ SK never extracts or downloads YouTube audio, never creates media URLs for YouTu
 
 `packages/music-engine/src/playback/resolveTrack.js` fixes one order for every song, used by the web player (`apps/web/src/services/playback/sourceResolver.js`):
 
-1. **catalogue** — a source already verified for this song: the curated official YouTube upload, or a track that carries its own licensed audio.
-2. **free** — the artist's own full-length recording from a free licensed provider: Jamendo (with `JAMENDO_CLIENT_ID`) or Audius (verified artist account only). Internet Archive netlabel releases play as themselves from the Free Music pages. Shown with an **Ad-free** badge and the licence.
-3. **youtube** — YouTube's official IFrame player: the official video Wikidata records (no key), then a YouTube Data API search through `selectSource`, then the same results ranked by `rankYouTubeResults` (official channels only for catalogue songs). Up to three ranked **alternates** come with the choice; if YouTube refuses the embed (`onError` 101/150), the player tries the next one in the same page. Shown with a **Plays with ads (YouTube)** badge.
-4. Otherwise Apple's labelled **30s preview** is offered, or *Playback unavailable* with an **Open on YouTube** link as the last resort.
+Songs are resolved **lazily, when tapped** (and the next song in the queue is prepared ahead). While resolving, the player shows a calm *Finding song…* line.
 
-The first tier that resolves wins, so free audio never spends YouTube quota. When nothing resolves, the most useful reason is reported: `quota_low` / `quota_exceeded`, `youtube_disabled`, `not_configured` (shows the "add `YOUTUBE_API_KEY`" hint), `network_error`, `no_authorized_match`.
+1. **free** — the artist's own full-length recording from a free licensed provider, on a confident match only: Jamendo (with `JAMENDO_CLIENT_ID`; skipped silently without it), Audius (verified artist account only, no key) and Internet Archive netlabel releases whose own artist is the song's artist (at most two releases opened). The three are asked in parallel and capped at **4 seconds**; a provider that times out or cannot be reached is skipped for **10 minutes**. Shown with an **Ad-free** tag and the licence.
+2. **catalogue** — a source already verified for this song: the curated official YouTube upload (re-checked through oEmbed), or a track that carries its own licensed audio.
+3. **youtube** — YouTube's official IFrame player: the official video Wikidata records (no key), then SK's cached lookup (`/api/youtube/resolve`, cached on the server and the device), then the results ranked by `selectSource` and `rankYouTubeResults` (official channels only for catalogue songs). Up to three ranked **alternates** come with the choice. No badge in lists; the song details say *Playing from YouTube* with a small YouTube mark.
+4. **preview** — only when none of the above can play: Apple's 30-second preview of the same recording, played automatically and labelled **Preview** (Settings › Audio can turn previews off).
+
+The first tier that resolves wins, so free audio never spends YouTube quota. When nothing resolves, the internal reason (`quota_low` / `quota_exceeded`, `youtube_disabled`, `not_configured`, `network_error`, `no_authorized_match`) is logged for the admin console; listeners see plain language only.
+
+**When an embed fails** (`onError` 101/150, the owner disabled embedding): the player tries the next alternate in the same page; if none is left, the failed video is remembered for this song and the queue **skips to the next song** with a quiet toast (*Couldn’t play “X”. Playing the next song.*), at most three songs in a row. If the queue has nothing left, the player stays on the song with *This song can’t be played right now* and two buttons: **Try another version** (a fresh lookup that excludes the failed videos) and **Skip**. Nothing opens YouTube, a new tab or a popup.
 
 ### Any song by name (`/api/youtube/resolve`)
 
@@ -30,8 +34,8 @@ For a request that no catalogue knows ("Zqx chalao", by voice or typed to SK), `
 - **Normalised query** (`normalizeSongQuery`): lower case, filler and Hinglish play verbs removed (`play`, `chalao`, `baja do`, `laga do`, `sunao`, `play kar do`, `gaana`…). "Kesariya chalao" and "play kesariya please" share one cache entry.
 - **Search:** `search.list` with `type=video`, `videoEmbeddable=true`, `videoCategoryId=10` (Music), `maxResults=8`, then `videos.list` for duration and embeddability.
 - **Ranking** (`rankYouTubeResults`): official channels first (Topic, VEVO, T-Series, Sony Music India, Zee Music, Saregama, Tips, Think Music, Coke Studio and other labels, or the artist's own channel named in the request); every word of the request should appear; covers, remixes, karaoke, lyric re-uploads, reactions, slowed/8D/lo-fi edits, status clips and shorts are pushed out unless the request names them; anything under 1.5 or over 12 minutes is dropped. An unverified channel can still win for a free-text request when no official upload matches, after every penalty.
-- **Quota guard:** answers are cached on the server (MongoDB collection `yt_resolutions` when `MONGODB_URI` is set, otherwise a bounded in-memory cache) for **30 days when found, 30 minutes when not**, and in the browser's `localStorage` with the same lifetimes. A daily counter (`yt_quota` in MongoDB, or per instance) adds 101 units per search; at **90 %** of `YOUTUBE_DAILY_QUOTA` (default 10,000) only cached answers are served, with the message "SK has used today's free YouTube searches…". Each client may start **10 new searches a minute**. YouTube is searched only on submit or a voice command, never per keystroke.
-- **No key:** `503 provider_not_configured` with the hint to add `YOUTUBE_API_KEY`. The catalogue, free sources and pasted YouTube links keep working.
+- **Quota guard:** answers are cached on the server (MongoDB collection `yt_resolutions` when `MONGODB_URI` is set, otherwise a bounded in-memory cache) for **30 days when found** (the longest the YouTube API Services Developer Policies allow API data to be kept without refreshing; the next play after that looks it up again) and **30 minutes when not**, and in the browser's `localStorage` with the same lifetimes. A daily counter (`yt_quota` in MongoDB, or per instance) adds 101 units per search; at **90 %** of `YOUTUBE_DAILY_QUOTA` (default 10,000) only cached answers are served, with the message "SK has used today's free YouTube searches…". Each client may start **10 new searches a minute**. YouTube is searched only on submit or a voice command, never per keystroke.
+- **No key:** `503 provider_not_configured` (the setup hint is for the admin console only). The catalogue, free sources and pasted YouTube links keep working; other songs fall back to the labelled preview.
 
 ## How a song is played
 
@@ -51,16 +55,17 @@ exactly one active adapter
    └─ audioAdapter    → single HTMLAudioElement
    │ events: loading · buffering · playing · paused · ended · error · blocked
    ▼
-Redux `playback` slice (status, provider, reason, message) → dock, full-screen player, badges
+Redux `playback` slice (status, provider, reason, message) → mini player, Now Playing sheet, badges
 ```
 
 - **One controller, one active adapter.** Starting any track first stops the previous adapter. Every lookup carries a generation number, so a slow lookup can never start audio over a newer choice. Events from a stopped adapter are ignored.
 - **Status** lives in `state.playback`: `idle`, `resolving`, `loading`, `buffering`, `playing`, `paused`, `stopped`, `ended` or `unavailable`, plus `reason` and `message`.
 - **Position and duration** come from the active adapter. They reach React through `useSyncExternalStore`, not Redux.
-- **Queue rules:** next, previous, shuffle and repeat are unchanged. On auto-advance, unplayable songs are skipped, at most once round the queue. A song you pick yourself is never skipped; it shows *Playback unavailable*.
+- **Queue rules:** next, previous, shuffle and repeat are unchanged. A song that cannot play is skipped to the next one with a toast, at most three in a row; then the player pauses on *This song can’t be played right now* with **Try another version** and **Skip**. A song you asked to retry is never skipped. Rapid taps are safe: every lookup carries a generation number and only the newest one may start playback.
 - **Controls inside the YouTube player** (play and pause) are mirrored back into SK's state.
 - **History** is written only when real playback starts, and only if *Remember listening history* is on.
-- **Autoplay blocked** (for example on iOS): the player shows *Press play to start the recording*.
+- **Autoplay blocked** (for example on iOS): the video card says *Tap ▶ on the video to start*; after one tap, later songs start by themselves.
+- **The video on screen:** one IFrame player for the whole session (`playsinline=1`, `fs=0`, `rel=0`, `modestbranding=1`, fullscreen permission removed from the iframe). It is never moved in the DOM: it is positioned over the 16:9 slot in the Now Playing sheet, or shown as a floating card (at least 200×200 px, draggable to a corner, can be made smaller) above the mini player and tab bar when the sheet is closed. It can be closed only while paused. Direct-audio songs need no video.
 
 ## Choosing a recording: `selectSource`
 
@@ -84,9 +89,9 @@ Ties go to licensed direct audio. If nothing passes, the answer is `unavailable 
 `packages/music-engine/src/playback/officialVideos.js` maps **163 of the 182** catalogue songs to an official, embeddable YouTube upload of that exact recording: mostly the label-distributed "*Artist* - Topic" upload, otherwise the artist's own channel or a record label's channel.
 
 - **How the list was made.** Candidate videos came from web searches. `scripts/verify-official-videos.mjs` kept only videos that YouTube's public oEmbed endpoint reports as public and embeddable *and* that pass `selectSource` above for the song. Every pick was then reviewed by hand; two that passed the rules but were the wrong song or album version are rejected in the script.
-- **At play time** the resolver checks the entry again through `/api/youtube/oembed` and the same matcher. If the video was removed, made private, blocked from embedding or moved to an unofficial channel, it is not used: SK falls back to search (with a key) or shows *Playback unavailable*. If the check itself cannot run (offline, SK's rate limit, YouTube answering 429 or 5xx), the verified ID is used as is; YouTube's own player reports a removed video.
+- **At play time** the resolver checks the entry again through `/api/youtube/oembed` and the same matcher. If the video was removed, made private, blocked from embedding or moved to an unofficial channel, it is not used: SK falls back to search (with a key), then the labelled preview. If the check itself cannot run (offline, SK's rate limit, YouTube answering 429 or 5xx), the verified ID is used as is; YouTube's own player reports a removed video.
 - **Re-check the list** with `npm run verify:videos` (exits 1 if any entry fails). Labels sometimes delete or re-upload videos, so run it before a release and periodically.
-- **Not covered (19 songs):** no official upload that allows embedding was found, or the search budget ran out before they were searched: Mere Khwabon Mein, Ajeeb Dastan Hai Yeh, Gun Guna Rahe Hain Bhanware, Ae Mere Humsafar, Mile Sur Mera Tumhara, Badtameez Dil, London Thumakda, Tumi Jaake Bhalobasho, Srivalli, Chaleya, Satranga, Chinna Chinna Aasai, Uyire Uyire, Shree Hanuman Chalisa, Love Story, Fix You, Someone Like You, Titanium, Bohemian Rhapsody. With `YOUTUBE_API_KEY` they are looked up by search; otherwise they show *Playback unavailable*.
+- **Not covered (19 songs):** no official upload that allows embedding was found, or the search budget ran out before they were searched: Mere Khwabon Mein, Ajeeb Dastan Hai Yeh, Gun Guna Rahe Hain Bhanware, Ae Mere Humsafar, Mile Sur Mera Tumhara, Badtameez Dil, London Thumakda, Tumi Jaake Bhalobasho, Srivalli, Chaleya, Satranga, Chinna Chinna Aasai, Uyire Uyire, Shree Hanuman Chalisa, Love Story, Fix You, Someone Like You, Titanium, Bohemian Rhapsody. With `YOUTUBE_API_KEY` they are looked up by search; otherwise they play the labelled 30-second preview where Apple has one.
 - Many labels block embedding of their "video song" uploads, so those can never play on another website; the Topic uploads usually allow it.
 
 ## Any other song: YouTube search (needs `YOUTUBE_API_KEY`)
@@ -145,27 +150,27 @@ All are **server-side only**. Never prefix them with `VITE_`. See the README's "
 ## Discovery and previews: Apple and Wikipedia (no key needed)
 
 - **Apple (iTunes Search and Lookup API)** gives metadata, official cover art (`*.mzstatic.com`) and a 30-second preview of most songs (`audio-ssl.itunes.apple.com`). Storefronts: India, Pakistan, UAE, UK, US (Settings › Audio › Discovery).
-  - Songs from Apple are metadata. When one is played, the resolver looks for an authorised full-length source exactly as for catalogue songs (curated upload, then YouTube or Jamendo search with keys). If there is none, it plays **Apple's preview of that same recording**, as a separate source with `isPreview: true`, labelled *Preview · 30 s*, with a link to Apple Music. Never another recording.
+  - Songs from Apple are metadata only. When one is tapped, the resolver looks for an authorised full-length source exactly as for catalogue songs (free sources, curated upload, YouTube). If there is none, it plays **Apple's preview of that same recording**, as a separate source with `isPreview: true`, labelled *Preview*. Never another recording.
   - Catalogue songs were matched to Apple once, offline (`scripts/enrich-catalogue.mjs`), with a strict matcher: same title (credits like "From …" allowed; remix, unplugged, duet, female version and similar rejected), at least one credited artist, and a year and film check. 157 of 182 matched; a spot check of 12 random matches found all 12 correct.
   - Rate limit about 20 requests a minute per IP; answers are cached 12 hours on the server and at the CDN.
 - **Wikipedia / Wikimedia Commons** gives artist summaries (CC BY-SA 4.0, credited with a link) and photos only under free licences (`pilicense=free`, licence re-checked through `imageinfo`), always shown with author, licence and a link to the file. Requests use a generic User-Agent and carry no user data.
-- **Not used:** Deezer, MusicBrainz, Audius and LRCLIB (lyrics) could not be reached from the development network (connections blocked), so they were not integrated or tested. None is needed for the current features; LRCLIB would be the candidate for lyrics after a licensing review.
-- **Order of sources when a song is played:** curated official upload → YouTube search (key) → Jamendo (key) → Apple preview → *Playback unavailable*. With *Prefer audio that keeps playing with the screen off*, the Apple preview comes first.
+- **Not used:** Deezer, MusicBrainz, ccMixter, Openverse and LRCLIB (lyrics). None is needed for the current features; LRCLIB would be the candidate for lyrics after a licensing review. Audius is integrated but could not be reached from the development network (it answers 504 there), so it is covered by mocked tests.
+- **Order of sources when a song is played:** free licensed audio (Jamendo, Audius, Internet Archive) → curated official upload → YouTube (cached lookup) → Apple preview (labelled) → skip to the next song, or *This song can’t be played right now*.
 
 ## Licensing limits
 
 - **YouTube.**
   - Playback is allowed only through the embedded player, under the YouTube Terms of Service and the YouTube API Services Terms and Developer Policies. Ads, branding and controls must stay.
-  - The player must be visible and at least 200×200 px. SK's floating player is 360×203 on desktop and full-width × 200 on mobile. Closing it stops playback.
-  - Video owners can block embedding. These videos show *Playback unavailable* (errors 101, 150 and 153).
+  - The player must be visible and at least 200×200 px. SK's floating card is at least 200×200 (up to 356 px wide), sits above the mini player and the tab bar, and can be closed only while paused. In Now Playing the video fills a 16:9 area above the controls.
+  - Video owners can block embedding (errors 101, 150 and 153). SK then tries the next official upload, then skips to the next song.
   - Data API quota: 10,000 units a day by default. Each song lookup costs about 101 units, so roughly 95 new lookups a day before caching. Request a quota extension for production.
-  - Data API data must be refreshed or deleted within 30 days. SK's resolution cache keeps decisions for 7 days at most.
+  - Data API data must be refreshed or deleted within 30 days. SK's resolution caches (server and device) keep a found answer for 30 days, then look it up again.
   - A Google API compliance audit applies before large-scale use.
 - **Jamendo.**
   - The free API is for **non-commercial use only**. Commercial use needs a Jamendo Licensing agreement.
   - Every track carries its Creative Commons licence. SK shows the attribution, the licence and a link back.
   - Jamendo hosts independent artists, so Bollywood and major-label songs will not match there. Those resolve only to official YouTube uploads.
-- **Apple.** Previews and artwork come from Apple's public Search API, whose terms allow them for promoting the content with a link to the store. SK shows the link on every preview. Previews may not be downloaded or saved, and SK does neither. A commercial launch should confirm the use with Apple.
+- **Apple.** Previews and artwork come from Apple's public Search API, whose terms allow them for promoting the content with a link to the store. Previews are always labelled *Preview*. Previews may not be downloaded or saved, and SK does neither. A commercial launch should confirm the use with Apple.
 - **Wikipedia and Commons.** Text under CC BY-SA 4.0 and photos under their own free licences, always credited.
 - **SK catalogue.** The catalogue remains metadata only. SK holds no recording rights, and `rights.download` is always false.
 

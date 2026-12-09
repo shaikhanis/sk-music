@@ -68,7 +68,7 @@ export default function AlbumPage() {
         </div>
       </header>
 
-      <Section id="album-tracks" title="Songs" description="Only songs present in the demo catalogue are shown.">
+      <Section id="album-tracks" title="Songs">
         <TrackList trackIds={album.trackIds} context={context} showSource={false} label={`${album.title} songs`} />
       </Section>
 
@@ -82,7 +82,7 @@ export default function AlbumPage() {
         </Section>
       )}
       <p className="sk-subtle">
-        {album.artwork ? 'Cover art: Apple.' : 'No official cover art was found, so SK shows a generated cover.'} <Link className="sk-link" to="/settings">About SK</Link>
+        <Link className="sk-link" to="/settings">About SK</Link>
       </p>
     </div>
   );

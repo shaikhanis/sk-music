@@ -85,7 +85,7 @@ function AddSongs({ playlist }) {
   }, [playlist.trackIds]);
   const list = query.trim().length > 1 ? results : suggestions;
   return (
-    <Section id="pl-add" title="Add songs" description={query ? undefined : 'Suggestions based on this playlist. Or search the catalogue.'}>
+    <Section id="pl-add" title="Add songs" description={query ? undefined : 'Suggestions based on this playlist. Or search for a song.'}>
       <div className="sk-field">
         <label className="visually-hidden" htmlFor="pl-add-search">
           Search songs to add
@@ -111,7 +111,7 @@ function AddSongs({ playlist }) {
           })}
         </ul>
       ) : (
-        <p className="sk-muted">No matching songs in the demo catalogue.</p>
+        <p className="sk-muted">No matching songs. Try another name.</p>
       )}
     </Section>
   );
@@ -168,7 +168,7 @@ function UserPlaylist({ playlist }) {
             </span>
             {playlist.collaborative && <span>Collaborative</span>}
             <span>
-              {playlist.trackIds.length} songs · {formatTotalDuration(totalDuration(playlist.trackIds))}
+              {formatTotalDuration(totalDuration(playlist.trackIds))}
             </span>
             <span>Updated {relativeTime(playlist.updatedAt)}</span>
           </div>
@@ -224,7 +224,7 @@ function UserPlaylist({ playlist }) {
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title="Delete this playlist?"
-        description={`“${playlist.name}” will be removed from your library${signedIn ? ' on every device' : ' on this device'}. Songs stay in the catalogue.`}
+        description={`“${playlist.name}” will be removed from your library${signedIn ? ' on every device' : ' on this device'}. The songs themselves aren’t affected.`}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
@@ -276,7 +276,7 @@ function EditorialPlaylist({ playlist }) {
           <div className="sk-hero__meta">
             <span>Curated by {playlist.curator}</span>
             <span>
-              {playlist.trackIds.length} songs · {formatTotalDuration(totalDuration(playlist.trackIds))}
+              {formatTotalDuration(totalDuration(playlist.trackIds))}
             </span>
           </div>
           <div className="sk-hero__actions">

@@ -117,6 +117,11 @@ export function scoreCandidate(song, candidate) {
     if (!artistInChannel || !candidate.sourceMeta?.verified) return null;
     score += 88;
     why.push('artist’s own verified upload on Audius (free, full length)');
+  } else if (candidate.provider === 'archive') {
+    // Netlabel releases on the Internet Archive: the release's own artist, Creative Commons licence.
+    if (!artistInChannel || !candidate.rights?.license) return null;
+    score += 86;
+    why.push('artist’s own Creative Commons release on the Internet Archive');
   } else if (candidate.provider === 'youtube') {
     const isTopic = /\s-\s*topic$/i.test(channel) && artistTopic;
     const isComposerTopic = /\s-\s*topic$/i.test(channel) && composerTopic;

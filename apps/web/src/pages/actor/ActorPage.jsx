@@ -19,7 +19,7 @@ export default function ActorPage() {
         <header className="sk-page-head">
           <h1 className="sk-page-head__title">We couldn’t find that actor</h1>
         </header>
-        <EmptyState title="Not in the SK catalogue" action={<Button to="/actors">All heroes & heroines</Button>}>
+        <EmptyState title="We couldn’t find this actor" action={<Button to="/actors">All heroes & heroines</Button>}>
           The link may be old.
         </EmptyState>
       </div>

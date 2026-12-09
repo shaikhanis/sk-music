@@ -121,7 +121,7 @@ export function NowPlayingPanel() {
           <h3 className="sk-np__card-title">
             <Mic2 size={14} aria-hidden="true" /> Lyrics
           </h3>
-          <p className="sk-subtle">Lyrics aren’t available. SK shows lyrics only from a licensed lyrics provider, and none is connected yet.</p>
+          <p className="sk-subtle">Lyrics aren’t available for this song yet.</p>
         </section>
       </div>
     </aside>

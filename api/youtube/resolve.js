@@ -11,7 +11,7 @@ import { searchYouTube } from './search.js';
  * remixes, karaoke, lyric edits, slowed/8D edits and status clips are pushed out unless asked for.
  *
  * Quota: the free YouTube Data API allows about 99 searches a day. The request is normalised
- * ("Kesariya chalao" → "kesariya") and the answer cached (30 days when found, 30 minutes when not),
+ * ("Kesariya chalao" → "kesariya") and the answer cached (30 days when found, the YouTube API data limit; 30 minutes when not),
  * in MongoDB when MONGODB_URI is set. Close to the daily limit only cached answers are served.
  * Each client may start at most 10 new searches a minute. The key never leaves the server.
  */

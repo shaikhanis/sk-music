@@ -4,7 +4,7 @@
 
 SK is an AI-first music discovery and listening platform for Hindi, Bollywood, regional Indian and international listeners. This repository contains the React web app, the SK API (accounts, library, family groups, admin) and a provider-independent music engine. Status by phase: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
-> **This is a prototype.** The catalogue is metadata only, and accounts work only where the API has a database configured. Songs play **only from authorised sources**, in this order: a verified catalogue source, free licensed full-length audio (Internet Archive netlabels, Jamendo, Audius; labelled **Ad-free**), then YouTube's official embedded player on the same page (labelled **Plays with ads (YouTube)**). If no authorised recording is found, the song shows *Playback unavailable*; nothing is ever substituted. See [docs/PROVIDER_INTEGRATION.md](docs/PROVIDER_INTEGRATION.md) and [docs/KNOWN-LIMITATIONS.md](docs/KNOWN-LIMITATIONS.md).
+> **This is a prototype.** The catalogue is metadata only, and accounts work only where the API has a database configured. Tap any song and SK finds the full song, **only from authorised sources**, in this order: free licensed full-length audio (Jamendo, Audius, Internet Archive netlabels; tagged **Ad-free**), a verified official upload, then YouTube's official embedded player on the same page (YouTube's own ads may play). Only if none can play does Apple's 30-second preview play, labelled **Preview**. A video that refuses to embed is skipped to the next song; nothing ever opens a new tab and nothing is ever substituted. See [docs/PROVIDER_INTEGRATION.md](docs/PROVIDER_INTEGRATION.md) and [docs/KNOWN-LIMITATIONS.md](docs/KNOWN-LIMITATIONS.md).
 
 ## Quick start
 
@@ -16,7 +16,12 @@ cp .env.example .env.local   # optional: provider keys, MONGODB_URI, JWT_ACCESS_
 npm run dev          # http://localhost:5173 (also serves /api and /api/v1)
 ```
 
-Without keys, the app still runs for guests. 163 of the 182 catalogue songs play their verified official YouTube upload in the official player, free sources (Internet Archive, Audius) play ad-free, and a YouTube link pasted into Search also plays. Any other song needs `YOUTUBE_API_KEY`; until then SK shows a clear "add YOUTUBE_API_KEY" hint. To try accounts without Atlas, run `npm run preview:accounts` (a temporary in-memory database).
+Without keys, the app still runs for guests. 163 of the 182 catalogue songs play their verified official YouTube upload in the official player, free sources (Internet Archive, Audius) play ad-free, and a YouTube link pasted into Search also plays. Other songs need `YOUTUBE_API_KEY` to play in full; until then they play the labelled 30-second preview. Setup status is shown only in the admin console (Admin › Providers). To try accounts without Atlas, run `npm run preview:accounts` (a temporary in-memory database).
+
+### Try it on your phone
+
+- **Same Wi-Fi:** run `npm run dev -w @sk/web -- --host` (or `npm run build && npm run preview -w @sk/web -- --host`) and open the `Network:` address it prints (for example `http://192.168.1.20:5173`) on the phone. Voice input needs HTTPS, so use a preview deployment for the mic.
+- **Vercel preview:** push the branch; Vercel builds a preview URL for every push (HTTPS, mic and install work). Add the same environment variables for *Preview*.
 
 | Command | What it does |
 | --- | --- |
@@ -38,7 +43,7 @@ All are server-side only (`.env.local` in the repository root, or Vercel → Set
 
 | Name | Needed for | Without it |
 | --- | --- | --- |
-| `YOUTUBE_API_KEY` | Finding any song on YouTube (search and the "play anything" fallback) | Catalogue, free sources and pasted links still play; YouTube-only songs show the hint |
+| `YOUTUBE_API_KEY` | Finding any song on YouTube (search and the "play anything" fallback) | Catalogue, free sources and pasted links still play; other songs play the labelled preview |
 | `JAMENDO_CLIENT_ID` | Creative Commons songs from Jamendo (ad-free) | Jamendo is skipped |
 | `MONGODB_URI` (optional) | Accounts; also the shared YouTube lookup cache and daily quota counter | Guest mode; caches stay in each server's memory |
 | `YOUTUBE_DAILY_QUOTA` (optional) | Your daily YouTube quota if Google raised it | 10,000 units (about 99 searches a day) |
@@ -49,7 +54,7 @@ Audius and the Internet Archive need no key.
 
 None of these needs a card or costs anything.
 
-1. **YouTube Data API key** (10,000 units a day, about 99 new song searches; every found song is cached for 30 days):
+1. **YouTube Data API key** (10,000 units a day, about 99 new song searches; every found song is cached on the server and the device for 30 days, YouTube's limit, then looked up again):
    1. Open https://console.cloud.google.com/ and create a project.
    2. *APIs & Services → Library →* **YouTube Data API v3** → *Enable*.
    3. *Credentials → Create credentials → API key*. Then *Edit API key → API restrictions → Restrict key →* YouTube Data API v3.
@@ -57,21 +62,21 @@ None of these needs a card or costs anything.
 2. **Jamendo client ID** (non-commercial use): sign in at https://devportal.jamendo.com, create an app, and copy the *Client ID* into `JAMENDO_CLIENT_ID`.
 3. **MongoDB (optional):** create a free M0 cluster at https://www.mongodb.com/atlas, add a database user with access to this database only, and copy the connection string into `MONGODB_URI`.
 
-Never paste a key into a chat, an issue or a commit. Settings → Audio shows which providers are connected (yes/no only).
+Never paste a key into a chat, an issue or a commit. Admin › Providers shows which providers are connected (yes/no only).
 
 ## What's in it
 
-- **Listening and discovery:** Home with 14 sections, natural-language **Search** (English, Hindi, Hinglish), Explore, Singer Universe, Movie Music, albums, editorial and personal playlists, Made For You mixes and the Smart Mood Engine.
-- **Browse:** Singers, Movies, Heroes & heroines, Moods, Bollywood Best of Year (2000–2026), Romantic, Party, Punjabi, Pakistani, South hits, Old classics, Ghazals and Devotional (Explore → Browse). Every song row shows where it plays from: **Ad-free**, **Plays with ads (YouTube)** or **30s preview**.
+- **Listening and discovery:** a Spotify-style, mobile-first Home: greeting, quick-play chips and at most six shelves (Continue listening, Made for your mood, New releases, Free & Ad-free, Best of the year) plus *Browse all*. **Search** with recent searches, mood/singer/movie/hero chips, results grouped as Songs, Artists and Movies, and a *Free & Ad-free* filter (English, Hindi, Hinglish). Explore, Singer Universe, Movie Music, albums, playlists, Made For You mixes and the Smart Mood Engine.
+- **Browse:** Singers, Movies, Heroes & heroines, Moods, Bollywood Best of Year (2000–2026), Romantic, Party, Punjabi, Pakistani, South hits, Old classics, Ghazals and Devotional (Explore → Browse). Tap a row to play it; one overflow menu holds Play next, Add to queue, Add to playlist, Like and Go to artist. Free songs are tagged **Ad-free** and previews **Preview**; YouTube is mentioned only in the song details.
 - **Free Music:** full-length Creative Commons releases from Internet Archive netlabels, which play as audio files and so can keep playing with the screen off. Each one shows its licence.
 - **Charts and world music:** iTunes Store top songs for India, UAE, UK and US, plus shelves for Pakistani, Indian indie, ghazals, devotional, classical, party, K-pop, J-pop, Arabic and Latin music (Apple metadata and 30-second previews).
-- **Player:** one controller over the official YouTube embed and licensed direct audio, with a mini player, full-screen player, queue, Media Session and keyboard shortcuts. Only authorised recordings play; otherwise the song shows *Playback unavailable*.
+- **Player:** one controller over the official YouTube embed and licensed direct audio. Mini player above the four tabs (Home, Search, Library, SK AI); a **Now Playing** sheet (swipe down or Back to close) with the 16:9 video above the controls; when it is closed, YouTube songs stay visible in a floating video card you can drag to a corner. Queue, Media Session, keyboard shortcuts, resume when you return to the tab. Only authorised recordings play; a song that can't play is skipped with a short message.
 - **Accounts (when the deployment has a database):** register, sign in, password reset, devices, profile, account, audio and privacy settings, data export and account deletion. While signed in, likes, follows, playlists, history, searches and settings sync across devices. Guests keep everything on their device.
 - **Family groups:** invitations by code or email, notifications, accept or decline, owner/admin/member roles, shared and collaborative playlists, activity feed, and read-only public playlist links.
 - **SK AI:** an Alexa-style voice assistant: tap to talk, or optional hands-free "Hey SK" / "SK suno" while the tab is open, with spoken replies and a "SK heard" transcript chip. It plays, pauses, seeks, restarts, queues, navigates and answers "who sings this", in English, Hindi and Hinglish ("Kesariya chalao", "awaaz kam karo"); misheard names get a "Did you say …?" check. Typing and the **K** key always work. On-device rules understand English, Hindi and Hinglish without any paid AI (moods, playlists, queue, recommendations, search, "who sings this"). OpenAI is optional and paid, so it is off in the zero-budget build. Every command is validated against a fixed schema before it runs.
 - **Admin console** (admins only, enforced by the server): live analytics, users, providers and sync runs, catalogue review, audit log and feature flags.
 - **Installable web app (PWA):** manifest, icons, and a service worker that opens the app shell offline. It never stores music, artwork or API answers.
-- Dark and light themes, responsive from 360 to 1920 px, and route-level code splitting.
+- Dark by default (light theme in Settings), one accent colour, 44px touch targets, reduced-motion support, safe-area insets, responsive from 360 to 1920 px, route-level code splitting, skeletons and lazy-loaded shelves, assistant and hands-free code.
 
 ## Repository layout
 

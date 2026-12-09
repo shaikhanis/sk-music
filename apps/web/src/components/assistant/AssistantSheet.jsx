@@ -5,12 +5,12 @@ import { AssistantConsole } from './AssistantConsole.jsx';
 import { uiActions } from '../../features/ui/uiSlice.js';
 
 /** Quick-launch SK AI from anywhere, without leaving the current page. */
-export function AssistantSheet() {
+export default function AssistantSheet() {
   const dispatch = useDispatch();
   const open = useSelector((s) => s.ui.assistantOpen);
   const close = useCallback(() => dispatch(uiActions.setAssistantOpen(false)), [dispatch]);
   return (
-    <Modal open={open} onClose={close} title="SK AI" description="Tell me what you feel like hearing." variant="drawer" className="sk-assistant-sheet">
+    <Modal open={open} onClose={close} title="SK AI" description="Tell me what you feel like hearing." variant="sheet" className="sk-assistant-sheet">
       <AssistantConsole compact autoFocus />
     </Modal>
   );

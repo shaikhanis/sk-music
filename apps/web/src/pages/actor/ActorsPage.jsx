@@ -14,7 +14,7 @@ export default function ActorsPage() {
         <p className="sk-eyebrow">Heroes & Heroines</p>
         <h1 className="sk-page-head__title">Songs by the stars on screen</h1>
         <p className="sk-muted">
-          The songs from each actor’s films in the SK catalogue. For their singers, see <Link to="/artists">Singers</Link>.
+          Songs from each actor’s films. For their singers, see <Link to="/artists">Singers</Link>.
         </p>
       </header>
       {actors.length ? (
@@ -33,7 +33,7 @@ export default function ActorsPage() {
           ))}
         </div>
       ) : (
-        <EmptyState title="No film cast in the catalogue yet">Film songs appear here once their cast is known.</EmptyState>
+        <EmptyState title="No actors here yet">Film songs appear here once their cast is known.</EmptyState>
       )}
     </div>
   );

@@ -32,14 +32,13 @@ const DOORS = [
 
 export default function ExplorePage() {
   useDocumentTitle('Explore');
-  const stats = catalogue.stats();
   return (
     <div className="sk-page">
       <header className="sk-page-head">
         <p className="sk-eyebrow">Explore</p>
         <h1 className="sk-page-head__title">Every way into music</h1>
         <p className="sk-muted">
-          {stats.tracks} songs · {stats.artists} performers · {stats.movies} films · {stats.languages} languages in the demo catalogue.
+          Moods, decades, languages and genres.
         </p>
       </header>
 

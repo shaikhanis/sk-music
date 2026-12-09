@@ -64,7 +64,7 @@ export default function MoviePage() {
             <span>{LANGUAGES_BY_ID[movie.language]?.label}</span>
             <span>Directed by {movie.director}</span>
             <span>
-              {movie.trackIds.length} songs · {formatTotalDuration(totalDuration(movie.trackIds))}
+              {formatTotalDuration(totalDuration(movie.trackIds))}
             </span>
           </div>
           <p className="sk-hero__desc">
@@ -87,7 +87,7 @@ export default function MoviePage() {
         </div>
       </header>
 
-      <Section id="movie-songs" title="Soundtrack" description="Songs available in the SK demo catalogue, most popular first.">
+      <Section id="movie-songs" title="Soundtrack" description="Most popular first.">
         <TrackList trackIds={movie.trackIds} context={context} showSource={false} label={`${movie.title} soundtrack`} />
       </Section>
 
@@ -109,7 +109,7 @@ export default function MoviePage() {
       <Section id="movie-singers" title="Singers on this soundtrack">
         <Carousel label="Singers" itemWidth="var(--sk-card-w-artist, 150px)">
           {singers.map((a) => (
-            <ArtistCard key={a.id} artist={a} subtitle={`${movie.trackIds.filter((t) => catalogue.getTrack(t).artistIds.includes(a.id)).length} songs here`} />
+            <ArtistCard key={a.id} artist={a} subtitle="Singer" />
           ))}
         </Carousel>
       </Section>
@@ -123,7 +123,6 @@ export default function MoviePage() {
           </Carousel>
         </Section>
       )}
-      <DemoNotice compact>Only songs in the demo catalogue are listed; the full soundtrack may contain more songs.</DemoNotice>
     </div>
   );
 }

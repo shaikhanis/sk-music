@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { catalogue } from '../services/engine.js';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp.jsx';
@@ -157,7 +157,7 @@ describe('account forms', () => {
 
   it('explains when accounts are not available in this deployment', async () => {
     renderApp('/register', { auth: { user: null, server: false } });
-    expect(await screen.findByText(/accounts are not available in this deployment/i)).toBeInTheDocument();
+    expect(await screen.findByText(/sign-in isn’t available right now/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /create account/i })).toBeDisabled();
   });
 });
@@ -167,15 +167,17 @@ describe('core interactions', () => {
     renderApp('/');
     await screen.findByRole('heading', { level: 1 }, { timeout: 4000 });
     await userEvent.keyboard('k');
-    const dialog = await screen.findByRole('dialog', { name: 'SK AI' });
+    // The assistant loads on first use (its own chunk).
+    const dialog = await screen.findByRole('dialog', { name: 'SK AI' }, { timeout: 8000 });
     await waitFor(() => expect(document.activeElement).toBe(dialog.querySelector('#sk-assistant-input')));
-  });
+  }, 15_000);
 
   it('plays a song from search and shows it in the player', async () => {
     const user = userEvent.setup();
     const { store } = renderApp('/search?q=lag%20ja%20gale');
-    const play = await screen.findByRole('button', { name: /^play$/i }, { timeout: 4000 });
-    await user.click(play);
+    const results = await screen.findByRole('list', { name: /song results/i }, { timeout: 4000 });
+    // The whole row is the play button.
+    await user.click(within(results).getAllByRole('button', { name: /^play lag ja gale/i })[0]);
     expect(store.getState().player.isPlaying).toBe(true);
     expect(store.getState().player.queue[store.getState().player.index]).toBe('lag-ja-gale');
   });

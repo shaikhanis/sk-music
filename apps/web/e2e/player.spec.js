@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { noAuthorisedSource, trackErrors } from './helpers.js';
 
-// Catalogue songs are metadata only. With no authorised source they must show
-// "Playback unavailable" — the UI still works and nothing is substituted.
+// Catalogue songs are metadata only. With no authorised source they show
+// "This song can’t be played right now" — the UI still works and nothing is substituted.
 const providersNotConfigured = (page) => noAuthorisedSource(page);
 
-test('queue a soundtrack and use the dock, full-screen player and queue', async ({ page }) => {
+test('queue a soundtrack and use the dock, Now Playing sheet and queue', async ({ page }) => {
   const errors = trackErrors(page);
   await providersNotConfigured(page);
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -13,19 +13,19 @@ test('queue a soundtrack and use the dock, full-screen player and queue', async 
   await page.getByRole('button', { name: /play soundtrack/i }).click();
 
   const dock = page.getByRole('region', { name: 'Player', exact: true });
-  await expect(dock.getByText('Playback unavailable')).toBeVisible();
+  await expect(dock.getByText('This song can’t be played right now')).toBeVisible({ timeout: 20_000 });
 
   // Space asks to play again: SK retries the lookup and still refuses to substitute.
   await page.locator('h1').click();
   await page.keyboard.press('Space');
-  await expect(dock.getByText('Playback unavailable')).toBeVisible();
+  await expect(dock.getByText('This song can’t be played right now')).toBeVisible({ timeout: 20_000 });
   await expect(dock.getByRole('button', { name: 'Play', exact: true }).first()).toBeVisible();
 
-  await dock.getByRole('button', { name: 'Open full-screen player', exact: true }).click();
-  const fs = page.getByRole('dialog');
-  await expect(fs).toBeVisible();
+  await dock.getByRole('button', { name: 'Open Now Playing', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(fs).toBeHidden();
+  await expect(sheet).toBeHidden();
 
   await dock.getByRole('button', { name: 'Open queue' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -39,14 +39,13 @@ test('the assistant understands Hinglish and queues music', async ({ page }) => 
   await input.fill('arijit ke sad songs chalao');
   await input.press('Enter');
   const dock = page.getByRole('region', { name: 'Player', exact: true });
-  await expect(dock.getByRole('button', { name: /^Open full-screen player for / })).toBeVisible();
-  await expect(dock.getByText('Playback unavailable')).toBeVisible();
+  await expect(dock.getByRole('button', { name: /^Open Now Playing: / })).toBeVisible();
+  await expect(dock.getByText('This song can’t be played right now')).toBeVisible({ timeout: 20_000 });
 });
 
 test('search understands natural language', async ({ page }) => {
   await page.goto('/search?q=old%20kishore%20kumar%20hits');
-  await expect(page.getByText(/SK understood/i)).toBeVisible();
-  await expect(page.getByText('Kishore Kumar').first()).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Song results' })).toContainText('Kishore Kumar');
 });
 
 test('playing one song lines up more songs picked by SK, so the music keeps going', async ({ page }) => {

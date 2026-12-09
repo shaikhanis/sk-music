@@ -19,7 +19,8 @@ const qs = (params) => new URLSearchParams(params).toString();
 
 /**
  * Browser-side memory of free-text YouTube resolutions, so a song found once never spends
- * YouTube quota again on this device: found answers for 30 days, "not found" for 30 minutes.
+ * YouTube quota again on this device for 30 days (YouTube's limit for keeping API data without
+ * refreshing), "not found" for 30 minutes.
  * Holds only public video ids and titles (no personal data). Bounded to 300 entries.
  */
 const RESOLVE_KEY = 'sk-yt-resolve-v3'; // bumped when the server's ranking changes

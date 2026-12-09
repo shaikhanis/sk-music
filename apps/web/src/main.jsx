@@ -15,6 +15,7 @@ import './components/media/media.css';
 import './components/player/player.css';
 import './components/assistant/assistant.css';
 import './pages/pages.css';
+import './styles/mobile.css';
 import { createAppStore } from './app/store.js';
 import { createRouter } from './app/router.jsx';
 import { initPlayback } from './services/playback/playbackService.js';

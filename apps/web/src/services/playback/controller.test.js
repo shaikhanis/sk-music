@@ -126,7 +126,7 @@ describe('playback controller', () => {
     await flush();
     const { playback, player } = ctx.store.getState();
     expect(playback).toMatchObject({ status: 'unavailable', reason: 'no_authorized_match' });
-    expect(playback.message).toMatch(/authorised recording/i);
+    expect(playback.message).toMatch(/couldn’t find a full version/i);
     expect(player.isPlaying).toBe(false);
     expect(ctx.yt.names()).not.toContain('load');
     expect(ctx.audio.names()).not.toContain('load');
@@ -398,14 +398,65 @@ describe('embed refused (YouTube onError 101/150)', () => {
     expect(ctx.store.getState().playback).toMatchObject({ status: 'loading', sourceId: alt.id });
   });
 
-  it('shows "unavailable" only when every alternate failed', async () => {
+  it('shows "unavailable" only when every alternate failed, and reports the failed uploads', async () => {
     const source = catalogue.getTrack(ytTrack.id);
-    const ctx = setup({ [CATALOGUE_SONG]: { status: 'resolved', source, why: null, alternates: [catalogue.getTrack(alt.id)] } });
+    const failedReports = [];
+    const ctx = setup({ [CATALOGUE_SONG]: { status: 'resolved', source, why: null, alternates: [catalogue.getTrack(alt.id)] } }, { markFailed: (id, ids) => failedReports.push([id, ids]) });
     ctx.store.dispatch(playerActions.playTracks({ trackIds: [CATALOGUE_SONG] }));
     await flush();
     ctx.yt.emit({ type: 'error', reason: 'not_embeddable' });
     ctx.yt.emit({ type: 'error', reason: 'not_embeddable' });
     await flush();
     expect(ctx.store.getState().playback).toMatchObject({ status: 'unavailable', reason: 'not_embeddable' });
+    expect(failedReports).toEqual([[CATALOGUE_SONG, [ytTrack.id, alt.id]]]);
+  });
+
+  it('a blocked video with no alternate left skips to the next song in the queue, with a quiet toast', async () => {
+    const source = catalogue.getTrack(ytTrack.id);
+    const ctx = setup({ [CATALOGUE_SONG]: { status: 'resolved', source, why: null, alternates: [] } });
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [CATALOGUE_SONG, jmTrack.id] }));
+    await flush();
+    ctx.yt.emit({ type: 'error', reason: 'not_embeddable' });
+    await flush();
+    await flush();
+    const state = ctx.store.getState();
+    expect(state.player.index).toBe(1);
+    expect(state.player.isPlaying).toBe(true);
+    expect(ctx.audio.calls).toContainEqual(['load', jmTrack.id, true]);
+    expect(state.ui.toasts.at(-1).message).toMatch(/Couldn’t play “Lag Ja Gale”/);
+  });
+
+  it('never races through the queue: at most three songs in a row are skipped', async () => {
+    const ids = catalogue.allTracks().filter((t) => t.playbackType === 'none').slice(0, 6).map((t) => t.id);
+    const ctx = setup(Object.fromEntries(ids.map((id) => [id, { status: 'unavailable', reason: 'network_error' }])));
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: ids }));
+    for (let i = 0; i < 8; i += 1) await flush();
+    const { player, playback } = ctx.store.getState();
+    expect(player.index).toBe(3);
+    expect(player.isPlaying).toBe(false);
+    expect(playback.status).toBe('unavailable');
+  });
+
+  it('a song the listener went back to is never skipped over, even if it cannot play', async () => {
+    const ctx = setup({ [CATALOGUE_SONG]: { status: 'unavailable', reason: 'network_error' } });
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [CATALOGUE_SONG, jmTrack.id], startIndex: 1 }));
+    await flush();
+    ctx.audio.emit({ type: 'playing' });
+    await flush();
+    ctx.store.dispatch(playerActions.previous());
+    for (let i = 0; i < 4; i += 1) await flush();
+    const { player, playback } = ctx.store.getState();
+    expect(player.index).toBe(0);
+    expect(playback.status).toBe('unavailable');
+    expect(player.isPlaying).toBe(false);
+  });
+
+  it('the last song in the queue is not skipped: the listener sees "Try another version" and "Skip"', async () => {
+    const ctx = setup();
+    ctx.store.dispatch(playerActions.playTracks({ trackIds: [CATALOGUE_SONG] }));
+    await flush();
+    await flush();
+    expect(ctx.store.getState().playback.status).toBe('unavailable');
+    expect(ctx.store.getState().player.index).toBe(0);
   });
 });

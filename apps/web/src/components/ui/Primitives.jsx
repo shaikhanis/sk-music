@@ -90,13 +90,13 @@ export function EmptyState({ icon: Icon = Info, title, children, action }) {
   );
 }
 
-/** Marks demo-only behaviour so nothing looks more real than it is. */
-export function DemoNotice({ children, title = 'Demo mode', compact = false }) {
+/** A short, plain note (privacy, how something works). Title only when one is given. */
+export function DemoNotice({ children, title = null, compact = false }) {
   return (
     <aside className={`sk-demo-notice ${compact ? 'sk-demo-notice--compact' : ''}`} role="note">
       <FlaskConical size={compact ? 14 : 18} aria-hidden="true" />
       <div>
-        {!compact && <strong>{title}. </strong>}
+        {!compact && title && <strong>{title}. </strong>}
         <span>{children}</span>
       </div>
     </aside>
@@ -122,13 +122,15 @@ export function Avatar({ name, hue = 265, size = 36 }) {
 
 export function PageLoader() {
   return (
-    <div className="sk-page-loader" role="status" aria-live="polite">
-      <span className="sk-page-loader__bars" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
-      </span>
+    <div className="sk-page-skeleton" role="status" aria-live="polite">
+      <span className="sk-skeleton sk-page-skeleton__title" aria-hidden="true" />
+      {[0, 1].map((row) => (
+        <span key={row} className="sk-page-skeleton__row" aria-hidden="true">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className="sk-skeleton sk-page-skeleton__card" />
+          ))}
+        </span>
+      ))}
       <span className="visually-hidden">Loading</span>
     </div>
   );

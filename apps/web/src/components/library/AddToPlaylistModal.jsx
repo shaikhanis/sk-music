@@ -22,7 +22,7 @@ export function AddToPlaylistModal() {
   }, [dispatch]);
 
   const trackIds = request?.trackIds ?? [];
-  const label = trackIds.length === 1 ? `“${catalogue.getTrack(trackIds[0])?.title}”` : `${trackIds.length} songs`;
+  const label = trackIds.length === 1 ? `“${catalogue.getTrack(trackIds[0])?.title}”` : `${trackIds.length} selected songs`;
 
   const addTo = (playlist) => {
     dispatch(libraryActions.addTracksToPlaylist({ id: playlist.id, trackIds }));
@@ -67,7 +67,7 @@ export function AddToPlaylistModal() {
               <button type="button" className="sk-atp__item" onClick={() => addTo(p)} disabled={contains}>
                 <Artwork seed={p.id} size="xs" rounded="sm" />
                 <span className="sk-atp__name sk-truncate">{p.name}</span>
-                <span className="sk-subtle">{contains ? <Check size={16} aria-label="Already added" /> : `${p.trackIds.length} songs`}</span>
+                <span className="sk-subtle">{contains ? <Check size={16} aria-label="Already added" /> : null}</span>
               </button>
             </li>
           );

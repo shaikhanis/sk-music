@@ -69,12 +69,6 @@ function Message({ message, onChoose, onSuggest }) {
           )}
           {message.text}
         </p>
-        {message.intent && (
-          <span className="sk-convo__intent" title="Validated command the assistant executed">
-            intent: {message.intent}
-            {message.source === 'openai' ? ' · server AI' : ''}
-          </span>
-        )}
         {message.trackIds?.length > 0 && (
           <div className="sk-convo__pills">
             {message.trackIds.map((id, i) =>

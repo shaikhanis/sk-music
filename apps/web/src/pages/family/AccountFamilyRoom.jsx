@@ -182,7 +182,7 @@ function FamilyRoom({ family, run }) {
                       {p.collaborative && <span className="sk-pill">Collaborative</span>}
                     </strong>
                     <span className="sk-subtle">
-                      {p.songs} songs · by {p.ownerName} · updated {relativeTime(p.updatedAt)}
+                      By {p.ownerName} · updated {relativeTime(p.updatedAt)}
                     </span>
                   </div>
                 </li>

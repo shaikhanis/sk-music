@@ -6,9 +6,9 @@ import { noAuthorisedSource, trackErrors } from './helpers.js';
 /**
  * The resolver's tiers end to end, with SK's own /api answers recorded (mocked):
  *  - a song no catalogue knows → found on YouTube → plays in THIS page's official player
- *    (no new tab, no redirect), labelled "Plays with ads (YouTube)";
+ *    (no new tab, no redirect), with no badge in the player;
  *  - a free full-length source → labelled "Ad-free";
- *  - no YOUTUBE_API_KEY → a clear hint, nothing else plays.
+ *  - YouTube search not set up → a plain-language reply, nothing else plays.
  * The YouTube player itself is YouTube's real embed (an official upload already used by SK).
  */
 const OFFICIAL_ID = 'fsiPzT50ZiM'; // curated official upload (see officialVideos.js)
@@ -67,13 +67,15 @@ test('a voice-style request for an unknown song plays from YouTube in the same p
 
   const stage = page.getByTestId('youtube-stage');
   await expect(stage).toBeVisible();
-  await expect(stage).toContainText('Plays with ads (YouTube)');
   // One reused official embed; the video is loaded through the IFrame API (not in the URL).
   await expect(stage.locator('iframe')).toHaveAttribute('src', /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\//);
   await expect(stage.locator('iframe')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Player' })).toContainText('Zqx Test Song');
   const dock = page.getByRole('region', { name: 'Player' });
-  await expect(dock.locator('.sk-source-badge:visible').first()).toHaveText('Plays with ads (YouTube)');
+  await expect(dock.locator('.sk-source-badge:visible')).toHaveCount(0);
+  const frame = await stage.locator('iframe').boundingBox();
+  expect(frame.width).toBeGreaterThanOrEqual(200);
+  expect(frame.height).toBeGreaterThanOrEqual(200);
 
   // Same page: no new tab, no redirect away from SK.
   expect(context.pages()).toHaveLength(1);
@@ -98,14 +100,16 @@ test('a free full-length source is labelled "Ad-free"', async ({ page }) => {
   await expect(page.getByTestId('youtube-stage')).toBeHidden();
 });
 
-test('without YOUTUBE_API_KEY, SK explains how to fix it and plays nothing else', async ({ page, context }) => {
+test('when YouTube search is not set up, SK says so plainly and plays nothing else', async ({ page, context }) => {
   await nothingInAppleCatalogue(page);
   await page.route('**/api/providers', (route) => route.fulfill(json({ ok: true, data: { youtube: { search: false, embed: true, links: true }, jamendo: { search: false } } })));
   await page.route('**/api/youtube/resolve?*', (route) =>
     route.fulfill(json({ ok: false, error: { code: 'provider_not_configured', message: 'Finding songs on YouTube needs YOUTUBE_API_KEY on the server (free).' } }, 503)),
   );
   await askSk(page, 'Zqx Test Song chalao');
-  await expect(page.locator('.sk-convo__msg.is-sk').last()).toContainText('YOUTUBE_API_KEY');
+  const reply = page.locator('.sk-convo__msg.is-sk').last();
+  await expect(reply).toContainText('I couldn’t find a full version of that song right now.');
+  await expect(reply).not.toContainText(/YOUTUBE_API_KEY|API key|catalogue/);
   await expect(page.getByTestId('youtube-stage')).toBeHidden();
   expect(await page.locator('iframe').count()).toBe(0);
   expect(context.pages()).toHaveLength(1);

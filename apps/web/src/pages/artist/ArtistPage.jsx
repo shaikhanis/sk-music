@@ -16,7 +16,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { catalogue, engine } from '../../services/engine.js';
 import { NotInCatalogue } from '../system/NotFoundPage.jsx';
 import { PhotoCredit, WikipediaSource } from '../../components/discover/Credits.jsx';
-import { DiscoverNote, SongCarousel } from '../../components/discover/Discover.jsx';
+import { SongCarousel } from '../../components/discover/Discover.jsx';
 import { discoverErrorText, useDiscover, useInView } from '../../hooks/useDiscover.js';
 import { useArtistInfo } from '../../hooks/useArtistInfo.js';
 import { discoverApi } from '../../services/streams/streamsApi.js';
@@ -36,16 +36,16 @@ function MoreFromApple({ artist }) {
   const fresh = ids.filter((id) => !own.has(id));
   return (
     <div ref={ref}>
-      <Section id="artist-more" eyebrow="From Apple’s catalogue" title={`More songs by ${artist.name}`}>
+      <Section id="artist-more" title={`More songs by ${artist.name}`}>
         {status === 'ready' &&
           (fresh.length ? (
-            <SongCarousel ids={fresh} context={{ type: 'apple-artist-songs', id: artist.id, label: `${artist.name} · Apple catalogue` }} label={`More songs by ${artist.name}`} />
+            <SongCarousel ids={fresh} context={{ type: 'apple-artist-songs', id: artist.id, label: `More by ${artist.name}` }} label={`More songs by ${artist.name}`} />
           ) : (
             <p className="sk-subtle">No other songs found.</p>
           ))}
         {status === 'error' && <p className="sk-subtle">{discoverErrorText(error)}</p>}
         {(status === 'loading' || status === 'idle') && <p className="sk-subtle">Loading…</p>}
-        {status === 'ready' && fresh.length > 0 && <DiscoverNote />}
+        
       </Section>
     </div>
   );
@@ -141,7 +141,7 @@ export default function ArtistPage() {
           <h1 className="sk-hero__title">{artist.name}</h1>
           <div className="sk-hero__meta">
             {artist.origin && <span>{artist.origin}</span>}
-            <span>{allTrackIds.length} songs in catalogue</span>
+            <span>Singer</span>
             {movies.length > 0 && <span>{movies.length} films</span>}
             {years.length > 0 && <span>{years[0] === years[years.length - 1] ? years[0] : `${years[0]}–${years[years.length - 1]}`}</span>}
           </div>
@@ -233,8 +233,8 @@ export default function ArtistPage() {
       {collaborators.length > 0 && (
         <Section id="artist-collab" title="Collaborations" description="People who share the most credits with this artist.">
           <Carousel label="Collaborators" itemWidth="var(--sk-card-w-artist, 150px)">
-            {collaborators.map(({ artist: c, together }) => (
-              <ArtistCard key={c.id} artist={c} subtitle={`${together} song${together > 1 ? 's' : ''} together`} />
+            {collaborators.map(({ artist: c }) => (
+              <ArtistCard key={c.id} artist={c} subtitle={c.kind === 'composer' ? 'Composer' : 'Singer'} />
             ))}
           </Carousel>
         </Section>
@@ -249,10 +249,9 @@ export default function ArtistPage() {
         </Section>
       )}
       <MoreFromApple artist={artist} />
-      <Section id="artist-timeline" title="Release timeline" description="Songs in the SK catalogue by year.">
+      <Section id="artist-timeline" title="Release timeline" description="Songs by year.">
         <Timeline trackIds={allTrackIds} />
       </Section>
-      <DemoNotice compact>Catalogue coverage is a demo subset. This page does not list every song {artist.name} has released.</DemoNotice>
     </div>
   );
 }
